@@ -699,7 +699,7 @@ A read-only reporting area inside `/admin` for committee operational needs. No n
 - [~] Attendance by session — **who attended is `/admin/sessions/[id]`**. Who didn't (absent Usuals) isn't built, because nobody has asked for it yet
 - [x] Attendance by group — headcounts and trends per squad. `/admin/reports/attendance`: week by week, a column per squad
 - [~] Attendance by member — **the member's admin page lists their 20 most recent sessions**, and a household sees its own on `/members/credits`. No date range, because nobody has asked for it yet
-- [x] Member balances — **already `/admin/households`**: a sortable balance column, the Overdrawn and In credit filters, and the club float
+- [x] Member balances — **already `/admin/accounts`** (Households until 28 Nov 2026): a sortable balance column, the Overdrawn and In credit filters, and the club float
 - [x] Top-up summary — `/admin/reports/money`: cash at training, guest payments, money handed back, and cash an admin recorded, by kind and by who recorded it. The cash rule is `session-cash.ts`'s
 - [x] Session summary — the same report as attendance by group, whose All squads column is sessions and headcount per week
 - [x] **Session report** — **already `/admin/sessions/[id]`**, which shows all four
@@ -827,7 +827,7 @@ open questions below are still to be settled.
 
 ### Safeguarding form (members' area)
 
-- [x] `/members/safeguarding`: one form per child in the household, filled in by the household's login
+- [x] `/members/safeguarding`: one form per child on the account, filled in by whoever signs in to it
 - [x] Shows on the members' dashboard which children have no form on file, and links straight to it
 - [x] Rules in `lib/safeguarding/` (a form in, a row or one sentence out), unit tested like everything else
 - [x] Guardians can view and update what they've submitted
@@ -987,6 +987,7 @@ with test data at phone sizes, against the live database.
 
 ### Ts&Cs and privacy notice
 
+- [ ] Say **account** where the drafts say household, as the screens have since 28 Nov 2026 (`committee/privacy-and-terms.md`)
 - [ ] Update the privacy notice: what's collected, why, who sees it, how long it's kept, the Article 9 condition. Say that a small group named by the committee can open emergency contacts, and that every opening is recorded
 - [ ] Update the terms: guardians' responsibility to keep it current; coaches' and officers' obligations (as decision 8 does for registrars)
 - [ ] Card payments (Phase 4, Stripe) in the same revision
@@ -1215,6 +1216,27 @@ admins.
 - [x] Check end to end in the dev server with ZZ data, at phone and desktop sizes: Members with its access filter and Not members, a member's Access, giving and refusing access, the Households list, a household's Logins (adding one, stopping one), and a sign-in recorded against the person's own login. Emergency contacts on a phone not yet
 - [x] Migration `0029`: drop `email`, `auth_user_id`, `role`, `terms_accepted_at`, `opens_emergency_contacts` and its reason from `principals`, and the hook's `app_role: registrar`, once the new code is live
 
+### Who pays is an account
+
+**Built 28 Nov 2026.** The screens call a household an **account**. No model
+change: `principals` is still who pays, and code names that say household
+mean the account. The problem, the options weighed and the decision are in
+`household-pages.md`.
+
+A member who pays for themselves, 93 of 219 households, had a household page
+that was a group of one repeating their member page. "Household" promised
+somebody paying for somebody else; an account of one person is normal. So
+every account keeps its page and its row on the Accounts list, and the money
+(balance, Overdrawn, In credit, the Club float) stays on one list. Folding a
+self-paying member's account into their member page was considered and not
+built: the word made it unnecessary, and the money question broke without it.
+
+- [x] Admin: the Households tab becomes **Accounts** at `/admin/accounts`, and a household's page `/admin/accounts/[id]`. The old addresses, and `/admin/credits`, answer with 301s, keeping a filter or `#credit`
+- [x] Every screen that said household: the account pages, a member's **Account** row, Members, sessions, the printed sheet, the money report, Access, the members' area ("On your account"), the terms screen at sign-in, and the registrar app (the cash sheet's title is the name alone)
+- [x] The sentences the rules write, and their tests
+- [x] `CLAUDE.md`, `OPERATIONS.md` and the roadmap say account; the reviews in `reviews/` keep the word they were written with
+- [ ] The privacy notice and terms, in the committee's next revision (see Phase 8's *Ts&Cs and privacy notice*)
+
 ---
 
 ## Phase summary
@@ -1233,4 +1255,4 @@ admins.
 | 9 | Sign in with a 6-digit code as well as the link, inside a home-screen app too (shipped; device checks to come) | Supabase email template |
 | 10 | One club app, "Harriers", for everyone: Home, Registration and Admin sections, a switcher, a launch page that works offline, install guide (built; device checks to come) | Phase 9 |
 | 11 | Members who train free: a member setting with a reason; sign-ins recorded, nothing charged, ∞ in the registrar app (built) | — |
-| 12 | Logins of their own: a household can have several, access only on one person's, club admin and site admin split (agreed) | Before go-live and before Phase 8's flag is given |
+| 12 | Logins of their own: an account (a household until 28 Nov 2026) can have several, access only on one person's, club admin and site admin split; who pays is called an account (built) | Before go-live and before Phase 8's flag is given |

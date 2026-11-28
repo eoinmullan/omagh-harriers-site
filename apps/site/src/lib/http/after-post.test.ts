@@ -40,11 +40,11 @@ describe('redirectAfterPost', () => {
   });
 
   it('keeps the query string', () => {
-    const p = page('/admin/households', '?sort=balance');
+    const p = page('/admin/accounts', '?sort=balance');
 
     redirectAfterPost(p.astro, 'Added.');
 
-    expect(p.redirects[0][0]).toBe('/admin/households?sort=balance');
+    expect(p.redirects[0][0]).toBe('/admin/accounts?sort=balance');
   });
 
   it('goes to the page of something the form made, when given one', () => {

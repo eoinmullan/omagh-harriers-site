@@ -51,7 +51,7 @@ export function askTheSuperusers(names: readonly string[]): string {
 /** Why a member can't be given access yet, and who can change that. */
 export function needsALoginOfTheirOwn(member: { first_name: string; surname: string }, superusers: readonly string[]): string {
   const name = `${member.first_name} ${member.surname}`;
-  return `${name} signs in with the household's shared email, so can't be given access yet. ${askTheSuperusers(superusers)} to add a login just for ${member.first_name}.`;
+  return `${name} signs in with the account's shared email, so can't be given access yet. ${askTheSuperusers(superusers)} to add a login just for ${member.first_name}.`;
 }
 
 /** Why a member's access can't be changed while their own login is stopped. */
@@ -87,7 +87,7 @@ export function planWhose(request: {
   }
 
   if (!request.householdMemberIds.includes(request.choice)) {
-    return { problem: 'Choose a member of this household, somebody who isn’t a member, or shared.' };
+    return { problem: 'Choose a member on this account, somebody who isn’t a member, or shared.' };
   }
   if (request.membersWithAnotherLogin.includes(request.choice)) {
     return { problem: 'That member already has a login of their own.' };

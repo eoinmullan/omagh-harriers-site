@@ -1,0 +1,739 @@
+---
+import { loginName, type RecorderLogin } from '../../../lib/auth/whose';
+import { newFormId, submittedFormId } from '../../../lib/http/form-id';
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { nudgeTheRegistrarApp } from '../../../lib/training/admin-nudge';
+import { createSupabaseAdminClientFromLocals } from '../../../lib/supabase/admin';
+import { planDisplayName } from '../../../lib/people';
+import { redirectAfterPost, takeFlash } from '../../../lib/http/after-post';
+import { holdsOf } from '../../../lib/auth/roles';
+import { isOnePersons, planNewLogin, planWhose, whoseLogin } from '../../../lib/auth/whose';
+import { loginFor } from '../../../lib/auth/logins';
+import { contactEmailOf } from '../../../lib/people';
+import { formatBalance, formatPounds } from '../../../lib/credits/money';
+import { householdHistory } from '../../../lib/credits/history';
+import Statement from '../../../components/Statement.astro';
+import {
+  planAdjustment,
+  planCashTopUp,
+  planTransfer,
+  type LedgerWrite,
+} from '../../../lib/credits/ledger';
+import type { CreditTransactionType } from '../../../lib/supabase/types';
+import { orThrow } from '../../../lib/supabase/or-throw';
+import { whoIsSignedIn } from '../../../lib/auth/signed-in';
+import RecordHeader from '../../../components/admin/RecordHeader.astro';
+import Figure from '../../../components/admin/Figure.astro';
+import Flash from '../../../components/admin/Flash.astro';
+import Pill from '../../../components/admin/Pill.astro';
+import AccessPills from '../../../components/admin/AccessPills.astro';
+import Section from '../../../components/admin/Section.astro';
+import SummaryList from '../../../components/admin/SummaryList.astro';
+import SummaryRow from '../../../components/admin/SummaryRow.astro';
+import ResourceTable from '../../../components/admin/ResourceTable.astro';
+import FormDialog from '../../../components/admin/FormDialog.astro';
+import DangerZone from '../../../components/admin/DangerZone.astro';
+import DangerAction from '../../../components/admin/DangerAction.astro';
+
+// One page per account, because an account is one thing an admin holds in
+// their head: a name, the people it pays for and a balance. It used to be two, and
+// "has Jack Kelly's mum paid?" found the money on one screen and the email to
+// chase her on the other. Since Phase 12 what somebody can open lives on
+// their own page; the superuser alone sees the logins into the account.
+
+const { id } = Astro.params;
+if (!id) return Astro.redirect('/admin/accounts');
+const householdId = id;
+
+const { login: actingLogin, household: actingHousehold } = whoIsSignedIn(Astro.locals);
+
+const adminClient = createSupabaseAdminClientFromLocals(Astro.locals);
+
+
+const isSuperuser = actingLogin.role === 'superuser';
+
+const BAN_FOR_GOOD = '876000h';
+
+async function loadLogins(principalId: string) {
+  return orThrow(await adminClient
+    .from('logins')
+    .select('id, principal_id, email, auth_user_id, member_id, person_name, role, registers_runners, opens_emergency_contacts, is_active, source, terms_accepted_at')
+    .eq('principal_id', principalId)
+    .order('created_at')) ?? [];
+}
+
+async function setLoginActive(login: { id: string; auth_user_id: string | null }, active: boolean) {
+  if (login.auth_user_id) {
+    const { error } = await adminClient.auth.admin.updateUserById(login.auth_user_id, {
+      ban_duration: active ? 'none' : BAN_FOR_GOOD,
+    });
+    if (error) return error.message;
+  }
+  const { error } = await adminClient.from('logins').update({ is_active: active }).eq('id', login.id);
+  return error?.message;
+}
+
+async function loadBalancePence(principalId: string): Promise<number> {
+  const data = orThrow(await adminClient
+    .from('principal_balances')
+    .select('balance_pence')
+    .eq('principal_id', principalId)
+    .maybeSingle());
+
+  return data?.balance_pence ?? 0;
+}
+
+// The ledger rules ask for a household's identity and what it holds, never the
+// whole principal row — so this is what they get, for either side of a transfer.
+async function loadLedgerHousehold(principalId: string) {
+  const data = orThrow(await adminClient
+    .from('principals')
+    .select('id, display_name')
+    .eq('id', principalId)
+    .maybeSingle());
+
+  if (!data) return undefined;
+
+  return {
+    id: data.id,
+    displayName: data.display_name,
+    balancePence: await loadBalancePence(principalId),
+  };
+}
+
+// Surname first, so siblings sit together — the same ordering the registrar app
+// uses at the track.
+async function loadMembers(principalId: string) {
+  const data = orThrow(await adminClient
+    .from('members')
+    .select('id, first_name, surname, date_of_birth, status, is_active, gender, trains_free')
+    .eq('principal_id', principalId)
+    .order('surname')
+    .order('first_name'));
+
+  return data ?? [];
+}
+
+type Outcome = { error: string } | { success: string };
+type Field = (name: string) => string;
+
+const SITE_ACTIONS = ['update_name', 'deactivate', 'reactivate', 'add_login', 'login_whose', 'login_active'];
+
+async function changeSiteRecords(action: string, field: Field): Promise<Outcome> {
+  if (!isSuperuser) {
+    return { error: 'A name, a login or account status can’t be changed from this login.' };
+  }
+
+  if (action === 'add_login' || action === 'login_whose' || action === 'login_active') {
+    return changeLogins(action, field);
+  }
+
+  if (action === 'update_name') {
+    const name = planDisplayName(field('display_name'));
+    if ('problem' in name) return { error: name.problem };
+
+    const { error } = await adminClient
+      .from('principals')
+      .update({ display_name: name.displayName })
+      .eq('id', householdId);
+
+    return error ? { error: error.message } : { success: 'Display name updated.' };
+  }
+
+  // Deactivating stops every login into the household, as a lapse in
+  // Klubfunder does. Reactivating opens only the household's own login: the
+  // ones added for one person stay shut until somebody opens each.
+  const becomingActive = action === 'reactivate';
+  if (!becomingActive && householdId === actingHousehold.id) {
+    return { error: 'That’s the account you sign in to, so it would sign you out for good. Ask another superuser.' };
+  }
+  const household = orThrow(await adminClient.from('principals').select('id, source').eq('id', householdId).maybeSingle());
+  if (!household) return { error: 'That account no longer exists.' };
+
+  const logins = await loadLogins(householdId);
+  const affected = becomingActive
+    ? logins.filter((login) => login.email === contactEmailOf(household, logins))
+    : logins.filter((login) => login.is_active);
+  for (const login of affected) {
+    const failed = await setLoginActive(login, becomingActive);
+    if (failed) return { error: failed };
+  }
+
+  const { error } = await adminClient
+    .from('principals')
+    .update({ is_active: becomingActive })
+    .eq('id', householdId);
+
+  if (error) return { error: error.message };
+  return { success: becomingActive ? 'Account reactivated.' : 'Account deactivated. Nobody can sign in to it.' };
+}
+
+async function changeLogins(action: string, field: Field): Promise<Outcome> {
+  const [logins, members] = await Promise.all([loadLogins(householdId), loadMembers(householdId)]);
+  const householdMemberIds = members.filter((m) => m.is_active).map((m) => m.id);
+
+  if (action === 'add_login') {
+    // Inserted under the id the form was drawn with, so a double click or a
+    // resubmitted form finds its own login already there, and says so as the
+    // success it was.
+    const id = submittedFormId(field('form_id')) ?? crypto.randomUUID();
+    const alreadyAdded = orThrow(await adminClient.from('logins').select('email').eq('id', id).maybeSingle());
+    if (alreadyAdded) return { success: `${alreadyAdded.email} can sign in to this account.` };
+
+    const plan = planNewLogin({
+      householdId,
+      email: field('email'),
+      choice: field('whose'),
+      personName: field('person_name'),
+      householdMemberIds,
+      membersWithALogin: (orThrow(await adminClient.from('logins').select('member_id').in('member_id', householdMemberIds)) ?? [])
+        .flatMap((row) => (row.member_id ? [row.member_id] : [])),
+    });
+    if ('problem' in plan) return { error: plan.problem };
+
+    const taken = orThrow(await adminClient.from('logins').select('id').eq('email', plan.insert.email).maybeSingle());
+    if (taken) return { error: `${plan.insert.email} already signs in to an account.` };
+
+    try {
+      const authUser = await loginFor(adminClient.auth.admin, plan.insert.email);
+      const { error } = await adminClient.from('logins').insert({ id, ...plan.insert, auth_user_id: authUser.id });
+      if (error) {
+        if (authUser.created) await adminClient.auth.admin.deleteUser(authUser.id);
+        return { error: error.message };
+      }
+    } catch (e) {
+      return { error: e instanceof Error ? e.message : String(e) };
+    }
+    return { success: `${plan.insert.email} can sign in to this account.` };
+  }
+
+  const login = logins.find((candidate) => candidate.id === field('login_id'));
+  if (!login) return { error: 'That login is no longer on this account.' };
+
+  if (action === 'login_active') {
+    const active = field('active') === 'yes';
+    if (!active && login.id === actingLogin.id) return { error: 'That’s the login you’re using. Ask another superuser.' };
+    const failed = await setLoginActive(login, active);
+    if (failed) return { error: failed };
+    return { success: active ? `${login.email} can sign in again.` : `${login.email} can no longer sign in.` };
+  }
+
+  const whose = planWhose({
+    choice: field('whose'),
+    personName: field('person_name'),
+    householdMemberIds,
+    membersWithAnotherLogin: (orThrow(
+      await adminClient.from('logins').select('member_id').in('member_id', householdMemberIds).neq('id', login.id),
+    ) ?? []).flatMap((row) => (row.member_id ? [row.member_id] : [])),
+    holdsAccess: login.role !== 'member' || login.registers_runners || login.opens_emergency_contacts,
+  });
+  if ('problem' in whose) return { error: whose.problem };
+
+  const { error } = await adminClient.from('logins').update(whose).eq('id', login.id);
+  return error ? { error: error.message } : { success: `Saved whose ${login.email} is.` };
+}
+
+async function recordLedgerEntry(action: string, field: Field): Promise<Outcome> {
+  const household = await loadLedgerHousehold(householdId);
+  if (!household) return { error: 'That account no longer exists.' };
+
+  const request = {
+    household,
+    amount: field('amount'),
+    note: field('note'),
+    recordedBy: actingLogin.id,
+    idempotencyKey: field('idempotency_key'),
+  };
+
+  let write: LedgerWrite | undefined;
+  let confirmation = '';
+
+  switch (action) {
+    case 'cash': {
+      write = planCashTopUp(request);
+      confirmation = 'Cash payment recorded.';
+      break;
+    }
+    case 'adjust': {
+      write = planAdjustment({ ...request, direction: field('direction') });
+      confirmation = 'Adjustment recorded.';
+      break;
+    }
+    case 'transfer': {
+      const targetId = field('target_id');
+      const target = targetId ? await loadLedgerHousehold(targetId) : undefined;
+      write = planTransfer({ ...request, source: household, target });
+      confirmation = target
+        ? `Balance transferred to ${target.displayName}.`
+        : 'Balance transferred.';
+      break;
+    }
+  }
+
+  if (!write) return { error: 'Unknown action.' };
+  if ('problem' in write) return { error: write.problem };
+
+  const { error: insertError } = await adminClient
+    .from('credit_transactions')
+    .insert(write.rows);
+
+  if (!insertError) return { success: confirmation };
+
+  if (insertError.code === '23505') {
+    return {
+      error: 'That looks like it has already been recorded — nothing was written twice.',
+    };
+  }
+
+  console.error('[admin/accounts] ledger insert failed:', insertError);
+  return { error: insertError.message };
+}
+
+let outcome: Outcome | undefined;
+// So a failed form reopens the dialog it came from.
+let postedAction = '';
+
+if (Astro.request.method === 'POST') {
+  const formData = await Astro.request.formData();
+  const field: Field = (name) => ((formData.get(name) as string) ?? '').toString();
+  const action = field('action');
+  postedAction = action;
+
+  outcome = SITE_ACTIONS.includes(action) ? await changeSiteRecords(action, field) : await recordLedgerEntry(action, field);
+}
+
+const error = outcome && 'error' in outcome ? outcome.error : null;
+let success = outcome && 'success' in outcome ? outcome.success : null;
+
+// Succeeded: send the browser back here as a GET, so a reload can't
+// submit the form again. A failure renders below, keeping what was typed.
+if (success) {
+  // Whatever an admin changed here, the registrar app shows it.
+  await nudgeTheRegistrarApp(adminClient);
+  return redirectAfterPost(Astro, success);
+}
+success = takeFlash(Astro.cookies);
+
+const principal = orThrow(await adminClient
+  .from('principals')
+  .select('*')
+  .eq('id', householdId)
+  .maybeSingle());
+
+if (!principal) return Astro.redirect('/admin/accounts');
+
+const balancePence = await loadBalancePence(householdId);
+const members = await loadMembers(householdId);
+const logins = await loadLogins(householdId);
+const contactEmail = contactEmailOf(principal, logins);
+const loginOfMember = new Map(logins.flatMap((login) => (login.member_id && login.is_active ? [[login.member_id, login] as const] : [])));
+const activeMembers = members.filter((m) => m.is_active);
+// A member has one login of their own at most, stopped or not.
+const loginIdOfMember = new Map(logins.flatMap((login) => (login.member_id ? [[login.member_id, login.id] as const] : [])));
+const memberName = (memberId: string) => {
+  const m = members.find((candidate) => candidate.id === memberId);
+  return m ? `${m.first_name} ${m.surname}` : 'A former member';
+};
+function describeWhose(login: (typeof logins)[number]): string {
+  const whose = whoseLogin(login);
+  if (whose.kind === 'member') return memberName(whose.memberId);
+  if (whose.kind === 'person') return `${whose.name}, not a member`;
+  return 'Shared';
+}
+const addLoginFormId = newFormId();
+const radioClass =
+  'flex items-start gap-3 border border-gray-200 rounded-md px-3 py-2.5 min-h-11 cursor-pointer has-[:checked]:border-gray-900 has-[:checked]:bg-gray-50';
+
+const otherHouseholds = orThrow(await adminClient
+  .from('principals')
+  .select('id, display_name')
+  .neq('id', householdId)
+  .order('display_name'));
+
+const rows = orThrow(await adminClient
+  .from('credit_transactions')
+  .select(
+    'id, type, amount_pence, notes, created_at, recorder:logins!created_by(person_name, member:member_id(first_name, surname), household:principal_id(display_name)), member:member_id(first_name, surname), session:session_id(starts_at, group:group_id(name)), counterparty:principals!counterparty_principal_id(display_name)',
+  )
+  .eq('principal_id', householdId)
+  .order('created_at', { ascending: false }));
+
+type LedgerRow = {
+  id: string;
+  type: CreditTransactionType;
+  amount_pence: number;
+  notes: string | null;
+  created_at: string;
+  recorder: RecorderLogin | null;
+  member: { first_name: string; surname: string } | null;
+  session: { starts_at: string; group: { name: string } | null } | null;
+  counterparty: { display_name: string } | null;
+};
+
+// The same statement the household sees on its own credit page, with the
+// other household on a transfer named, which a member's own page leaves out.
+const history = householdHistory({
+  ledger: ((rows ?? []) satisfies LedgerRow[]).map((row) => ({
+    id: row.id,
+    createdAt: row.created_at,
+    memberId: null,
+    entry: {
+      type: row.type,
+      amountPence: row.amount_pence,
+      notes: row.notes,
+      recordedBy: (row.recorder ? loginName(row.recorder) : null),
+      memberName: row.member ? `${row.member.first_name} ${row.member.surname}` : null,
+      sessionStartsAt: row.session?.starts_at ?? null,
+      sessionSquad: row.session?.group?.name ?? null,
+      counterpartyName: row.counterparty?.display_name ?? null,
+    },
+  })),
+  freeSessions: [],
+});
+
+// A fresh key per render. Resubmitting the same form — a refresh, a double
+// click, the back button — sends the same key, which the unique index refuses.
+const idempotencyKey = crypto.randomUUID();
+
+function formatDob(dob: string): string {
+  return new Date(dob).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+}
+
+// Which dialog a failed form came from, so it opens again with the reason.
+const DIALOG_FOR_ACTION: Record<string, string> = {
+  update_name: 'rename-account',
+  add_login: 'add-login',
+  cash: 'record-cash',
+  adjust: 'adjust-balance',
+  transfer: 'transfer-balance',
+};
+const reopenDialog = error ? DIALOG_FOR_ACTION[postedAction] : undefined;
+
+---
+
+<AdminLayout section="accounts" title={principal.display_name} breadcrumb={[{ label: 'Accounts', href: '/admin/accounts' }, { label: principal.display_name }]}>
+  <Flash success={success} error={reopenDialog ? null : error} />
+
+  <RecordHeader title={principal.display_name}>
+    <Fragment slot="pills">
+      {principal.is_active ? <Pill tone="green">Active</Pill> : <Pill tone="gray">Inactive</Pill>}
+    </Fragment>
+    {contactEmail && <p>{contactEmail}</p>}
+    <Fragment slot="actions">
+      <button type="button" data-open-dialog="record-cash" class="btn btn-primary btn-sm">Record cash</button>
+      <a href="#credit" class="btn btn-secondary btn-sm">Statement</a>
+    </Fragment>
+    <Fragment slot="figures">
+      <Figure label="Members" value={activeMembers.length} />
+      <Figure label="Balance" value={formatBalance(balancePence)} tone={balancePence < 0 ? 'danger' : 'default'} />
+    </Fragment>
+    {!principal.is_active && (
+      <p slot="footer" class="text-sm text-gray-500 mt-4">
+        This account is inactive and cannot sign in. Its balance can still be transferred.
+      </p>
+    )}
+  </RecordHeader>
+
+  <Section title="Details">
+    <SummaryList>
+      <SummaryRow label="Display name">
+        <span class="font-medium">{principal.display_name}</span>
+        {isSuperuser && (
+          <button slot="action" type="button" data-open-dialog="rename-account" class="btn-link text-sm">Change</button>
+        )}
+      </SummaryRow>
+      <SummaryRow label="Contact email">{contactEmail || <span class="text-gray-400">None</span>}</SummaryRow>
+      <SummaryRow label="Source">{principal.source}</SummaryRow>
+      <SummaryRow label="Status">
+        {principal.is_active ? 'Active: can sign in' : 'Inactive: cannot sign in'}
+        {isSuperuser && !principal.is_active && (
+          <form slot="action" method="POST">
+            <input type="hidden" name="action" value="reactivate" />
+            <button type="submit" class="btn btn-secondary btn-sm">Reactivate</button>
+          </form>
+        )}
+      </SummaryRow>
+    </SummaryList>
+  </Section>
+
+  <Section title="Members" count={members.length}>
+    {members.length > 0 ? (
+      <ResourceTable>
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Date of birth</th>
+            <th>Gender</th>
+            <th>Status</th>
+            <th><span class="sr-only">Open</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {members.map((m) => (
+            <tr data-href={`/admin/members/${m.id}`} class:list={[!m.is_active && 'is-muted']}>
+              <td class="cell-primary">
+                <span class="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <a href={`/admin/members/${m.id}`} class="row-link">{m.first_name} {m.surname}</a>
+                  {m.trains_free && <Pill tone="amber">Trains free</Pill>}
+                  {loginOfMember.get(m.id) && <AccessPills holds={holdsOf(loginOfMember.get(m.id)!)} viewer={actingLogin.role} />}
+                </span>
+              </td>
+              <td class="mobile-only cell-secondary">{formatDob(m.date_of_birth)}{m.gender && ` · ${m.gender}`}</td>
+              <td class="mobile-only cell-trailing">{m.status !== 'paid' && <Pill tone="gray">Lapsed</Pill>}</td>
+              <td class="text-gray-600">{formatDob(m.date_of_birth)}</td>
+              <td class="text-gray-600">{m.gender ?? '—'}</td>
+              <td>{m.status === 'paid' ? <Pill tone="green">Active</Pill> : <Pill tone="gray">Lapsed</Pill>}</td>
+              <td class="row-chevron" aria-hidden="true"></td>
+            </tr>
+          ))}
+        </tbody>
+      </ResourceTable>
+    ) : (
+      <p class="text-gray-500 text-sm">No members on this account.</p>
+    )}
+  </Section>
+
+  <!-- Training credit: the balance, what may be written to it, and the
+       statement. No "charge a session": a session is charged when a registrar
+       signs a runner in, and a missed night is put right from the registrar
+       app's Past sessions, which records the attendance too. A charge made here
+       would have no session behind it. Money outside that is an adjustment. -->
+  <Section
+    id="credit"
+    title="Training credit"
+    description={`${formatBalance(balancePence)} held. The balance is the sum of the statement below, never a stored figure.`}
+  >
+    <Fragment slot="actions">
+      <button type="button" data-open-dialog="record-cash" class="btn btn-primary btn-sm">Record cash</button>
+      <button type="button" data-open-dialog="adjust-balance" class="btn btn-secondary btn-sm">Adjust</button>
+      <button type="button" data-open-dialog="transfer-balance" class="btn btn-secondary btn-sm">Transfer</button>
+    </Fragment>
+
+    {history.length > 0 ? (
+      <Statement lines={history} />
+    ) : (
+      <p class="text-gray-500 text-sm">Nothing recorded for this account yet.</p>
+    )}
+    <p class="text-xs text-gray-400 mt-3">
+      The ledger is append-only. A mistake is corrected with an adjustment, not by editing a line.
+    </p>
+  </Section>
+
+  {isSuperuser && (
+    <Section title="Logins" count={logins.length} description="Each email that signs in to this account. Only you see this.">
+      <button slot="actions" type="button" data-open-dialog="add-login" class="btn btn-secondary btn-sm">Add a login</button>
+      <ResourceTable>
+        <thead>
+          <tr>
+            <th>Email</th>
+            <th>Whose</th>
+            <th>Terms</th>
+            <th>Status</th>
+            <th><span class="sr-only">Change</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {logins.map((login) => (
+            <tr class:list={[!login.is_active && 'is-muted']}>
+              <td class="cell-primary">
+                <span class="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <span class="font-medium [overflow-wrap:anywhere]">{login.email}</span>
+                  <AccessPills holds={holdsOf(login)} viewer={actingLogin.role} />
+                </span>
+              </td>
+              <td class="mobile-only cell-secondary">
+                {!login.is_active && 'Can’t sign in · '}{describeWhose(login)}{login.source === 'klubfunder' && ' · Klubfunder'}
+              </td>
+              <td class="text-gray-600">{describeWhose(login)}{login.source === 'klubfunder' && <span class="text-gray-400"> · Klubfunder</span>}</td>
+              <td class="text-gray-600">{login.terms_accepted_at ? new Date(login.terms_accepted_at).toLocaleDateString('en-GB') : 'Not yet'}</td>
+              <td>{login.is_active ? <Pill tone="green">Can sign in</Pill> : <Pill tone="gray">Can’t sign in</Pill>}</td>
+              <td class="cell-trailing text-right">
+                <button type="button" data-open-dialog={`login-${login.id}`} class="btn-link text-sm">Change</button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </ResourceTable>
+      <p class="text-xs text-gray-500 mt-2">
+        A login is shared unless it says whose it is. Access goes only on a login that's one person's, and is given on
+        their member page.
+      </p>
+    </Section>
+  )}
+
+  {isSuperuser && principal.is_active && (
+    <DangerZone>
+      <DangerAction
+        title="Deactivate this account"
+        description="Nobody can sign in to it, with any of its logins. Its members, balance and history are kept, and it can be reactivated."
+      >
+        <form method="POST">
+          <input type="hidden" name="action" value="deactivate" />
+          <button
+            type="submit"
+            class="btn btn-danger"
+            onclick="return confirm('Deactivate this account? They will no longer be able to sign in.')"
+          >Deactivate</button>
+        </form>
+      </DangerAction>
+    </DangerZone>
+  )}
+
+  <FormDialog id="record-cash" title="Record a cash payment" submitLabel="Record" error={error} reopen={reopenDialog === 'record-cash'}>
+    <input type="hidden" name="action" value="cash" />
+    <input type="hidden" name="idempotency_key" value={`cash:${idempotencyKey}`} />
+    <div class="grid grid-cols-[8rem_1fr] gap-4">
+      <div>
+        <label class="field-label" for="cash-amount">Amount</label>
+        <input id="cash-amount" type="text" name="amount" inputmode="decimal" placeholder="10.00" required class="field" />
+      </div>
+      <div>
+        <label class="field-label" for="cash-note">Note <span class="text-gray-400 font-normal">(optional)</span></label>
+        <input id="cash-note" type="text" name="note" placeholder="Paid at Monday track" class="field" />
+      </div>
+    </div>
+  </FormDialog>
+
+  <FormDialog id="adjust-balance" title="Adjust the balance" submitLabel="Adjust" error={error} reopen={reopenDialog === 'adjust-balance'}>
+    <input type="hidden" name="action" value="adjust" />
+    <input type="hidden" name="idempotency_key" value={`adjust:${idempotencyKey}`} />
+    <div class="grid grid-cols-2 gap-4">
+      <div>
+        <label class="field-label" for="adjust-direction">Direction</label>
+        <select id="adjust-direction" name="direction" class="field">
+          <option value="add">Add credit</option>
+          <option value="remove">Remove credit</option>
+        </select>
+      </div>
+      <div>
+        <label class="field-label" for="adjust-amount">Amount</label>
+        <input id="adjust-amount" type="text" name="amount" inputmode="decimal" placeholder="5.00" required class="field" />
+      </div>
+    </div>
+    <div>
+      <label class="field-label" for="adjust-note">Note</label>
+      <input id="adjust-note" type="text" name="note" placeholder="Why this adjustment is being made" required class="field" />
+      <p class="text-xs text-gray-500 mt-1">The member sees the note as the reason on their own credit page, so write it for them.</p>
+    </div>
+  </FormDialog>
+
+  <FormDialog id="transfer-balance" title="Transfer the balance to another account" submitLabel="Transfer" error={error} reopen={reopenDialog === 'transfer-balance'} wide>
+    <input type="hidden" name="action" value="transfer" />
+    <input type="hidden" name="idempotency_key" value={`transfer:${idempotencyKey}`} />
+    <div class="grid grid-cols-1 sm:grid-cols-[1fr_8rem] gap-4">
+      <div>
+        <label class="field-label" for="transfer-target">To</label>
+        <select id="transfer-target" name="target_id" required class="field">
+          <option value="">Choose an account…</option>
+          {otherHouseholds?.map((other) => (
+            <option value={other.id}>{other.display_name}</option>
+          ))}
+        </select>
+      </div>
+      <div>
+        <label class="field-label" for="transfer-amount">Amount</label>
+        <input id="transfer-amount" type="text" name="amount" inputmode="decimal" placeholder={formatPounds(balancePence)} class="field" />
+      </div>
+    </div>
+    <div>
+      <label class="field-label" for="transfer-note">Note</label>
+      <input id="transfer-note" type="text" name="note" placeholder="Contact email changed in Klubfunder" required class="field" />
+    </div>
+    <p class="text-xs text-gray-500">
+      Leave the amount blank to move the whole balance. Both sides are written together, so neither can land on its own.
+    </p>
+  </FormDialog>
+
+  {isSuperuser && (
+    <FormDialog id="rename-account" title="Change display name" submitLabel="Save" error={error} reopen={reopenDialog === 'rename-account'}>
+      <input type="hidden" name="action" value="update_name" />
+      <div>
+        <label class="field-label" for="account-display-name">Display name</label>
+        <input id="account-display-name" type="text" name="display_name" value={principal.display_name} required class="field" />
+      </div>
+    </FormDialog>
+  )}
+
+  {isSuperuser && (
+    <FormDialog id="add-login" title="Add a login" submitLabel="Add login" error={error} reopen={reopenDialog === 'add-login'} wide>
+      <input type="hidden" name="action" value="add_login" />
+      <input type="hidden" name="form_id" value={addLoginFormId} />
+      <div>
+        <label class="field-label" for="add-login-email">The email they’ll sign in with</label>
+        <input id="add-login-email" type="email" name="email" required autocomplete="off" class="field" />
+      </div>
+      <fieldset class="space-y-2">
+        <legend class="field-label">Whose login is it?</legend>
+        {activeMembers.filter((m) => !loginIdOfMember.has(m.id)).map((m) => (
+          <label class={radioClass}>
+            <input type="radio" name="whose" value={m.id} class="mt-1" required />
+            <span class="block font-medium">{m.first_name} {m.surname}</span>
+          </label>
+        ))}
+        <label class={radioClass}>
+          <input type="radio" name="whose" value="person" class="mt-1" required />
+          <span class="block font-medium">Somebody who isn’t a member</span>
+        </label>
+      </fieldset>
+      <div>
+        <label class="field-label" for="add-login-name">Their name, if they aren’t a member</label>
+        <input id="add-login-name" type="text" name="person_name" class="field" />
+      </div>
+      <p class="text-xs text-gray-500">
+        They sign in to this account: the same balance, statement and members. No email is sent.
+      </p>
+    </FormDialog>
+  )}
+
+  {isSuperuser && logins.map((login) => (
+    <FormDialog id={`login-${login.id}`} title={login.email} submitLabel="Save whose it is" wide>
+      <input type="hidden" name="action" value="login_whose" />
+      <input type="hidden" name="login_id" value={login.id} />
+      <fieldset class="space-y-2">
+        <legend class="field-label">Whose login is it?</legend>
+        <label class={radioClass}>
+          <input type="radio" name="whose" value="shared" checked={!isOnePersons(login)} class="mt-1" />
+          <span>
+            <span class="block font-medium">Shared</span>
+            <span class="block text-sm text-gray-500">A family email. It can't hold any access.</span>
+          </span>
+        </label>
+        {activeMembers.filter((m) => (loginIdOfMember.get(m.id) ?? login.id) === login.id).map((m) => (
+          <label class={radioClass}>
+            <input type="radio" name="whose" value={m.id} checked={login.member_id === m.id} class="mt-1" />
+            <span class="block font-medium">{m.first_name} {m.surname}</span>
+          </label>
+        ))}
+        <label class={radioClass}>
+          <input type="radio" name="whose" value="person" checked={Boolean(login.person_name)} class="mt-1" />
+          <span class="block font-medium">Somebody who isn’t a member</span>
+        </label>
+      </fieldset>
+      <div>
+        <label class="field-label" for={`login-name-${login.id}`}>Their name, if they aren’t a member</label>
+        <input id={`login-name-${login.id}`} type="text" name="person_name" value={login.person_name ?? ''} class="field" />
+      </div>
+      <div class="pt-3 border-t border-gray-200 text-sm">
+        {login.id === actingLogin.id ? (
+          <p class="text-gray-500">This is the login you’re using.</p>
+        ) : (
+          <button type="submit" form={`login-active-${login.id}`} class="btn-link text-sm">
+            {login.is_active ? 'Stop this login signing in' : 'Let this login sign in again'}
+          </button>
+        )}
+      </div>
+    </FormDialog>
+  ))}
+
+  {isSuperuser && logins.map((login) => (
+    <form id={`login-active-${login.id}`} method="POST" hidden>
+      <input type="hidden" name="action" value="login_active" />
+      <input type="hidden" name="login_id" value={login.id} />
+      <input type="hidden" name="active" value={login.is_active ? 'no' : 'yes'} />
+    </form>
+  ))}
+</AdminLayout>

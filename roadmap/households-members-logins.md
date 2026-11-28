@@ -1,5 +1,10 @@
 # Households, members and logins
 
+> **Since 28 November 2026 the screens call a household an account.** A
+> member who pays for themselves had a household page that was a group of one;
+> an account of one is normal. Nothing in the model below changed, only the
+> club's word for `principals`. See `household-pages.md`.
+
 The model agreed on 28 November 2026, after the admin screens started to feel
 muddled: free sessions set on Members, Emergency contacts on Households, and
 a single adult showing up as both. The work is Phase 12 in

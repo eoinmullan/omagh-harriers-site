@@ -69,14 +69,14 @@ describe('emergencyLine', () => {
 
 describe('adminLine', () => {
   it('says when nobody is overdrawn', () => {
-    expect(adminLine(0)).toBe('No household is overdrawn.');
+    expect(adminLine(0)).toBe('No account is overdrawn.');
   });
 
-  it('says one household in the singular', () => {
-    expect(adminLine(1)).toBe('1 household is overdrawn.');
+  it('says one account in the singular', () => {
+    expect(adminLine(1)).toBe('1 account is overdrawn.');
   });
 
   it('counts several', () => {
-    expect(adminLine(7)).toBe('7 households are overdrawn.');
+    expect(adminLine(7)).toBe('7 accounts are overdrawn.');
   });
 });

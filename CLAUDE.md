@@ -146,7 +146,7 @@ from an icon, at the same addresses: **Home** (`/members`), **Registration**
 - **Home's tool cards are for the browser only.** In the app the switcher
   already lists the tools, so the cards would say it twice. In a browser each
   says something (`lib/app/home-cards.ts`): today's sessions for Registration,
-  how many households are overdrawn for Admin. Home offers
+  how many accounts are overdrawn for Admin. Home offers
   to install the app on a phone (`lib/app/install.ts`), Share → Add to Home
   Screen on an iPhone, the browser's own prompt elsewhere
 - **The registrar's old manifest stays** (`public/registrar/manifest-v2.webmanifest`)
@@ -180,7 +180,7 @@ off the token (`holdsFromAccessToken`) to decide only what gets drawn. Don't "fi
 nothing and break opening the app offline.
 
 **No role in the token is a broken hook, not a member.** The access-token hook
-writes `app_role` (`member`, or `none` for a login with no household), so a token
+writes `app_role` (`member`, or `none` for a login with no account), so a token
 with no `app_role` at all means the hook isn't running. `roleClaimIsMissing`
 tells the two apart, and the app shows *"Club roles aren't reaching this app"*,
 with paper as tonight's fallback and the setting to fix, instead of telling a
@@ -209,14 +209,14 @@ neutrals for everything else.
   checkbox, a 72px cash cell
 - **The cash cell has two lines**: the figure in amber, then a small upper-case
   *added* (member) or *paid* (guest), so it explains itself without a legend
-- **Every sibling's row shows the household's cash as "£10 added"**, on
-  purpose. Cash belongs to the household and records no member, so the app
+- **Every sibling's row shows the account's cash as "£10 added"**, on
+  purpose. Cash belongs to the account and records no member, so the app
   can't say which sibling handed it over. "For both" was tried and read as if
   it covered a non-running parent. Registrars are told what it means instead
-- **Except on Paid, which lists households, not runners**: one row per
-  household that paid, saying who from it is signed in, plus a row per guest
+- **Except on Paid, which lists accounts, not runners**: one row per
+  account that paid, saying who from it is signed in, plus a row per guest
   who paid. Paid is the view the tin is checked against, so its rows add up to
-  its header; listing every member repeated each household's figure, and a
+  its header; listing every member repeated each account's figure, and a
   £60 night added up to £115 (`householdsThatPaid` in `usuals.ts`)
 - **The way back is a ‹ at the top left of the header**, always in reach. An
   iPhone home-screen app has no back button, and a Done at the foot of the
@@ -243,8 +243,8 @@ neutrals for everything else.
 - **The header's figures are all about tonight**: Usuals, tonight's guests,
   signed in, paid. Everyone shows a search glyph rather than the size of the
   club
-- **A runner's line leaves the household's name off when the runner is the
-  household's contact** (`householdNameToShow`), rather than saying their own
+- **A runner's line leaves the account's name off when the runner is the
+  account's contact** (`householdNameToShow`), rather than saying their own
   name twice
 - **Round amounts drop their pence.** `credits/cash-label.ts` — "£10", not
   "£10.00", which is how money is spoken at a gate. Balances keep their pence,
@@ -283,7 +283,7 @@ draws it; every decision about which rows appear is in
   they must be adjacent
 - **Typing searches the whole club whichever toggle is showing.** Somebody
   typing a name has already decided the Usuals do not hold who they want
-- **The tick is optimistic and so is the pot.** The row flips and the household
+- **The tick is optimistic and so is the pot.** The row flips and the account
   balance moves before the write lands, and `night.ts` takes both back exactly if
   it fails. A row mid-flight carries a `PENDING` id and cannot be unticked —
   there is nothing to undo yet
@@ -293,7 +293,7 @@ draws it; every decision about which rows appear is in
   `aria-label` is just the runner's name, and a label replaces the button's
   contents, so the balance line is attached as its `aria-describedby`, with a
   visually hidden tone word from `toneWords()` (*"won't cover tonight"*,
-  *"overdrawn"*). A screen reader hears the balance, the household and the
+  *"overdrawn"*). A screen reader hears the balance, the account and the
   warning, and the screen is unchanged
 - **The cash sheet behaves as a modal dialog**: opening it focuses the first
   amount, Tab stays inside, Escape closes it like Cancel, and closing returns
@@ -523,7 +523,7 @@ one outbox. Migration `0026`.
   theirs; retention is Phase 8's question. Medical details are not imported
 - **The form's contact is shown first**, then Klubfunder's unless it's the
   same number (`whoToCall` in `lib/emergency/copy.ts`): the form is what the
-  household told the club most recently, and a second number is worth having
+  account told the club most recently, and a second number is worth having
   at an incident. Saving a form writes its contact in the same transaction
   (`save_safeguarding_form`, the service role's alone). A form contact carries
   the questions' version and is left out once the questions change, as the
@@ -551,8 +551,8 @@ one outbox. Migration `0026`.
 
 ## Safeguarding form (`/members/safeguarding`)
 
-Phase 8's form, one per member under 18, filled in and changed by their
-household. **The questions are placeholders** until the committee settles the
+Phase 8's form, one per member under 18, filled in and changed by whoever signs
+in to their account. **The questions are placeholders** until the committee settles the
 real ones, and the banner on Home, the row on a member's admin page and the
 Members tile carry `data-wip`.
 
@@ -562,10 +562,10 @@ Members tile carry `data-wip`.
   `0030`), so the real questions are a change to that file, not a migration
 - **Changing the questions means raising `QUESTIONS_VERSION`.** A form
   answering older questions no longer counts as on file (`isOnFile`), so
-  every household is asked again and no placeholder answer stands in for a
+  every account is asked again and no placeholder answer stands in for a
   real form
 - **No login reads the table.** The members' pages and admin read and write
-  it with the service role, scoped to the household (`whyNotThisChild`) or an
+  it with the service role, scoped to the account (`whyNotThisChild`) or an
   admin's request. The registrar's warning icon will want a grant on
   `member_id` and `questions_version` only, never the answers
 - **The form names its emergency contact** (`EMERGENCY_CONTACT` in
@@ -577,7 +577,7 @@ Members tile carry `data-wip`.
 ## The paper fallback
 
 `/admin/sessions/[id]/sheet` prints the night: the session's Usuals ordered by
-surname, a tick box, each household's credit so the registrar knows who needs
+surname, a tick box, each account's credit so the registrar knows who needs
 asking, a column to write cash in, and spare lines for whoever turns up who is
 not on the list.
 
@@ -673,21 +673,21 @@ No emails are sent: auth users are created with `email_confirm: true`, which ski
 
 **An interrupted Add recovers on the next run.** Adding a principal takes two
 writes that nothing makes atomic: the login, then the `principals` row. If the
-row fails, the login is left with no household. `loginFor` treats a refusal
+row fails, the login is left with no account. `loginFor` treats a refusal
 for an already-registered address as the trace of that earlier run, finds the
 login and links it, rather than failing on every later run. Any other refusal
 still fails the action.
 
-`loginFor` lives in `lib/auth/logins.ts` and `/admin/households` uses it too.
+`loginFor` lives in `lib/auth/logins.ts` and `/admin/accounts` uses it too.
 It returns whether it **created** the login or **found** it. Anything that
 deletes a login when its own insert fails must only delete one it created: a
-found login belongs to an earlier attempt, or to a household that already
+found login belongs to an earlier attempt, or to an account that already
 exists. That's why the admin page refuses an email that already belongs to a
-household before it touches logins at all.
+account before it touches logins at all.
 
 ## Training credits
 
-A household's balance is never stored — it is the sum of `credit_transactions`,
+An account's balance is never stored — it is the sum of `credit_transactions`,
 exposed by the `principal_balances` view. The ledger is append-only: a trigger
 refuses UPDATE and DELETE outright, service-role key included, so a mistake is
 corrected with a compensating row (`manual_adjustment`) rather than an edit.
@@ -720,13 +720,13 @@ account with no way to take it back.
 
 **The ledger holds ids, never names.** It is append-only, so a name written into
 `notes` would be there for good, and no erasure request or anonymisation could
-reach it. A transfer records the other household as `counterparty_principal_id`,
+reach it. A transfer records the other account as `counterparty_principal_id`,
 and a CHECK requires it on every transfer and forbids it on everything else. The
 untick's note names the squad, and `member_id` names the runner.
 `credits/transactions.ts` turns those ids into names when a statement is read, so
-anonymising a household or a member reaches every line that mentions them. A
+anonymising an account or a member reaches every line that mentions them. A
 member's own statement doesn't join the counterparty and says "another account"
-instead of naming somebody else's household. The admin statement names it.
+instead of naming somebody else's account. The admin statement names it.
 `notes` holds only what an admin typed, and **nothing the code writes there
 should ever contain a person's name.** Migration `0017`.
 
@@ -739,7 +739,7 @@ Admin forms carry an `idempotency_key` minted per render. A refresh, a double
 click or the back button resends the same key, the unique index refuses it, and
 the admin is told it was already recorded rather than shown an error.
 
-**A household's history is one page.** `/members/credits` lists sessions,
+**An account's history is one page.** `/members/credits` lists sessions,
 payments and corrections together, newest first (`lib/credits/history.ts`).
 Every paid session is already a ledger line, so a separate training history
 page repeated it; what that page had and the statement didn't, sessions that
@@ -780,7 +780,7 @@ the constant never rewrites a session that has already run.
 CHECK enforces the exclusive-or. Uniqueness is `(member_id, session_id)`, not
 `(member_id, date)`: a member can legitimately train twice in a day. Only a
 guest's row carries `amount_paid_pence`; a member's £2 comes out of the
-household pot and so lives in `credit_transactions` instead.
+account's pot and so lives in `credit_transactions` instead.
 
 Unlike the ledger, **attendance is not append-only** — unticking somebody
 removes the row. There is deliberately no UPDATE policy on it.
@@ -822,10 +822,10 @@ attendance id; `public.undo_member_sign_in(attendance_id)` deletes the row and
 gives the money back. Both are in migration `0011`.
 
 **The untick reads the charge it is reversing**, rather than rebuilding it from
-the member's household and the session's price as those stand today. Both can
+the member's account and the session's price as those stand today. Both can
 have moved: the Klubfunder sync re-points `members.principal_id` when a member
-changes household and rightly leaves the ledger with the household that paid, so
-reading the member's current household credited the wrong pot — the payer stayed
+changes account and rightly leaves the ledger with the account that paid, so
+reading the member's current account credited the wrong pot — the payer stayed
 down and somebody else went up. The amount and the `principal_id` now come off
 the row keyed `session:{attendance_id}`, which the function had to find anyway to
 know whether anything was taken. A NULL there means nothing was, which covers a
@@ -881,7 +881,7 @@ taken, so an untick gives nothing back. A guest at a free session has
 
 **A member who trains free is the same, for one runner** (`members.trains_free`,
 migration `0025`). Coaches, life members, whoever the committee decides. It's a
-setting on the member, not the household, because siblings can differ, and it
+setting on the member, not the account, because siblings can differ, and it
 carries a short reason (`trains_free_reason`, allowed only while it's on).
 `sign_in_member` writes the attendance and no debit, so the untick and the
 `attendance_keeps_its_money` trigger need nothing new. Turning it off charges
@@ -889,7 +889,7 @@ from the next sign-in. Any admin sets it on `/admin/members/[id]`
 (`planFreeTraining` in `people.ts`): it's a money decision like the ledger
 forms, not an identity edit. The registrar app shows **∞** where the balance
 would be, with no warning colour and no cash cell, and prices the tap at 0
-(`priceFor` in `usuals.ts`) so the household's balance doesn't move. The
+(`priceFor` in `usuals.ts`) so the account's balance doesn't move. The
 printed sheet shows ∞ too. A member's training history reads what each
 sign-in actually cost from its debit (`chargesBySignIn`), not the session's
 price.
@@ -903,7 +903,7 @@ Retiring a group is `is_active = false`; nothing is ever deleted.
 `/admin` is an **area**, not a corner of somebody's members' page, and
 `src/layouts/AdminLayout.astro` is what makes it one. Every admin screen used to
 breadcrumb back to "Members' area", which said two untrue things: that squads
-live inside your personal account, and that the way from squads to households is
+live inside your personal account, and that the way from squads to accounts is
 out and back in again. An admin doing three jobs went past their own balance
 three times.
 
@@ -931,7 +931,7 @@ writes once. Copy both into any new admin form.
 
 **A page asks the middleware who's signed in, not Supabase Auth.** The
 middleware already calls `auth.getUser()` and reads the login, with its
-household, for every `/members` and `/admin` request, and it puts them on
+account, for every `/members` and `/admin` request, and it puts them on
 `Astro.locals`: `login` is who did something and what they hold, `household`
 is whose balance and children the page shows. Pages
 read them with `whoIsSignedIn(Astro.locals)` (`lib/auth/signed-in.ts`). Each
@@ -946,32 +946,44 @@ are expected. Don't remove the imports.
 
 **A page read that fails fails the page.** Every server read goes through
 `orThrow` (`lib/supabase/or-throw.ts`), and so does the middleware's. A
-Supabase blip used to render as an empty club: no households, a £0.00
+Supabase blip used to render as an empty club: no accounts, a £0.00
 float, a statement with no lines. In the middleware it signed the user out
 as "not registered". Now it reaches `pages/500.astro`, which says the
 records couldn't be reached and shows nothing about the error. Never
 destructure only `data` from a query.
 
-**Squads and Households are the club's words; `groups` and `principals` are
-Postgres's.** The routes and every label say squad and household; the tables,
+**Squads and Accounts are the club's words; `groups` and `principals` are
+Postgres's.** The routes and every label say squad and account; the tables,
 columns, RLS policies and `lib/training/groups.ts` still say group and principal,
 and should. Renaming a schema to match a vocabulary is a migration that buys
 nothing, but an admin screen that says "Principals" is asking a volunteer to
 learn the schema.
 
+**Who pays is an account, not a household** (28 November 2026). "Household"
+promised a group of people, so a member who pays for themselves, the most
+common shape (93 of 219), had a household page that was a group of one
+repeating their member page. An account of one person is normal, as most bank
+accounts are, so every account keeps its page and its row on the Accounts
+list, and the money (balance, Overdrawn, the float) stays in one list. Older
+code and docs still say household (`householdHistory`, `PaidHousehold`,
+`current_household_id()`, `whoIsSignedIn`'s `household`); they mean the
+account, and are renamed only as they're touched. `/admin/households` and a
+household's page answer with 301s to `/admin/accounts`. The privacy notice
+and the terms still say household until the committee's next revision.
+
 **The middleware gates on `pathname.startsWith('/admin')`**, so a future route
 called `/admin-anything` is gated too, whether or not that was intended. Worth
 knowing before naming one.
 
-**Credit is not a section — a household is.** There used to be six sections, and
+**Credit is not a section — an account is.** There used to be six sections, and
 two of them were the same 220 rows listed twice with different columns, with a
-detail page each: one held a household's name, email, role and members, the
+detail page each: one held an account's name, email, role and members, the
 other held its balance, statement and the forms that write to the ledger. An
 admin asked "has Jack Kelly's mum paid?" found the money on one screen and the
-email to chase her on the other. A household has a name, the people in it and
+email to chase her on the other. An account has a name, the people in it and
 a balance, and that is one thing somebody holds in their head.
 
-So `/admin/households/[id]` carries both halves — who the household is, with
+So `/admin/accounts/[id]` carries both halves — who the account is, with
 its contact email, then its members, then **Training credit**: the balance,
 the three ledger forms (cash, an adjustment, a transfer) and the statement,
 under an anchor so the balance in the header can point down at it. What
@@ -984,11 +996,11 @@ registrar app's Past sessions, which records the attendance with it. An admin
 charge had no session behind it, so it had no squad on the statement and
 never counted as attendance. Money outside that fortnight is an adjustment.
 
-**The admin lists show the club, not the database.** Households and Members
-have no Source column, and a household's role shows only as a badge beside
+**The admin lists show the club, not the database.** Accounts and Members
+have no Source column, and an account's role shows only as a badge beside
 the name when it isn't "member", so the volunteers stand out. Both are on the
 detail pages.
-The balance is a column on the Households list, sortable by one click because
+The balance is a column on the Accounts list, sortable by one click because
 who owes money is the question that column exists to answer, and the Club float
 and Overdrawn figures came across with it.
 
@@ -1000,7 +1012,7 @@ refuse. What the move did add is one guard — the identity actions are
 superuser-only and the ledger actions are not, so they are told apart by name
 before either runs.
 
-`/admin/credits` and `/admin/credits/[id]` survive as **301s** to the household
+`/admin/credits` and `/admin/credits/[id]` survive as **301s** to the account
 and to its `#credit` anchor. They are two frontmatter-only files rather than
 deletions, because the club has been using those URLs since Phase 4 and a
 bookmark should not 404 to prove a point.
@@ -1041,7 +1053,7 @@ back either a row to write or one sentence to show the admin.
   attendance behind them have to keep meaning something years later
 - **Money collected is `top_up_cash` plus `refund` rows carrying the `session_id`,
   plus `amount_paid_pence` on the session's guest attendance.** Session debits are
-  excluded — they move credit out of a household's pot rather than money into the tin.
+  excluded — they move credit out of an account's pot rather than money into the tin.
   Grouping by who recorded each entry is the figure that matters when two phones were
   open, and it only appears on screen when more than one person recorded something
 - **A member's charge is found through `(member_id, session_id)`**, which is the join
@@ -1069,8 +1081,8 @@ back either a row to write or one sentence to show the admin.
 Two reports, attendance by week and money over a date range, with a switch
 between them, and the Reports tab opens on the first. Each is a GET form, so
 a report is a URL that can be bookmarked or sent, and `?format=csv` on the
-same URL downloads it. One session's figures, a day's and every household's
-balance are already on the Sessions and Households screens, so the reports
+same URL downloads it. One session's figures, a day's and every account's
+balance are already on the Sessions and Accounts screens, so the reports
 don't repeat them. There was a day report; the Sessions list is grouped by day
 instead, with a total for a day that ran more than one session
 (`byClubDay` in `sessions.ts`, `rollUpSessions` in `session-cash.ts`).
@@ -1123,37 +1135,37 @@ out of the only screen that could put it back.
 
 ### Logins
 
-**A household is who pays; a login is an email that signs into one.** Since
+**An account is who pays; a login is an email that signs into one.** Since
 `0028` they're separate tables, `principals` and `logins`. The sync creates one
-household and one login for each Klubfunder email, under the same id, so for
-nearly every household they're 1:1. The superuser adds more on a household's
+account and one login for each Klubfunder email, under the same id, so for
+nearly every account they're 1:1. The superuser adds more on an account's
 page, for a volunteer who shares a family email, or a second parent.
 
 - **A login is shared unless it's one person's**: it names a member
   (`member_id`) or carries a person's name (`person_name`) for somebody who
   isn't one. `whoseLogin` in `lib/auth/whose.ts`
-- **A Klubfunder login is the member's own when the household is named after
-  them.** Klubfunder names a household after whoever signed up with its email,
-  so Pat Doyle's household, named Pat Doyle, has Pat's email, and the sync
+- **A Klubfunder login is the member's own when the account is named after
+  them.** Klubfunder names an account after whoever signed up with its email,
+  so Pat Doyle's account, named Pat Doyle, has Pat's email, and the sync
   links the login to them (`planOwnLogins` in `lib/sync/own-logins.ts`). A
-  parent who isn't a member names a household with a shared login. A member's
+  parent who isn't a member names an account with a shared login. A member's
   page shows their email only from a login of their own, never the
-  household's
+  account's
 - **Access only goes on a login that's one person's.** The database refuses it
   on a shared login (`logins_access_only_on_ones_own`). A member who signs in
   with a shared email is told so on their page, with the superusers named
   (`needsALoginOfTheirOwn`): the word superuser never reaches the committee
 - **"Who did it" names the login**, so it names the person. The ledger's,
   sessions', guests' and attendance's actor columns point at `logins`;
-  `loginName` turns one into a name (the person, or the household for a
+  `loginName` turns one into a name (the person, or the account for a
   shared login). The sign-in functions record `current_login_id()`
-- **"My household" is the login's** (`current_household_id()`), for every RLS
+- **"My account" is the login's** (`current_household_id()`), for every RLS
   policy that reads a member's own rows
 - **People who aren't members** are listed after the members on Members,
   under *Not members*, never counted as members (`peopleWhoAreNotMembers`)
-- **The sync** lapses every login with its household, moves a member's own
+- **The sync** lapses every login with its account, moves a member's own
   hand-added login with them, and lapses it when they leave. Reactivating a
-  household opens only its Klubfunder login
+  account opens only its Klubfunder login
 - The reasoning is in `roadmap/households-members-logins.md`
 
 **That gate is the UI's, and the database now refuses to take anyone's word for
@@ -1163,14 +1175,14 @@ bypasses RLS, so the policies were unused — and while they existed, an admin
 holding an ordinary anon-key session could PATCH their own `role` to `superuser`
 directly, because an RLS policy checks the actor's claim and cannot see which
 column is changing. Migration `0016` dropped them. A member reads their own
-household and a registrar reads the club through SELECT policies that remain; if
+account and a registrar reads the club through SELECT policies that remain; if
 some later phase needs an admin to write these tables on the anon key, the `role`
 column wants a `SECURITY DEFINER` RPC or a `BEFORE UPDATE` trigger that checks for
 superuser, never a blanket policy.
 
 A registrar is a volunteer with a
 borrowed phone: they read the whole club — every principal, member and ledger
-row, because a household balance beside a name is the sum of that ledger and the
+row, because an account balance beside a name is the sum of that ledger and the
 sign-in app holds no service-role key — and they write only the night's
 sessions, attendance, guests and cash. They cannot edit a member, change a role,
 rename a group or re-price a session.
@@ -1179,7 +1191,7 @@ rename a group or re-price a session.
 decide which columns, for every login alike. Through anything but the service
 role, `logins` exposes only `id, principal_id, auth_user_id, member_id,
 person_name, role, registers_runners, opens_emergency_contacts, is_active,
-terms_accepted_at` (never the email), `principals` only its household
+terms_accepted_at` (never the email), `principals` only its account
 columns, and `members` only `id, principal_id, first_name, surname, is_active,
 trains_free`. A registrar can read every name in the club
 and no date of birth, gender, Athletics NI number or email. A page that needs a
@@ -1312,7 +1324,7 @@ Every admin tab is a **list page** and a **detail page**, built from
   `ResourceTable`s inside `Section`s, and `DangerZone` at the bottom for
   retire, cancel and deactivate.
 - **On a phone** (below Tailwind's `sm`) the same pages change shape:
-  - a black **tab bar** along the bottom (Sessions, Squads, Households,
+  - a black **tab bar** along the bottom (Sessions, Squads, Accounts,
     Members, More) replaces the tabs, and a detail page leads with
     **‹ its list** instead of a breadcrumb
   - every `ResourceTable` is a **list**: cells marked `cell-primary`,
@@ -1325,7 +1337,7 @@ Every admin tab is a **list page** and a **detail page**, built from
     the filter that's on; KPI tiles go compact and lose their hints
   - every `FormDialog` is a **sheet** from the bottom, closed by tapping
     outside it; `SummaryRow` puts the label above the value
-- **Statements** (a household's credit history, for the member and the
+- **Statements** (an account's credit history, for the member and the
   admin alike) use `components/Statement.astro`: month headings, a short
   title and detail, and the signed amount on the right (`summariseEntry`)
 - **Access** is shown only through `AccessPills`, which reads `accessOf` in

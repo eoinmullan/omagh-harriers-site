@@ -7,17 +7,17 @@ import PageContainer from '../components/PageContainer.astro';
 //
 // That distinction is the whole reason this exists. Every admin screen used to
 // breadcrumb back to "Members' area", which said two untrue things: that squads
-// live inside your personal account, and that the way from squads to households
+// live inside your personal account, and that the way from squads to accounts
 // is out and back in again. An admin doing three jobs went through their own
 // balance three times.
 //
-// So: one area, and moving between sessions, squads, households and members
+// So: one area, and moving between sessions, squads, accounts and members
 // changes the content rather than where you are. The only link that leaves is
 // the one that says it leaves.
 
 interface Props {
   /** Which section is open, so the nav can say so. */
-  section: 'sessions' | 'squads' | 'households' | 'members' | 'reports' | 'times';
+  section: 'sessions' | 'squads' | 'accounts' | 'members' | 'reports' | 'times';
   title: string;
   /** Shown under the nav. The area itself is implied, so it is never named. */
   breadcrumb?: { label: string; href?: string }[];
@@ -33,7 +33,7 @@ const { section, title, breadcrumb = [], wide = false } = Astro.props;
 const sections = [
   { key: 'sessions', label: 'Sessions', href: '/admin/sessions' },
   { key: 'squads', label: 'Squads', href: '/admin/squads' },
-  { key: 'households', label: 'Households', href: '/admin/households' },
+  { key: 'accounts', label: 'Accounts', href: '/admin/accounts' },
   { key: 'members', label: 'Members', href: '/admin/members' },
   { key: 'reports', label: 'Reports', href: '/admin/reports/attendance' },
   { key: 'times', label: 'Training times', href: '/admin/training-times' },
@@ -42,7 +42,7 @@ const sections = [
 // On a phone the sections are a tab bar along the bottom, in reach of a thumb,
 // with the two that are used least behind More. A detail page leads with the
 // way back to its list, as the registrar app does.
-const primaryTabs = sections.filter((item) => ['sessions', 'squads', 'households', 'members'].includes(item.key));
+const primaryTabs = sections.filter((item) => ['sessions', 'squads', 'accounts', 'members'].includes(item.key));
 const moreTabs = sections.filter((item) => !primaryTabs.includes(item));
 const inMore = moreTabs.some((item) => item.key === section);
 const backTo = breadcrumb.find((crumb) => crumb.href);
@@ -50,7 +50,7 @@ const backTo = breadcrumb.find((crumb) => crumb.href);
 const icons: Record<string, string> = {
   sessions: 'M7 3v3M17 3v3M4 8h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z',
   squads: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 11a2.5 2.5 0 1 0 0-5M18 14.5c1.8.8 3 2.6 3 4.5',
-  households: 'M3 11 12 4l9 7M5 10v10h14V10M10 20v-5h4v5',
+  accounts: 'M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4',
   members: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21c0-4.4 3.6-8 8-8s8 3.6 8 8',
   more: 'M5 12h.01M12 12h.01M19 12h.01',
 };
@@ -272,7 +272,7 @@ const icons: Record<string, string> = {
       if (activeLabel) activeLabel.textContent = on.join(' · ');
       if (phoneCount) phoneCount.textContent = describeShown(shown, parsed.length);
 
-      // A page can follow the tile filter, as Households does to sort by
+      // A page can follow the tile filter, as Accounts does to sort by
       // balance when Overdrawn or In credit is on.
       table.dispatchEvent(new CustomEvent('list-filter', { detail: { filter: tileFilter } }));
     };

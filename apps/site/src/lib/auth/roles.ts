@@ -11,8 +11,8 @@ export const ROLES: readonly LoginRole[] = ['member', 'admin', 'superuser'];
 // Said in terms of what the person can do, because that is the question being
 // answered when somebody is looking at this choice.
 export const ROLE_DESCRIPTIONS: Record<LoginRole, string> = {
-  member: 'Sees their own household and nothing else.',
-  admin: "Runs the club day to day: sessions, squads, members, households and credit.",
+  member: 'Sees their own account and nothing else.',
+  admin: "Runs the club day to day: sessions, squads, members, accounts and credit.",
   superuser: 'Everything an admin can do, and runs the site: logins and roles.',
 };
 

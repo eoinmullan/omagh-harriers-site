@@ -212,10 +212,10 @@ describe('planTransfer', () => {
     expect(problemOf(write)).toContain('no balance to transfer');
   });
 
-  it('refuses a transfer to the same household', () => {
+  it('refuses a transfer to the same account', () => {
     const write = transfer({ target: source });
 
-    expect(problemOf(write)).toContain('different household');
+    expect(problemOf(write)).toContain('different account');
   });
 
   it('refuses a transfer with no target chosen', () => {

@@ -91,7 +91,7 @@ const signsInForAFamily = (membersOfHousehold ?? []).length > 0;
     {signsInForAFamily && household ? (
       <p>
         Not a paid-up member. Signs in to
-        <a href={`/admin/households/${household.id}`} class="underline hover:text-gray-700">{household.display_name}</a>.
+        <a href={`/admin/accounts/${household.id}`} class="underline hover:text-gray-700">{household.display_name}</a>.
       </p>
     ) : (
       <p>Not a paid-up member. Added as a volunteer.</p>

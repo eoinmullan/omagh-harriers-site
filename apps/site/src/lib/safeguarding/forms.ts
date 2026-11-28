@@ -42,7 +42,7 @@ export function reminderLine(children: readonly Pick<Child, 'first_name'>[]): st
 
 /** Why this household can't fill in a form for this member, or null if it can. */
 export function whyNotThisChild(member: (Child & { principal_id: string }) | null | undefined, householdId: string, today: string): string | null {
-  if (!member || member.principal_id !== householdId) return "That member isn't in your household.";
+  if (!member || member.principal_id !== householdId) return "That member isn't on your account.";
   if (!needsAForm(member, today)) return `${member.first_name} is 18 or over, so doesn't need a safeguarding form.`;
   return null;
 }

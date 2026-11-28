@@ -91,7 +91,7 @@ describe('needsALoginOfTheirOwn', () => {
     const sentence = needsALoginOfTheirOwn({ first_name: 'Aoife', surname: 'Kelly' }, ['Eoin Mullan']);
 
     expect(sentence).toBe(
-      "Aoife Kelly signs in with the household's shared email, so can't be given access yet. Ask Eoin Mullan to add a login just for Aoife.",
+      "Aoife Kelly signs in with the account's shared email, so can't be given access yet. Ask Eoin Mullan to add a login just for Aoife.",
     );
   });
 });

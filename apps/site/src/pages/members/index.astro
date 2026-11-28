@@ -138,7 +138,7 @@ if (holdsAdmin) {
       >
         <span class="min-w-0">
           <span class="block font-semibold text-amber-950">{reminderLine(stillToDo)}</span>
-          <span class="block text-sm text-amber-900 mt-0.5">One for each member of your household under 18. It takes a couple of minutes.</span>
+          <span class="block text-sm text-amber-900 mt-0.5">One for each member under 18 on your account. It takes a couple of minutes.</span>
         </span>
         <span class="shrink-0 inline-flex items-center gap-1 text-sm font-medium text-amber-950 min-h-11">
           Fill it in <span aria-hidden="true" class="text-xl">›</span>
@@ -169,7 +169,7 @@ if (holdsAdmin) {
 
     <section>
       <h2 class="text-lg sm:text-xl font-semibold mb-3">
-        {members && members.length > 0 ? 'Your household' : 'No members found'}
+        {members && members.length > 0 ? 'On your account' : 'No members found'}
       </h2>
 
       {members && members.length > 0 ? (

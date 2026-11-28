@@ -193,7 +193,7 @@ function tagsOf(m: { id: string; date_of_birth: string; is_active: boolean }): s
 <AdminLayout section="members" title="Members">
   <PageHeader
     title="Members"
-    subtitle={`${members?.length ?? 0} members · the people who train, each in a household${notMembers.length > 0 ? ` · and ${notMembers.length} ${notMembers.length === 1 ? "volunteer who isn't a member" : "volunteers who aren't members"}` : ''}`}
+    subtitle={`${members?.length ?? 0} members · the people who train, each on an account${notMembers.length > 0 ? ` · and ${notMembers.length} ${notMembers.length === 1 ? "volunteer who isn't a member" : "volunteers who aren't members"}` : ''}`}
     primary={isSuperuser ? { label: 'Add member', dialog: 'new-member' } : undefined}
   />
 
@@ -221,7 +221,7 @@ function tagsOf(m: { id: string; date_of_birth: string; is_active: boolean }): s
     />
   </StatTiles>
 
-  <ListToolbar list="members" placeholder="Search by name or household…" label="Search members by name, household or email">
+  <ListToolbar list="members" placeholder="Search by name or account…" label="Search members by name, account or email">
     <label for="members-access" class="sr-only">What they can open</label>
     <select id="members-access" data-list-select="members" class="field sm:w-auto">
       <option value="">Anybody</option>
@@ -236,7 +236,7 @@ function tagsOf(m: { id: string; date_of_birth: string; is_active: boolean }): s
       <tr>
         <th>Name</th>
         <th>Date of birth</th>
-        <th>Household</th>
+        <th>Account</th>
         <th>Squads</th>
         <th>Status</th>
         <th><span class="sr-only">Open</span></th>
@@ -315,9 +315,9 @@ function tagsOf(m: { id: string; date_of_birth: string; is_active: boolean }): s
       <input type="hidden" name="action" value="add" />
       <input type="hidden" name="form_id" value={newFormId()} />
       <div>
-        <label class="field-label" for="member-household">Household</label>
-        <select id="member-household" name="principal_id" required class="field">
-          <option value="">— Select household —</option>
+        <label class="field-label" for="member-account">Account</label>
+        <select id="member-account" name="principal_id" required class="field">
+          <option value="">— Select account —</option>
           {principals?.map((p) => (
             <option value={p.id}>{p.display_name}</option>
           ))}

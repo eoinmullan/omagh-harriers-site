@@ -96,9 +96,9 @@ export function planAdjustment(request: AdjustmentRequest): LedgerWrite {
 export function planTransfer(request: TransferRequest): LedgerWrite {
   const { source, target } = request;
 
-  if (!target) return { problem: 'Choose the household to transfer the balance to.' };
+  if (!target) return { problem: 'Choose the account to transfer the balance to.' };
   if (target.id === source.id) {
-    return { problem: 'Choose a different household to transfer to.' };
+    return { problem: 'Choose a different account to transfer to.' };
   }
 
   const note = trimmedOrNull(request.note);

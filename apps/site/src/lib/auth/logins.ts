@@ -1,6 +1,6 @@
 // Logins for households.
 //
-// Two places create a household, the Klubfunder sync and /admin/households,
+// Two places create a household, the Klubfunder sync and /admin/accounts,
 // and both do it in two writes that nothing makes atomic: the login, then the
 // `principals` row. If the second failed, the login survived with no
 // household, and every later attempt was refused as already registered, so

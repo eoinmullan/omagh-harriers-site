@@ -50,9 +50,9 @@ describe('planMember', () => {
     expect('row' in plan && plan.row.athletic_association_number).toBeNull();
   });
 
-  it('needs a household', () => {
+  it('needs an account', () => {
     expect(problemOf(planMember({ ...child, principalId: '' }, TODAY))).toBe(
-      'Choose the household this member belongs to.',
+      'Choose the account this member belongs to.',
     );
   });
 

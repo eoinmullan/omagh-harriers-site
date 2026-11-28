@@ -242,7 +242,7 @@ const money = ledgerDetail
   .filter((row) => row.type === 'top_up_cash' || row.type === 'refund')
   .map((row) => ({
     id: row.id,
-    household: row.principal?.display_name ?? 'Unknown household',
+    household: row.principal?.display_name ?? 'Unknown account',
     amountPence: row.amount_pence,
     notes: row.notes,
     recordedBy: (row.recorder ? loginName(row.recorder) : 'Unattributed'),
@@ -354,7 +354,7 @@ const hasStarted = session.starts_at <= new Date().toISOString();
         <thead>
           <tr>
             <th>Name</th>
-            <th>Household</th>
+            <th>Account</th>
             <th class="num">Charged</th>
             <th>Recorded by</th>
             <th>At</th>
@@ -400,13 +400,13 @@ const hasStarted = session.starts_at <= new Date().toISOString();
   <Section
     title="Cash taken"
     count={money.length}
-    description="Cash households paid in, or were handed back, at this session. A guest's cash is on their row in Who was here."
+    description="Cash paid into accounts, or handed back, at this session. A guest's cash is on their row in Who was here."
   >
     {money.length > 0 ? (
       <ResourceTable>
         <thead>
           <tr>
-            <th>Household</th>
+            <th>Account</th>
             <th class="num">Amount</th>
             <th>Recorded by</th>
             <th>At</th>
@@ -437,7 +437,7 @@ const hasStarted = session.starts_at <= new Date().toISOString();
       <p class="text-gray-500 text-sm">No cash was recorded at this session.</p>
     )}
     <p class="text-xs text-gray-400 mt-3">
-      Sessions paid for from a household's training credit aren't counted in Money collected, because no cash changes
+      Sessions paid for from an account's training credit aren't counted in Money collected, because no cash changes
       hands for them.
     </p>
   </Section>

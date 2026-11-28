@@ -29,7 +29,7 @@ export function planMember(
   request: PersonFields & { principalId: string },
   today: string,
 ): Plan<'row', MemberInsert> {
-  if (!request.principalId) return { problem: 'Choose the household this member belongs to.' };
+  if (!request.principalId) return { problem: 'Choose the account this member belongs to.' };
 
   const person = personColumns(request, today);
   if ('problem' in person) return person;

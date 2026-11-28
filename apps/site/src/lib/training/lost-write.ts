@@ -58,7 +58,7 @@ export function describeLostWrite(write: Write, names: Names): string {
 
     case 'cash': {
       const amount = cashLabel(Math.abs(write.row.amount_pence));
-      const household = names.household(write.row.principal_id) ?? 'a household';
+      const household = names.household(write.row.principal_id) ?? 'an account';
       return write.row.type === 'refund'
         ? `${amount} handed back to ${household} wasn't recorded. ${NOTE_IT}`
         : `${amount} from ${household} wasn't recorded. ${NOTE_IT}`;

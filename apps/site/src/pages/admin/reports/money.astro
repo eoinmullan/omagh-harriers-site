@@ -113,7 +113,7 @@ if ('range' in request && Astro.url.searchParams.get('format') === 'csv') {
   return csvResponse(
     `money-${fromDay}-to-${toDay}.csv`,
     toCsv(
-      ['Date', 'Kind', 'Session', 'Household or guest', 'Amount', 'Recorded by'],
+      ['Date', 'Kind', 'Session', 'Account or guest', 'Amount', 'Recorded by'],
       lines.map((line) => [clubDayKey(line.on), line.kind, line.session, line.household, poundsCell(line.amountPence), line.recordedBy]),
     ),
   );

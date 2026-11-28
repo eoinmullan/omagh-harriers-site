@@ -154,8 +154,8 @@ describe('whyNotThisChild', () => {
   it("refuses somebody else's child, or nobody", () => {
     const elsewhere = { ...child('m-pat', 'Pat', '2015-01-01'), principal_id: 'h-doyle' };
 
-    expect(whyNotThisChild(elsewhere, HOUSEHOLD, TODAY)).toBe("That member isn't in your household.");
-    expect(whyNotThisChild(null, HOUSEHOLD, TODAY)).toBe("That member isn't in your household.");
+    expect(whyNotThisChild(elsewhere, HOUSEHOLD, TODAY)).toBe("That member isn't on your account.");
+    expect(whyNotThisChild(null, HOUSEHOLD, TODAY)).toBe("That member isn't on your account.");
   });
 
   it('refuses an adult', () => {

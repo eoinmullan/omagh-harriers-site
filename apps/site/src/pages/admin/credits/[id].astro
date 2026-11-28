@@ -1,8 +1,8 @@
 ---
-// The household's own page carries its balance, statement and ledger forms now.
+// The account's own page carries its balance, statement and ledger forms now.
 // A bookmark from the two-screen days lands on the money it was pointing at.
 return Astro.redirect(
-  Astro.params.id ? `/admin/households/${Astro.params.id}#credit` : '/admin/households',
+  Astro.params.id ? `/admin/accounts/${Astro.params.id}#credit` : '/admin/accounts',
   301,
 );
 ---

@@ -88,7 +88,7 @@ export function CashSheet({
       />
 
       <div className="rounded-t-2xl border-t border-neutral-800 bg-black px-5 pt-5 pb-8">
-        <h2 className="text-xl font-bold text-white">{householdName} household</h2>
+        <h2 className="text-xl font-bold text-white">{householdName}</h2>
         <p className="mt-0.5 text-base text-neutral-400">{memberNames.join(' · ')}</p>
 
         <p className="mt-5 text-center text-5xl font-bold tabular-nums text-white">

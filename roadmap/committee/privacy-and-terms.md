@@ -22,6 +22,20 @@ drafts means agreeing these, so each one is worth a sentence in the minutes.
 | 8 | Volunteers' obligations | A section of the terms for registrars and administrators: use data only for the club, keep devices locked, secure and destroy sheets and exports, report a lost device. | Round 1, C8, and the Phase 6 pass, P7. |
 | 9 | Contact | `info@omaghharriers.com` for every request. | Already the club's address. Whoever reads it needs to know these requests have a deadline. |
 
+## Since the drafts: households are accounts
+
+On 28 November 2026 the site stopped saying **household** and started saying
+**account** for who pays: the person or family whose balance a member's
+sessions come out of, and whose email signs in. A member who pays for
+themselves was a "household" of one; an account of one is normal. The drafts
+still say household (decisions 2 and 7, *About each household*, *Your
+household's contact*), and should say account when they're next revised, so
+the notice matches the screens it describes.
+
+One phrase will need care: decision 1's "the club's duty to keep accounts"
+means financial records. Next to accounts in the new sense it reads two
+ways, so "keep financial records" says it once.
+
 ## Still open, and not in the drafts
 
 - **Who can see the arrears list** (Phase 6 pass, C9). Every administrator can

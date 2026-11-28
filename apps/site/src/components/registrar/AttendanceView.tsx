@@ -202,7 +202,7 @@ export function AttendanceView({
         });
         if (!households.has(row.principal_id)) {
           households.set(row.principal_id, {
-            name: row.principal?.display_name ?? 'Household',
+            name: row.principal?.display_name ?? 'Account',
             balancePence: balanceOf.get(row.principal_id) ?? 0,
           });
         }
@@ -474,7 +474,7 @@ export function AttendanceView({
             members: data.members,
             present,
             cashFor: (principalId) => cashTonight(data.cash, principalId),
-            nameOf: (principalId) => data.households.get(principalId)?.name ?? 'A household',
+            nameOf: (principalId) => data.households.get(principalId)?.name ?? 'An account',
           })
         : [],
     [data, present],
@@ -944,7 +944,7 @@ export function AttendanceView({
 
         {cashFor && (
           <CashSheet
-            householdName={data!.households.get(cashFor.principalId)?.name ?? 'This household'}
+            householdName={data!.households.get(cashFor.principalId)?.name ?? 'This account'}
             memberNames={data!.members
               .filter((candidate) => candidate.principalId === cashFor.principalId)
               .map((candidate) => `${candidate.firstName} ${candidate.surname}`)}

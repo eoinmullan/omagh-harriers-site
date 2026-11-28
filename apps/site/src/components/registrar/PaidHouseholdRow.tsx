@@ -14,7 +14,7 @@ export function PaidHouseholdRow({ household, onCash }: { household: PaidHouseho
   const signedIn =
     household.here.length > 0
       ? `${household.here.map((member) => member.firstName).join(', ')} signed in`
-      : 'Nobody from this household signed in';
+      : 'Nobody on this account signed in';
 
   return (
     <li className="flex items-stretch border-b border-neutral-800">

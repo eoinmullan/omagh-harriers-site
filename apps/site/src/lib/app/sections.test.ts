@@ -76,7 +76,7 @@ describe('sectionOfPath', () => {
   });
 
   it('places admin pages in Admin', () => {
-    expect(sectionOfPath('/admin/households/abc')).toBe('admin');
+    expect(sectionOfPath('/admin/accounts/abc')).toBe('admin');
   });
 
   it('leaves public pages and look-alike paths out of the app', () => {

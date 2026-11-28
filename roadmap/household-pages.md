@@ -1,5 +1,13 @@
 # Household pages: when a household is just one person
 
+> **Decided and built, 28 November 2026: who pays is an account, and every
+> account keeps its page.** The screens, routes (`/admin/accounts`, with 301s
+> from `/admin/households`) and `CLAUDE.md` say account. The evaluation below
+> also proposed showing a self-paying member's account on their member page
+> instead of a page of its own. That isn't built: the new word was chosen so
+> that an account of one reads as normal, keeping the money on one list and
+> every account where an admin expects it.
+
 Written 28 November 2026, to be weighed with fresh eyes. Nothing here is
 built or decided. **Evaluate the options, add any that are missing, and
 recommend one. Don't build anything yet.**

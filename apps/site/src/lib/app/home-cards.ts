@@ -28,7 +28,7 @@ export function emergencyLine(withContact: number, activeMembers: number): strin
 }
 
 export function adminLine(overdrawnHouseholds: number): string {
-  if (overdrawnHouseholds === 0) return 'No household is overdrawn.';
-  if (overdrawnHouseholds === 1) return '1 household is overdrawn.';
-  return `${overdrawnHouseholds} households are overdrawn.`;
+  if (overdrawnHouseholds === 0) return 'No account is overdrawn.';
+  if (overdrawnHouseholds === 1) return '1 account is overdrawn.';
+  return `${overdrawnHouseholds} accounts are overdrawn.`;
 }

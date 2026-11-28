@@ -110,8 +110,8 @@ export function RunnerRow({
           onClick={onCash}
           aria-label={
             cashPence > 0
-              ? `Cash from ${household?.name ?? 'this household'}: ${cashLabel(cashPence)}`
-              : `Take cash from ${household?.name ?? 'this household'}`
+              ? `Cash from ${household?.name ?? 'this account'}: ${cashLabel(cashPence)}`
+              : `Take cash from ${household?.name ?? 'this account'}`
           }
           className={`flex w-[72px] shrink-0 flex-col items-center justify-center border-l border-neutral-800 leading-none active:bg-neutral-800 ${
             cashPence > 0 ? 'bg-amber/10' : ''

@@ -18,8 +18,8 @@ Probed against a throwaway Postgres with every migration applied and a set of
 sample households, and read against the live data. No member's login was
 touched.
 
-Three medium findings and three low. P12-3 to P12-6 are fixed; P12-2 is
-accepted; P12-1 is the superuser's to do.
+Two medium findings and four low. P12-3 to P12-6 are fixed; P12-2 is
+accepted; P12-1 needs nothing unless one of the four inboxes is shared.
 
 ---
 
@@ -59,32 +59,25 @@ Also checked and fine:
 
 ---
 
-## P12-1. Four volunteers' access sits on a family's email
+## P12-1. Four volunteers' access sits on an email Klubfunder lists for their family
 
-**Severity: medium.** Data, not code. It's the problem Phase 12 was built to
-fix, carried across by its own migration.
+**Severity: low, and no action unless an inbox is shared.** Revised 28
+November 2026.
 
 `0028` linked each volunteer's Klubfunder login to the member it was named
-after, because before Phase 12 there was nowhere else for their access to go.
-The database now treats those logins as one person's. Four of them are also
-the email the rest of the household uses:
+after. Four of those emails are also Klubfunder's contact for the rest of the
+household: three registrars and an admin, each the head of the household,
+with a partner or children listed under the same address.
 
-| Access | Others on the same email, by age |
-|---|---|
-| Registrar | 54, 15, 13 |
-| Admin | 16, 14 |
-| Registrar | 14 |
-| Registrar | 12, 9 |
+That only matters if somebody else reads the inbox, since signing in needs
+the code or link sent there. Klubfunder listing a family under a parent's own
+email doesn't mean they read it, and these four are the people the emails
+belong to. So they stay as they are: their login, their access, and the
+household's money and children under it.
 
-So another adult and two teenagers can sign in as a registrar, and two
-teenagers as an admin. The younger children are unlikely to sign in, but the
-email is theirs as much as their parent's.
-
-**Proposed:** the superuser, for each of the four, asks for an email of
-their own, adds it as a login on the household (it names them), moves the
-access across on their member page, and marks the Klubfunder login *Shared*.
-Until then, nothing in the code can tell these four from a single adult with
-an email of their own.
+**Only if one of these is a shared family inbox:** the superuser adds that
+volunteer an email of their own as a second login, moves their access across
+on their member page, and marks the family login *Shared*.
 
 ## P12-2. Stopping a login takes up to an hour to reach the registrar app
 

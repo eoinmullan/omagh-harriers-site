@@ -26,7 +26,7 @@ interface Props {
   /** The person's own login, if they have one. */
   login: AccessLogin | undefined;
   name: string;
-  /** Shown instead of the Change buttons when they have no login of their own. */
+  /** Shown instead of the Change buttons when they have no login of their own, or it's stopped. */
   noLoginOfTheirOwn: string;
   viewerRole: LoginRole;
   error: string | null;

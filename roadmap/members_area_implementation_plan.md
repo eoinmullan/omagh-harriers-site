@@ -833,7 +833,7 @@ questions below are still to be settled.
 ### Storage and access
 
 - [ ] Migration: a safeguarding table (or tables) keyed by `member_id`, with RLS
-- [ ] The emergency contacts flag (decision below), added to `principals`, `roles.ts`, the access-token hook (a claim beside `app_role`), RLS, and `/admin/households/[id]`, where it's ticked and unticked one person at a time
+- [x] The emergency contacts flag (decision below): built on `principals` in `0026`, moved to `logins` in Phase 12 (`0028`), and given on a member's page, one person at a time
 - [ ] Column grants so registrars can tell *whether* a child has a form, and nothing else (see *A login reads columns, not rows*)
 - [ ] Admin/officer screen to see a child's record and which children have none
 
@@ -1132,7 +1132,7 @@ they are today, and the registrar stays phone-shaped.
 - [x] An "Add it to your home screen" guide in the members' area: Share → Add to Home Screen on an iPhone (reuse the registrar's `InstallHint`), the browser's own install prompt on Android
 - [x] Fold the registrar in: the switcher in its header, and the move from its own manifest to the club app's. Icons already installed keep working until they're replaced
 - [x] Admin as a section: the switcher on its main screens, in place of "Your own account" in More
-- [ ] Decide alongside the move from roles to privileges, since the switcher lists privileges
+- [x] Decide alongside the move from roles to privileges, since the switcher lists privileges: decided in Phase 12, where registrar became a flag, and `sectionsFor` reads a login's role and flags
 - [ ] Check on an iPhone and an Android phone: install from Home, open from the icon, offline launch, switching sections. Built and checked in the dev server at phone and desktop sizes, with the app simulated. Not yet on real devices. Worth checking that iOS opens `/app/` (the manifest's `start_url`) rather than the page the icon was added from; if it doesn't, the icon opens Home, which still works
 
 ### Open questions

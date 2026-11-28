@@ -54,6 +54,11 @@ export function needsALoginOfTheirOwn(member: { first_name: string; surname: str
   return `${name} signs in with the household's shared email, so can't be given access yet. ${askTheSuperusers(superusers)} to add a login just for ${member.first_name}.`;
 }
 
+/** Why a member's access can't be changed while their own login is stopped. */
+export function theirLoginIsStopped(member: { first_name: string; surname: string }, superusers: readonly string[]): string {
+  return `${member.first_name} ${member.surname}'s own login can't sign in at the moment, so their access can't be changed. ${askTheSuperusers(superusers)} if it should sign in again.`;
+}
+
 export type WhoseChoice = { member_id: string | null; person_name: string | null } | { problem: string };
 
 /**

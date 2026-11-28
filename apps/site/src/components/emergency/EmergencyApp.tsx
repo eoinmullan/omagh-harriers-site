@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { phoneStore, rememberSection } from '../../lib/app/launch';
 import { sectionsFor } from '../../lib/app/sections';
-import { forgetCopy } from '../../lib/emergency/copy-store';
+import { forgetCopy, loadCopy } from '../../lib/emergency/copy-store';
+import { answerSaysForget, STILL_HELD_PATH } from '../../lib/emergency/still-held';
 import { createSupabaseBrowserClient } from '../../lib/supabase/browser';
 import { holdsFromAccessToken, opensEmergencyContacts, roleClaimIsMissing } from '../../lib/training/registrar';
 import { HeldSections } from '../app/SectionSwitcher';
@@ -51,6 +52,13 @@ export function EmergencyApp() {
     if (lostTheFlag) void forgetCopy();
   }, [lostTheFlag]);
 
+  // Signed out with a copy on the phone: ask whether its login can still open
+  // Emergency contacts, since a stopped or lapsed one never gets a token that
+  // would say so (lib/emergency/still-held.ts).
+  useEffect(() => {
+    if (session === null && navigator.onLine) void forgetCopyIfNoLongerHeld();
+  }, [session]);
+
   if (session === undefined) {
     return (
       <Screen logo={LOGO}>
@@ -78,4 +86,19 @@ export function EmergencyApp() {
       <ContactsView authUserId={session.user.id} outbox={outbox} logo={LOGO} />
     </HeldSections.Provider>
   );
+}
+
+async function forgetCopyIfNoLongerHeld(): Promise<void> {
+  try {
+    const copy = await loadCopy();
+    if (!copy) return;
+    const response = await fetch(STILL_HELD_PATH, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ loginId: copy.data.loginId }),
+    });
+    if (response.ok && answerSaysForget(await response.json())) await forgetCopy();
+  } catch {
+    // No answer keeps the copy.
+  }
 }

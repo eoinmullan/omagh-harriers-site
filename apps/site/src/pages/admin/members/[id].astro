@@ -5,7 +5,7 @@ import { createSupabaseAdminClientFromLocals } from '../../../lib/supabase/admin
 import { ageOn, describeMembers, FREE_TRAINING_REASON_MAX, planFreeTraining, planMemberEdit } from '../../../lib/people';
 import { ACCESS_LOGIN_COLUMNS, changeAccess, loadSuperuserNames } from '../../../lib/auth/access-page';
 import { holdsOf } from '../../../lib/auth/roles';
-import { needsALoginOfTheirOwn } from '../../../lib/auth/whose';
+import { needsALoginOfTheirOwn, theirLoginIsStopped } from '../../../lib/auth/whose';
 import { redirectAfterPost, takeFlash } from '../../../lib/http/after-post';
 import { orThrow } from '../../../lib/supabase/or-throw';
 import { whoIsSignedIn } from '../../../lib/auth/signed-in';
@@ -146,7 +146,7 @@ const [principal, ownLogin, householdMembers, balance, contactOnFile] = await Pr
 
 const others = (householdMembers ?? []).filter((other) => other.id !== member.id).map((other) => other.first_name);
 const balancePence = balance?.balance_pence ?? 0;
-const superusers = ownLogin ? [] : await loadSuperuserNames(adminClient);
+const superusers = ownLogin?.is_active ? [] : await loadSuperuserNames(adminClient);
 
 // The nights this member was signed in. One member's history is small, but it
 // grows every week for as long as they train, so it pages like any read that
@@ -288,7 +288,7 @@ const history = recentAttendance(
   <AccessSection
     login={ownLogin}
     name={member.first_name}
-    noLoginOfTheirOwn={needsALoginOfTheirOwn(member, superusers)}
+    noLoginOfTheirOwn={ownLogin ? theirLoginIsStopped(member, superusers) : needsALoginOfTheirOwn(member, superusers)}
     viewerRole={actingLogin.role}
     error={error}
     failedAction={failedAction}

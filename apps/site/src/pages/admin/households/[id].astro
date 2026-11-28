@@ -1,6 +1,6 @@
 ---
 import { loginName, type RecorderLogin } from '../../../lib/auth/whose';
-import { newFormId } from '../../../lib/http/form-id';
+import { newFormId, submittedFormId } from '../../../lib/http/form-id';
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 import { nudgeTheRegistrarApp } from '../../../lib/training/admin-nudge';
 import { createSupabaseAdminClientFromLocals } from '../../../lib/supabase/admin';
@@ -45,7 +45,7 @@ const { id } = Astro.params;
 if (!id) return Astro.redirect('/admin/households');
 const householdId = id;
 
-const { login: actingLogin } = whoIsSignedIn(Astro.locals);
+const { login: actingLogin, household: actingHousehold } = whoIsSignedIn(Astro.locals);
 
 const adminClient = createSupabaseAdminClientFromLocals(Astro.locals);
 
@@ -144,6 +144,9 @@ async function changeSiteRecords(action: string, field: Field): Promise<Outcome>
   // Klubfunder does. Reactivating opens only the household's own login: the
   // ones added for one person stay shut until somebody opens each.
   const becomingActive = action === 'reactivate';
+  if (!becomingActive && householdId === actingHousehold.id) {
+    return { error: 'That’s the household you sign in to, so it would sign you out for good. Ask another superuser.' };
+  }
   const household = orThrow(await adminClient.from('principals').select('id, source').eq('id', householdId).maybeSingle());
   if (!household) return { error: 'That household no longer exists.' };
 
@@ -170,6 +173,13 @@ async function changeLogins(action: string, field: Field): Promise<Outcome> {
   const householdMemberIds = members.filter((m) => m.is_active).map((m) => m.id);
 
   if (action === 'add_login') {
+    // Inserted under the id the form was drawn with, so a double click or a
+    // resubmitted form finds its own login already there, and says so as the
+    // success it was.
+    const id = submittedFormId(field('form_id')) ?? crypto.randomUUID();
+    const alreadyAdded = orThrow(await adminClient.from('logins').select('email').eq('id', id).maybeSingle());
+    if (alreadyAdded) return { success: `${alreadyAdded.email} can sign in to this household.` };
+
     const plan = planNewLogin({
       householdId,
       email: field('email'),
@@ -186,10 +196,7 @@ async function changeLogins(action: string, field: Field): Promise<Outcome> {
 
     try {
       const authUser = await loginFor(adminClient.auth.admin, plan.insert.email);
-      const id = field('form_id') || crypto.randomUUID();
-      const { error } = await adminClient
-        .from('logins')
-        .upsert({ id, ...plan.insert, auth_user_id: authUser.id }, { onConflict: 'id', ignoreDuplicates: true });
+      const { error } = await adminClient.from('logins').insert({ id, ...plan.insert, auth_user_id: authUser.id });
       if (error) {
         if (authUser.created) await adminClient.auth.admin.deleteUser(authUser.id);
         return { error: error.message };
@@ -321,6 +328,8 @@ const logins = await loadLogins(householdId);
 const contactEmail = contactEmailOf(principal, logins);
 const loginOfMember = new Map(logins.flatMap((login) => (login.member_id && login.is_active ? [[login.member_id, login] as const] : [])));
 const activeMembers = members.filter((m) => m.is_active);
+// A member has one login of their own at most, stopped or not.
+const loginIdOfMember = new Map(logins.flatMap((login) => (login.member_id ? [[login.member_id, login.id] as const] : [])));
 const memberName = (memberId: string) => {
   const m = members.find((candidate) => candidate.id === memberId);
   return m ? `${m.first_name} ${m.surname}` : 'A former member';
@@ -659,7 +668,7 @@ const reopenDialog = error ? DIALOG_FOR_ACTION[postedAction] : undefined;
       </div>
       <fieldset class="space-y-2">
         <legend class="field-label">Whose login is it?</legend>
-        {activeMembers.filter((m) => !loginOfMember.has(m.id)).map((m) => (
+        {activeMembers.filter((m) => !loginIdOfMember.has(m.id)).map((m) => (
           <label class={radioClass}>
             <input type="radio" name="whose" value={m.id} class="mt-1" required />
             <span class="block font-medium">{m.first_name} {m.surname}</span>
@@ -693,7 +702,7 @@ const reopenDialog = error ? DIALOG_FOR_ACTION[postedAction] : undefined;
             <span class="block text-sm text-gray-500">A family email. It can't hold any access.</span>
           </span>
         </label>
-        {activeMembers.filter((m) => !loginOfMember.has(m.id) || loginOfMember.get(m.id)!.id === login.id).map((m) => (
+        {activeMembers.filter((m) => (loginIdOfMember.get(m.id) ?? login.id) === login.id).map((m) => (
           <label class={radioClass}>
             <input type="radio" name="whose" value={m.id} checked={login.member_id === m.id} class="mt-1" />
             <span class="block font-medium">{m.first_name} {m.surname}</span>

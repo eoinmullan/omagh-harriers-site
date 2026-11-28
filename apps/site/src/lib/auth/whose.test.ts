@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { askTheSuperusers, isOnePersons, loginName, needsALoginOfTheirOwn, planNewLogin, planWhose, whoseLogin } from './whose';
+import {
+  askTheSuperusers,
+  isOnePersons,
+  loginName,
+  needsALoginOfTheirOwn,
+  planNewLogin,
+  planWhose,
+  theirLoginIsStopped,
+  whoseLogin,
+} from './whose';
 
 const HOUSEHOLD = 'household-id';
 const AOIFE = 'aoife-id';
@@ -83,6 +92,16 @@ describe('needsALoginOfTheirOwn', () => {
 
     expect(sentence).toBe(
       "Aoife Kelly signs in with the household's shared email, so can't be given access yet. Ask Eoin Mullan to add a login just for Aoife.",
+    );
+  });
+});
+
+describe('theirLoginIsStopped', () => {
+  it("says their own login can't sign in, not that they share an email", () => {
+    const sentence = theirLoginIsStopped({ first_name: 'Aoife', surname: 'Kelly' }, ['Eoin Mullan']);
+
+    expect(sentence).toBe(
+      "Aoife Kelly's own login can't sign in at the moment, so their access can't be changed. Ask Eoin Mullan if it should sign in again.",
     );
   });
 });

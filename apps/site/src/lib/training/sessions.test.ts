@@ -244,23 +244,34 @@ describe('partitionByStart', () => {
     { id: 'tomorrow', startsAt: '2027-01-12T19:00:00.000Z' },
   ];
 
-  it('puts the next session first', () => {
+  it('puts the next session first, counting tonight as coming up', () => {
     expect(partitionByStart(sessions, now).upcoming.map((s) => s.id)).toEqual([
+      'tonight',
       'tomorrow',
       'next-week',
     ]);
   });
 
   it('puts the most recent night first', () => {
-    expect(partitionByStart(sessions, now).past.map((s) => s.id)).toEqual([
-      'tonight',
-      'last-week',
-    ]);
+    expect(partitionByStart(sessions, now).past.map((s) => s.id)).toEqual(['last-week']);
   });
 
-  it('counts a session starting right now as upcoming', () => {
-    const partition = partitionByStart(sessions, new Date('2027-01-11T19:00:00.000Z'));
-    expect(partition.upcoming.map((s) => s.id)).toEqual(['tonight', 'tomorrow', 'next-week']);
+  it("puts the evening in the past once Omagh's midnight has passed", () => {
+    const afterOmaghMidnight = new Date('2027-06-14T23:30:00.000Z');
+    const summer = [{ id: 'this-evening', startsAt: '2027-06-14T18:45:00.000Z' }];
+
+    const partition = partitionByStart(summer, afterOmaghMidnight);
+
+    expect(partition.past.map((s) => s.id)).toEqual(['this-evening']);
+  });
+
+  it('counts a session late on a summer evening as today', () => {
+    const justBeforeMidnight = new Date('2027-06-14T22:30:00.000Z');
+    const summer = [{ id: 'this-evening', startsAt: '2027-06-14T18:45:00.000Z' }];
+
+    const partition = partitionByStart(summer, justBeforeMidnight);
+
+    expect(partition.upcoming.map((s) => s.id)).toEqual(['this-evening']);
   });
 
   it('copes with nothing scheduled at all', () => {

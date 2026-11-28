@@ -123,6 +123,14 @@ export interface TimedSession {
 }
 
 /**
+ * Where Coming up begins: the start of today in Omagh. Tonight is still being
+ * run, so a session earlier today is coming up, not past.
+ */
+export function comingUpFrom(now: Date = new Date()): string {
+  return parseClubDateTime(`${clubDayKey(now)}T00:00`) ?? now.toISOString();
+}
+
+/**
  * Upcoming soonest-first, because the next session is the one being set up;
  * past most-recent-first, because last night is the one being checked.
  */
@@ -130,7 +138,7 @@ export function partitionByStart<T extends TimedSession>(
   sessions: T[],
   now: Date = new Date(),
 ): { upcoming: T[]; past: T[] } {
-  const boundary = now.getTime();
+  const boundary = Date.parse(comingUpFrom(now));
   const byStart = (a: T, b: T) => Date.parse(a.startsAt) - Date.parse(b.startsAt);
 
   return {

@@ -12,6 +12,7 @@ import {
   byClubDay,
   DEFAULT_SESSION_START_TIME,
   pastWindow,
+  comingUpFrom,
   planNewSession,
   partitionByStart,
   sessionStartTimes,
@@ -124,7 +125,8 @@ const runningGroups = groups.filter((group) => group.isActive);
 // time (pastWindow), so this page does the same work however long the club
 // has kept records. The counts tell the admin how much is outside the window.
 const pastRange = pastWindow({ until: Astro.url.searchParams.get('until') });
-const nowIso = new Date().toISOString();
+// Today counts as coming up, so the past ends at the start of Omagh's today.
+const comingUpFromIso = comingUpFrom();
 const windowEndIso = pastRange.to.toISOString();
 // A window's edges are UTC midnights. Labelling a day from its midday keeps the
 // date the same in Omagh time, summer or winter. Labelling the instant before
@@ -133,13 +135,13 @@ const middayOf = (date: Date) => `${date.toISOString().slice(0, 10)}T12:00:00Z`;
 const SESSION_COLUMNS = 'id, starts_at, note, price_pence, is_cancelled, group:group_id(name)';
 
 const [upcomingRows, pastRows, pastTotal, earlierTotal] = await Promise.all([
-  adminClient.from('training_sessions').select(SESSION_COLUMNS).gte('starts_at', nowIso),
+  adminClient.from('training_sessions').select(SESSION_COLUMNS).gte('starts_at', comingUpFromIso),
   adminClient
     .from('training_sessions')
     .select(SESSION_COLUMNS)
     .gte('starts_at', pastRange.from.toISOString())
-    .lt('starts_at', windowEndIso < nowIso ? windowEndIso : nowIso),
-  adminClient.from('training_sessions').select('id', { count: 'exact', head: true }).lt('starts_at', nowIso),
+    .lt('starts_at', windowEndIso < comingUpFromIso ? windowEndIso : comingUpFromIso),
+  adminClient.from('training_sessions').select('id', { count: 'exact', head: true }).lt('starts_at', comingUpFromIso),
   adminClient
     .from('training_sessions')
     .select('id', { count: 'exact', head: true })
@@ -240,7 +242,7 @@ const windowLabel = pastRange.isRecent
   ? 'last 12 weeks'
   : `${formatClubDate(middayOf(pastRange.from))} to ${formatClubDate(middayOf(new Date(pastRange.to.getTime() - 24 * 60 * 60 * 1000)))}`;
 
-// One list at a time, chosen with the Coming up and Sessions run tiles.
+// One list at a time, chosen with the Coming up and Past sessions tiles.
 // Coming up opens first while there's anything in it; an earlier window
 // (?until=) is always about the past.
 const requested = Astro.url.searchParams.get('show');
@@ -252,7 +254,7 @@ const untilParam = pastRange.isRecent ? '' : `&until=${Astro.url.searchParams.ge
 <AdminLayout section="sessions" title="Sessions">
   <PageHeader
     title="Training sessions"
-    subtitle={`${upcomingOn.length} coming up · ${pastCount} run`}
+    subtitle={`${upcomingOn.length} coming up · ${pastCount} past`}
     primary={runningGroups.length > 0 ? { label: 'New session', dialog: 'new-session' } : undefined}
   />
 
@@ -276,7 +278,7 @@ const untilParam = pastRange.isRecent ? '' : `&until=${Astro.url.searchParams.ge
       view={{ href: '/admin/sessions?show=upcoming', current: !showPast }}
     />
     <StatTile
-      label="Sessions run"
+      label="Past sessions"
       value={ran.length}
       hint={`${windowTotals.heads.total} sign-ins, ${windowLabel}`}
       view={{ href: `/admin/sessions?show=past${untilParam}`, current: showPast }}

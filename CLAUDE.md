@@ -515,10 +515,20 @@ one outbox. Migration `0026`.
 - **Flag holders read the whole club**: every member's contact, today's
   sessions, who's signed in, guests. Restricting it to a holder's squads
   would fail at the incident. The flag is the restriction
-- **The contacts come from Klubfunder** for now: the export's parent or
-  guardian name and number, stored by the sync in `emergency_contacts`
+- **The contacts come from the safeguarding form and from Klubfunder**, up to
+  one from each, in `emergency_contacts` keyed by member and `source`
+  (migration `0031`). The sync writes and clears only Klubfunder's: the
+  export's parent or guardian name and number
   (`lib/sync/emergency-contacts.ts`). A member missing from the export keeps
   theirs; retention is Phase 8's question. Medical details are not imported
+- **The form's contact is shown first**, then Klubfunder's unless it's the
+  same number (`whoToCall` in `lib/emergency/copy.ts`): the form is what the
+  household told the club most recently, and a second number is worth having
+  at an incident. Saving a form writes its contact in the same transaction
+  (`save_safeguarding_form`, the service role's alone). A form contact carries
+  the questions' version and is left out once the questions change, as the
+  form is. A phone's copy saved before `0031` held one contact per person, and
+  `upgradeCopy` reads it rather than throwing it away
 - **Every opening is recorded**, in `emergency_contact_openings`: who, which
   member, when. It's queued (`emergency_opening` in `queue.ts`) so an opening
   with no signal lands later, keyed on an id minted at the tap. The table is
@@ -558,6 +568,9 @@ Members tile carry `data-wip`.
   it with the service role, scoped to the household (`whyNotThisChild`) or an
   admin's request. The registrar's warning icon will want a grant on
   `member_id` and `questions_version` only, never the answers
+- **The form names its emergency contact** (`EMERGENCY_CONTACT` in
+  `questions.ts`), which Emergency contacts shows first. See *Emergency
+  contacts*
 - **Admin shows whether a form is on file, not what it says.** Who may read
   the answers is one of Phase 8's open questions
 

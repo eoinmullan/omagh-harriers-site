@@ -24,6 +24,13 @@ export const QUESTIONS_ARE_PLACEHOLDERS = true;
 
 export const TEXT_ANSWER_MAX = 1000;
 
+/**
+ * Which answers are the member's emergency contact. Emergency contacts shows
+ * it first, before Klubfunder's. The placeholders ask no name, so a contact
+ * from them shows as "Name not given".
+ */
+export const EMERGENCY_CONTACT: { nameKey?: string; phoneKey: string } = { phoneKey: 'example_phone' };
+
 export const QUESTIONS: readonly Question[] = [
   { key: 'example_yes_no', kind: 'yes-no', label: 'An example yes or no question' },
   { key: 'example_email', kind: 'email', label: 'An example email address', hint: "A parent or guardian's, say" },

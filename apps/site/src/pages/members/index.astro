@@ -8,6 +8,8 @@ import { whoIsSignedIn } from '../../lib/auth/signed-in';
 import { adminLine, emergencyLine, registrationLine } from '../../lib/app/home-cards';
 import { sectionsFor } from '../../lib/app/sections';
 import { clubDayWindow } from '../../lib/training/tonight';
+import { everyRow } from '../../lib/supabase/every-row';
+import { isShownContact } from '../../lib/emergency/copy';
 import { childrenWithNoForm, needsAForm, reminderLine, type FormOnFile } from '../../lib/safeguarding/forms';
 
 // Middleware guarantees auth + an active login + terms accepted before we get here.
@@ -83,13 +85,23 @@ if (holdsRegistration) {
 let emergencySummary = '';
 if (holdsEmergency) {
   const adminClient = createSupabaseAdminClientFromLocals(Astro.locals);
-  const [active, withContact] = await Promise.all([
+  // A member can have a contact from each source (0031), so members are
+  // counted, not contacts.
+  const [active, contacts] = await Promise.all([
     adminClient.from('members').select('id', { count: 'exact', head: true }).eq('is_active', true),
-    adminClient.from('emergency_contacts').select('member_id, members!inner(is_active)', { count: 'exact', head: true }).eq('members.is_active', true),
+    everyRow((from, to) =>
+      adminClient
+        .from('emergency_contacts')
+        .select('member_id, source, questions_version, members!inner(is_active)')
+        .eq('members.is_active', true)
+        .order('member_id')
+        .order('source')
+        .range(from, to),
+    ),
   ]);
   orThrow(active);
-  orThrow(withContact);
-  emergencySummary = emergencyLine(withContact.count ?? 0, active.count ?? 0);
+  const withContact = new Set(contacts.filter(isShownContact).map((contact) => contact.member_id));
+  emergencySummary = emergencyLine(withContact.size, active.count ?? 0);
 }
 
 let adminSummary = '';

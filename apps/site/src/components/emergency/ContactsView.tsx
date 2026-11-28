@@ -5,6 +5,7 @@ import {
   findPeople,
   sessionsToday,
   telHref,
+  type Contact,
   type ContactPerson,
   type EmergencyCopy,
   type SessionToday,
@@ -141,7 +142,7 @@ export function ContactsView({ authUserId, outbox, logo }: { authUserId: string;
         <SessionScreen
           session={session}
           age={age}
-          hasContact={(memberId) => copy.people.some((person) => person.memberId === memberId && person.contactPhone !== null)}
+          hasContact={(memberId) => copy.people.some((person) => person.memberId === memberId && person.contacts.length > 0)}
           onBack={back}
           onOpen={(runner) => open({ kind: 'person', runner })}
           logo={logo}
@@ -251,7 +252,7 @@ function HomeScreen({
           <ul className="-mx-5 border-t border-neutral-800">
             {found.map((person) => (
               <li key={person.memberId}>
-                <RunnerRow runner={person} hasContact={person.contactPhone !== null} onOpen={onOpen} />
+                <RunnerRow runner={person} hasContact={person.contacts.length > 0} onOpen={onOpen} />
               </li>
             ))}
           </ul>
@@ -326,34 +327,49 @@ function PersonScreen({
     });
   }, [runner.memberId]);
 
-  const phone = person?.contactPhone ?? null;
-  const href = phone ? telHref(phone) : undefined;
+  const contacts = person?.contacts ?? [];
 
   return (
     <Screen logo={logo}>
       <BackHeader onBack={onBack} title={name} />
       {!runner.memberId ? (
         <Note>{name} is a guest. Guests don't have an emergency contact on file.</Note>
-      ) : !phone ? (
+      ) : contacts.length === 0 ? (
         <Note>No emergency contact on file for {name}.</Note>
       ) : (
-        <section aria-label="Emergency contact" className="flex flex-col gap-4">
-          <div>
-            <p className="text-sm font-semibold tracking-wider text-neutral-400 uppercase">Emergency contact</p>
-            <p className="mt-1 text-2xl font-semibold text-white">{person?.contactName ?? 'Name not given'}</p>
-            <p className="mt-1 text-xl text-neutral-300 tabular-nums">{phone}</p>
-          </div>
-          {href && (
-            <a
-              href={href}
-              className="flex min-h-16 w-full items-center justify-center rounded-xl bg-amber px-5 text-xl font-bold text-black active:opacity-80"
-            >
-              Call {phone}
-            </a>
-          )}
-        </section>
+        <div className="flex flex-col gap-8">
+          {contacts.map((contact, index) => (
+            <ContactCard key={contact.phone} contact={contact} first={index === 0} />
+          ))}
+        </div>
       )}
     </Screen>
+  );
+}
+
+/** The first contact is the one to try: its Call button is the amber one. */
+function ContactCard({ contact, first }: { contact: Contact; first: boolean }) {
+  const href = telHref(contact.phone);
+  return (
+    <section aria-label={first ? 'Emergency contact' : 'Another emergency contact'} className="flex flex-col gap-4">
+      <div>
+        <p className="text-sm font-semibold tracking-wider text-neutral-400 uppercase">{first ? 'Emergency contact' : 'Also on file'}</p>
+        <p className="mt-1 text-2xl font-semibold text-white">{contact.name ?? 'Name not given'}</p>
+        <p className="mt-1 text-xl text-neutral-300 tabular-nums">{contact.phone}</p>
+      </div>
+      {href && (
+        <a
+          href={href}
+          className={
+            first
+              ? 'flex min-h-16 w-full items-center justify-center rounded-xl bg-amber px-5 text-xl font-bold text-black active:opacity-80'
+              : 'flex min-h-16 w-full items-center justify-center rounded-xl border border-neutral-600 px-5 text-xl font-bold text-white active:bg-neutral-900'
+          }
+        >
+          Call {contact.phone}
+        </a>
+      )}
+    </section>
   );
 }
 

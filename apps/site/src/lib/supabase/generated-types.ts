@@ -220,6 +220,7 @@ export type Database = {
           contact_name: string | null
           contact_phone: string
           member_id: string
+          questions_version: number | null
           source: string
           updated_at: string
         }
@@ -227,6 +228,7 @@ export type Database = {
           contact_name?: string | null
           contact_phone: string
           member_id: string
+          questions_version?: number | null
           source?: string
           updated_at?: string
         }
@@ -234,6 +236,7 @@ export type Database = {
           contact_name?: string | null
           contact_phone?: string
           member_id?: string
+          questions_version?: number | null
           source?: string
           updated_at?: string
         }
@@ -241,7 +244,7 @@ export type Database = {
           {
             foreignKeyName: "emergency_contacts_member_id_fkey"
             columns: ["member_id"]
-            isOneToOne: true
+            isOneToOne: false
             referencedRelation: "members"
             referencedColumns: ["id"]
           },
@@ -646,6 +649,17 @@ export type Database = {
       opens_emergency_contacts: { Args: never; Returns: boolean }
       own_household_member_ids: { Args: never; Returns: string[] }
       registers_runners: { Args: never; Returns: boolean }
+      save_safeguarding_form: {
+        Args: {
+          p_answers: Json
+          p_contact_name: string
+          p_contact_phone: string
+          p_member_id: string
+          p_questions_version: number
+          p_submitted_by: string
+        }
+        Returns: undefined
+      }
       sign_in_guest: {
         Args: {
           p_attendance_id?: string

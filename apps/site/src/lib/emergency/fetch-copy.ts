@@ -15,7 +15,12 @@ export async function fetchCopy(supabase: SupabaseClient<Database>, authUserId: 
     supabase.from('logins').select('id').eq('auth_user_id', authUserId).single(),
     everyRow((from, to) => supabase.from('members').select('id, first_name, surname, is_active').order('id').range(from, to)),
     everyRow((from, to) =>
-      supabase.from('emergency_contacts').select('member_id, contact_name, contact_phone').order('member_id').range(from, to),
+      supabase
+        .from('emergency_contacts')
+        .select('member_id, source, contact_name, contact_phone, questions_version')
+        .order('member_id')
+        .order('source')
+        .range(from, to),
     ),
     supabase
       .from('training_sessions')

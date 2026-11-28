@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   childrenWithNoForm,
+  emergencyContactFrom,
   isOnFile,
   planSafeguardingForm,
   reminderLine,
@@ -8,7 +9,7 @@ import {
   whyNotThisChild,
   type FormOnFile,
 } from './forms';
-import { QUESTIONS_VERSION, TEXT_ANSWER_MAX, type Question } from './questions';
+import { EMERGENCY_CONTACT, QUESTIONS as ACTUAL_QUESTIONS, QUESTIONS_VERSION, TEXT_ANSWER_MAX, type Question } from './questions';
 
 const TODAY = '2026-11-28';
 const HOUSEHOLD = 'h-kelly';
@@ -175,5 +176,30 @@ describe('typedFrom', () => {
     const form = { answers: { consent: true }, questions_version: QUESTIONS_VERSION - 1 };
 
     expect(typedFrom(form)).toEqual({});
+  });
+});
+
+describe('emergencyContactFrom', () => {
+  const which = { nameKey: 'contact_name', phoneKey: 'contact_phone' };
+
+  it('takes the contact from the answers that hold it', () => {
+    const contact = emergencyContactFrom({ contact_name: 'Mary Kelly', contact_phone: '07700 900123', consent: true }, which);
+
+    expect(contact).toEqual({ name: 'Mary Kelly', phone: '07700 900123' });
+  });
+
+  it('gives a number with no name when the name was left out', () => {
+    expect(emergencyContactFrom({ contact_phone: '07700 900123' }, which)).toEqual({ name: null, phone: '07700 900123' });
+  });
+
+  it('gives no contact without a number', () => {
+    expect(emergencyContactFrom({ contact_name: 'Mary Kelly' }, which)).toBeNull();
+  });
+
+  it('points at questions the form really asks', () => {
+    const keys = ACTUAL_QUESTIONS.map((question) => question.key);
+
+    expect(keys).toContain(EMERGENCY_CONTACT.phoneKey);
+    if (EMERGENCY_CONTACT.nameKey) expect(keys).toContain(EMERGENCY_CONTACT.nameKey);
   });
 });

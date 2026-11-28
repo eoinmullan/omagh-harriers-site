@@ -1,5 +1,5 @@
 import { describeMembers, isJunior } from '../people';
-import { QUESTIONS, QUESTIONS_VERSION, TEXT_ANSWER_MAX, type Question } from './questions';
+import { EMERGENCY_CONTACT, QUESTIONS, QUESTIONS_VERSION, TEXT_ANSWER_MAX, type Question } from './questions';
 
 // The rules of the safeguarding form: who needs one, whether the one on file
 // still counts, and turning what a guardian typed into answers to store or
@@ -101,4 +101,15 @@ export function typedFrom(form: { answers: unknown; questions_version: number } 
       value === true ? 'yes' : value === false ? 'no' : String(value),
     ]),
   );
+}
+
+/** The emergency contact a form gives, or null when it gives no number. */
+export function emergencyContactFrom(
+  answers: Answers,
+  which: { nameKey?: string; phoneKey: string } = EMERGENCY_CONTACT,
+): { name: string | null; phone: string } | null {
+  const phone = answers[which.phoneKey];
+  if (typeof phone !== 'string' || phone === '') return null;
+  const name = which.nameKey ? answers[which.nameKey] : undefined;
+  return { name: typeof name === 'string' && name !== '' ? name : null, phone };
 }

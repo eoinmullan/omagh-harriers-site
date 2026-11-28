@@ -1,7 +1,29 @@
 import { describe, expect, it } from 'vitest';
-import { assembleCopy, decideAboutCopy, describeCopyAge, findPeople, sessionsToday, telHref, type ContactPerson, type EmergencyCopy } from './copy';
+import {
+  assembleCopy,
+  decideAboutCopy,
+  describeContactSources,
+  describeCopyAge,
+  findPeople,
+  sessionsToday,
+  telHref,
+  upgradeCopy,
+  whoToCall,
+  type ContactPerson,
+  type EmergencyCopy,
+  type StoredContact,
+} from './copy';
+import { QUESTIONS_VERSION } from '../safeguarding/questions';
 
 const now = new Date('2026-11-28T19:00:00Z');
+
+function klubfunder(overrides: Partial<StoredContact> = {}): StoredContact {
+  return { member_id: 'm-1', source: 'klubfunder', contact_name: 'Roisin McCullagh', contact_phone: '07700 900123', questions_version: null, ...overrides };
+}
+
+function fromTheForm(overrides: Partial<StoredContact> = {}): StoredContact {
+  return { member_id: 'm-1', source: 'form', contact_name: 'Ciaran McCullagh', contact_phone: '07700 900456', questions_version: QUESTIONS_VERSION, ...overrides };
+}
 const DAY = 24 * 60 * 60 * 1000;
 
 function person(overrides: Partial<ContactPerson> = {}): ContactPerson {
@@ -9,8 +31,7 @@ function person(overrides: Partial<ContactPerson> = {}): ContactPerson {
     memberId: 'm-1',
     firstName: 'Hannah',
     surname: 'McCullagh',
-    contactName: 'Roisin McCullagh',
-    contactPhone: '07700 900123',
+    contacts: [{ name: 'Roisin McCullagh', phone: '07700 900123' }],
     ...overrides,
   };
 }
@@ -89,7 +110,7 @@ describe('assembleCopy', () => {
       { id: 'm-2', first_name: 'Jack', surname: 'Kelly', is_active: true },
       { id: 'm-3', first_name: 'Old', surname: 'Timer', is_active: false },
     ],
-    contacts: [{ member_id: 'm-1', contact_name: 'Roisin McCullagh', contact_phone: '07700 900123' }],
+    contacts: [klubfunder({ member_id: 'm-1', contact_name: 'Roisin McCullagh', contact_phone: '07700 900123' })],
     sessions: [{ id: 's-1', starts_at: '2026-11-28T18:45:00Z', is_cancelled: false, group: { name: 'Juniors' } }],
     attendance: [
       { session_id: 's-1', member_id: 'm-1', guest: null },
@@ -102,8 +123,8 @@ describe('assembleCopy', () => {
     const copy = assembleCopy(rows);
 
     expect(copy.people).toEqual([
-      { memberId: 'm-1', firstName: 'Hannah', surname: 'McCullagh', contactName: 'Roisin McCullagh', contactPhone: '07700 900123' },
-      { memberId: 'm-2', firstName: 'Jack', surname: 'Kelly', contactName: null, contactPhone: null },
+      { memberId: 'm-1', firstName: 'Hannah', surname: 'McCullagh', contacts: [{ name: 'Roisin McCullagh', phone: '07700 900123' }] },
+      { memberId: 'm-2', firstName: 'Jack', surname: 'Kelly', contacts: [] },
     ]);
   });
 
@@ -125,5 +146,62 @@ describe('describeCopyAge', () => {
 
   it('names the day as well for an older copy', () => {
     expect(describeCopyAge(Date.parse('2026-11-24T18:42:00Z'), now)).toBe('Saved on this phone on Tue 24 Nov at 18:42.');
+  });
+});
+
+describe('whoToCall', () => {
+  it("puts the safeguarding form's contact before Klubfunder's", () => {
+    expect(whoToCall([klubfunder(), fromTheForm()])).toEqual([
+      { name: 'Ciaran McCullagh', phone: '07700 900456' },
+      { name: 'Roisin McCullagh', phone: '07700 900123' },
+    ]);
+  });
+
+  it("leaves out Klubfunder's when it's the same number written differently", () => {
+    const contacts = whoToCall([klubfunder({ contact_phone: '07700900456' }), fromTheForm({ contact_phone: '07700 900 456' })]);
+
+    expect(contacts).toEqual([{ name: 'Ciaran McCullagh', phone: '07700 900 456' }]);
+  });
+
+  it('leaves out a contact from a form that answered older questions', () => {
+    expect(whoToCall([klubfunder(), fromTheForm({ questions_version: QUESTIONS_VERSION - 1 })])).toEqual([
+      { name: 'Roisin McCullagh', phone: '07700 900123' },
+    ]);
+  });
+});
+
+describe('describeContactSources', () => {
+  it('says where the contacts came from', () => {
+    expect(describeContactSources([klubfunder(), fromTheForm()])).toBe('On file, from the safeguarding form and Klubfunder');
+    expect(describeContactSources([fromTheForm()])).toBe('On file, from the safeguarding form');
+    expect(describeContactSources([klubfunder()])).toBe('On file, from Klubfunder');
+  });
+
+  it('says nothing is on file when the only contact is from older questions', () => {
+    expect(describeContactSources([fromTheForm({ questions_version: QUESTIONS_VERSION - 1 })])).toBeNull();
+  });
+});
+
+describe('upgradeCopy', () => {
+  it('reads a copy saved with one contact per person', () => {
+    const saved = {
+      loginId: 'p-1',
+      sessions: [],
+      people: [
+        { memberId: 'm-1', firstName: 'Hannah', surname: 'McCullagh', contactName: 'Roisin McCullagh', contactPhone: '07700 900123' },
+        { memberId: 'm-2', firstName: 'Jack', surname: 'Kelly', contactName: null, contactPhone: null },
+      ],
+    } as unknown as EmergencyCopy;
+
+    expect(upgradeCopy(saved).people).toEqual([
+      { memberId: 'm-1', firstName: 'Hannah', surname: 'McCullagh', contacts: [{ name: 'Roisin McCullagh', phone: '07700 900123' }] },
+      { memberId: 'm-2', firstName: 'Jack', surname: 'Kelly', contacts: [] },
+    ]);
+  });
+
+  it('leaves a current copy as it is', () => {
+    const copy: EmergencyCopy = { loginId: 'p-1', sessions: [], people: [person()] };
+
+    expect(upgradeCopy(copy)).toEqual(copy);
   });
 });

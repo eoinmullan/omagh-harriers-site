@@ -14,6 +14,7 @@ import { formatClubDate, formatClubDateTime } from '../../../lib/training/club-t
 import { formatBalance, formatPounds } from '../../../lib/credits/money';
 import { chargesBySignIn, recentAttendance } from '../../../lib/training/history';
 import { isOnFile, needsAForm } from '../../../lib/safeguarding/forms';
+import { describeContactSources } from '../../../lib/emergency/copy';
 import RecordHeader from '../../../components/admin/RecordHeader.astro';
 import Figure from '../../../components/admin/Figure.astro';
 import Flash from '../../../components/admin/Flash.astro';
@@ -134,7 +135,7 @@ const member = orThrow(await adminClient
 
 if (!member) return Astro.redirect('/admin/members');
 
-const [principal, ownLogin, householdMembers, balance, contactOnFile, safeguardingForm] = await Promise.all([
+const [principal, ownLogin, householdMembers, balance, storedContacts, safeguardingForm] = await Promise.all([
   adminClient.from('principals').select('id, display_name').eq('id', member.principal_id).maybeSingle().then(orThrow),
   loadOwnLogin(),
   adminClient
@@ -145,7 +146,7 @@ const [principal, ownLogin, householdMembers, balance, contactOnFile, safeguardi
     .order('date_of_birth')
     .then(orThrow),
   adminClient.from('principal_balances').select('balance_pence').eq('principal_id', member.principal_id).maybeSingle().then(orThrow),
-  adminClient.from('emergency_contacts').select('member_id').eq('member_id', id).maybeSingle().then(orThrow),
+  adminClient.from('emergency_contacts').select('source, questions_version').eq('member_id', id).then(orThrow),
   adminClient.from('safeguarding_forms').select('questions_version, updated_at').eq('member_id', id).maybeSingle().then(orThrow),
 ]);
 
@@ -276,7 +277,7 @@ const history = recentAttendance(
         <button slot="action" type="button" data-open-dialog="free-training" class="btn-link text-sm">Change</button>
       </SummaryRow>
       <SummaryRow label="Emergency contact">
-        {contactOnFile ? 'On file' : <span class="text-gray-400">None on file</span>}
+        {describeContactSources(storedContacts ?? []) ?? <span class="text-gray-400">None on file</span>}
       </SummaryRow>
       {(needsAForm(member, today) || safeguardingForm) && (
         <SummaryRow label="Safeguarding form" wip>

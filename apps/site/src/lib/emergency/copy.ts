@@ -1,5 +1,7 @@
 import { clubDayKey, formatClubNight, formatClubTime } from '../training/club-time';
 import { matchesName } from '../training/names';
+import { QUESTIONS_VERSION } from '../safeguarding/questions';
+import type { EmergencyContactSource } from '../supabase/types';
 
 // What the Emergency contacts section keeps on the phone, and the rules about
 // keeping it (Phase 8 decisions, 28 November 2026): whatever the section needs
@@ -7,13 +9,17 @@ import { matchesName } from '../training/names';
 // refresh, and deleted as soon as the login is found not to hold the flag.
 // Signing out leaves it.
 
+export interface Contact {
+  name: string | null;
+  phone: string;
+}
+
 export interface ContactPerson {
   memberId: string;
   firstName: string;
   surname: string;
-  contactName: string | null;
-  /** Null when the member has no contact on file. */
-  contactPhone: string | null;
+  /** Who to call, the safeguarding form's contact first. Empty when nobody is on file. */
+  contacts: Contact[];
 }
 
 export interface SignedInRunner {
@@ -79,10 +85,71 @@ export function telHref(phone: string): string | undefined {
   return `tel:${trimmed.startsWith('+') ? '+' : ''}${digits}`;
 }
 
+export interface StoredContact {
+  member_id: string;
+  source: EmergencyContactSource;
+  contact_name: string | null;
+  contact_phone: string;
+  questions_version: number | null;
+}
+
+/**
+ * Whether a stored contact is shown. Klubfunder's always is. The form's is
+ * only while it answers today's questions, as the form itself only counts
+ * then, so a placeholder answer never reaches a coach's phone.
+ */
+export function isShownContact(contact: Pick<StoredContact, 'source' | 'questions_version'>): boolean {
+  return contact.source === 'klubfunder' || contact.questions_version === QUESTIONS_VERSION;
+}
+
+/**
+ * One member's contacts in the order to try them: the safeguarding form's,
+ * which the household gave the club most recently, then Klubfunder's unless
+ * it's the same number. A second number is worth having at an incident.
+ */
+export function whoToCall(stored: readonly StoredContact[]): Contact[] {
+  const shown = stored.filter(isShownContact);
+  const formFirst = [...shown.filter((contact) => contact.source === 'form'), ...shown.filter((contact) => contact.source !== 'form')];
+  const contacts: Contact[] = [];
+  for (const contact of formFirst) {
+    if (contacts.some((already) => sameNumber(already.phone, contact.contact_phone))) continue;
+    contacts.push({ name: contact.contact_name, phone: contact.contact_phone });
+  }
+  return contacts;
+}
+
+/** Where a member's contacts came from, for an admin, who doesn't see the numbers. Null when none is shown. */
+export function describeContactSources(stored: readonly Pick<StoredContact, 'source' | 'questions_version'>[]): string | null {
+  const sources = new Set(stored.filter(isShownContact).map((contact) => contact.source));
+  if (sources.size === 0) return null;
+  if (sources.size === 2) return 'On file, from the safeguarding form and Klubfunder';
+  return sources.has('form') ? 'On file, from the safeguarding form' : 'On file, from Klubfunder';
+}
+
+function sameNumber(a: string, b: string): boolean {
+  return a.replace(/\D/g, '') === b.replace(/\D/g, '');
+}
+
+/**
+ * A copy as this version of the app reads it. A phone saved one contact per
+ * person before 0031, and that copy may be all it has with no signal, so it's
+ * read rather than thrown away.
+ */
+export function upgradeCopy(saved: EmergencyCopy): EmergencyCopy {
+  return {
+    ...saved,
+    people: saved.people.map((person) => {
+      if (Array.isArray(person.contacts)) return person;
+      const { contactName, contactPhone, ...rest } = person as ContactPerson & { contactName?: string | null; contactPhone?: string | null };
+      return { ...rest, contacts: contactPhone ? [{ name: contactName ?? null, phone: contactPhone }] : [] };
+    }),
+  };
+}
+
 export interface CopyRows {
   loginId: string;
   members: { id: string; first_name: string; surname: string; is_active: boolean }[];
-  contacts: { member_id: string; contact_name: string | null; contact_phone: string }[];
+  contacts: StoredContact[];
   sessions: { id: string; starts_at: string; is_cancelled: boolean; group: { name: string } | null }[];
   attendance: {
     session_id: string;
@@ -97,7 +164,10 @@ export interface CopyRows {
  * on the track is somebody to call for.
  */
 export function assembleCopy(rows: CopyRows): EmergencyCopy {
-  const contactByMember = new Map(rows.contacts.map((contact) => [contact.member_id, contact]));
+  const contactsByMember = new Map<string, StoredContact[]>();
+  for (const contact of rows.contacts) {
+    contactsByMember.set(contact.member_id, [...(contactsByMember.get(contact.member_id) ?? []), contact]);
+  }
   const memberById = new Map(rows.members.map((member) => [member.id, member]));
 
   const people = rows.members
@@ -106,8 +176,7 @@ export function assembleCopy(rows: CopyRows): EmergencyCopy {
       memberId: member.id,
       firstName: member.first_name,
       surname: member.surname,
-      contactName: contactByMember.get(member.id)?.contact_name ?? null,
-      contactPhone: contactByMember.get(member.id)?.contact_phone ?? null,
+      contacts: whoToCall(contactsByMember.get(member.id) ?? []),
     }));
 
   const sessions = rows.sessions.map((session) => ({

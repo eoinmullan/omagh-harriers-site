@@ -300,12 +300,17 @@ export type AttendanceInsert = {
 // there are no policies permitting it.
 export type AttendanceUpdate = Record<string, never>;
 
-// Migration 0026. One per member, written only by the Klubfunder sync.
+// Migration 0026, and 0031. Up to one per member from each source: the
+// Klubfunder sync writes its own, and saving a safeguarding form writes the
+// form's, with the version of the questions it answered.
+export type EmergencyContactSource = 'klubfunder' | 'form';
+
 export type EmergencyContactRow = {
   member_id: string;
   contact_name: string | null;
   contact_phone: string;
-  source: 'klubfunder';
+  source: EmergencyContactSource;
+  questions_version: number | null;
   updated_at: string;
 };
 
@@ -313,7 +318,8 @@ export type EmergencyContactInsert = {
   member_id: string;
   contact_name?: string | null;
   contact_phone: string;
-  source?: 'klubfunder';
+  source?: EmergencyContactSource;
+  questions_version?: number | null;
   updated_at?: string;
 };
 
@@ -601,6 +607,19 @@ export type Database = {
       };
     };
     Functions: {
+      // Migration 0031. A form and the contact it gives, in one transaction.
+      // The service role's alone; a null phone removes the form's contact.
+      save_safeguarding_form: {
+        Args: {
+          p_member_id: string;
+          p_answers: Record<string, string | boolean>;
+          p_questions_version: number;
+          p_submitted_by: string;
+          p_contact_name: string | null;
+          p_contact_phone: string | null;
+        };
+        Returns: undefined;
+      };
       // Migration 0011. A tick is two rows in two tables and PostgREST cannot
       // write both in one statement, so the pair goes through these.
       sign_in_member: {

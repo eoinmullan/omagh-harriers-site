@@ -12,12 +12,16 @@ import Flash from '../../../components/admin/Flash.astro';
 import Pill from '../../../components/admin/Pill.astro';
 import AccessPills from '../../../components/admin/AccessPills.astro';
 import AccessSection from '../../../components/admin/AccessSection.astro';
+import Section from '../../../components/admin/Section.astro';
+import SummaryList from '../../../components/admin/SummaryList.astro';
+import SummaryRow from '../../../components/admin/SummaryRow.astro';
 
 // Somebody who signs in and isn't a member (Phase 12): a volunteer the
 // superuser added, or a parent whose Klubfunder email is theirs alone. Listed
 // after the members, under Not members, with a page of their own that holds
-// only what applies to them: what they can open. No squads, sessions or
-// balance, because those belong to members and households.
+// only what applies to them: their email, since the login is theirs, and
+// what they can open. No squads, sessions or balance, because those belong to
+// members and households.
 
 const { id } = Astro.params;
 if (!id) return Astro.redirect('/admin/members');
@@ -29,7 +33,7 @@ const loadLogin = async () =>
   orThrow(
     await adminClient
       .from('logins')
-      .select(`${ACCESS_LOGIN_COLUMNS}, principal_id`)
+      .select(`${ACCESS_LOGIN_COLUMNS}, principal_id, email`)
       .eq('id', id)
       .is('member_id', null)
       .not('person_name', 'is', null)
@@ -93,6 +97,12 @@ const signsInForAFamily = (membersOfHousehold ?? []).length > 0;
       <p>Not a paid-up member. Added as a volunteer.</p>
     )}
   </RecordHeader>
+
+  <Section title="Details">
+    <SummaryList>
+      <SummaryRow label="Email"><span class="break-all">{login.email}</span></SummaryRow>
+    </SummaryList>
+  </Section>
 
   <AccessSection
     login={login}

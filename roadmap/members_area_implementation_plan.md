@@ -1178,8 +1178,7 @@ free" rather than a figure.
 
 ## Phase 12 — Logins of their own
 
-**Status: built 28 Nov 2026**, migration `0028` applied; `0029`, dropping the
-old login columns from `principals`, follows once the code is live. Before
+**Status: built 28 Nov 2026**, migrations `0028` and `0029` applied. Before
 go-live, and before anybody is given Emergency contacts. The model and the reasoning are in
 `households-members-logins.md`.
 
@@ -1210,7 +1209,7 @@ admins.
 - [x] Admin: Members holds everything about a runner and what they can open, with Registration and Emergency contacts given there by a club admin, and volunteers who aren't members at the end under Not members, each with a slim page of their own; Households holds the money and the members; the superuser alone sees a household's Logins and adds them
 - [x] The registrar app, Emergency contacts and the queue name the login as who did it
 - [x] Check end to end in the dev server with ZZ data, at phone and desktop sizes: Members with its access filter and Not members, a member's Access, giving and refusing access, the Households list, a household's Logins (adding one, stopping one), and a sign-in recorded against the person's own login. Emergency contacts on a phone not yet
-- [ ] Migration `0029`: drop `email`, `auth_user_id`, `role`, `terms_accepted_at`, `opens_emergency_contacts` and its reason from `principals`, and the hook's `app_role: registrar`, once the new code is live
+- [x] Migration `0029`: drop `email`, `auth_user_id`, `role`, `terms_accepted_at`, `opens_emergency_contacts` and its reason from `principals`, and the hook's `app_role: registrar`, once the new code is live
 
 ---
 

@@ -5,7 +5,7 @@ import type { Database as HandWritten } from './types';
 // time. If they drift, `astro check` fails, and that runs in CI.
 //
 // The types are hand-written on purpose. They narrow text columns to the values
-// their CHECKs allow (`PrincipalRole`, `CreditTransactionType`), and they know a
+// their CHECKs allow (`LoginRole`, `CreditTransactionType`), and they know a
 // view column is never null, which Postgres can't tell the generator. So they
 // aren't replaced by generated ones. They're compared, on the two things that
 // break queries:

@@ -9,63 +9,31 @@
 
 /** A login's role (migration 0028). Registrar is a flag beside it, `registers_runners`. */
 export type LoginRole = 'member' | 'admin' | 'superuser';
-/** @deprecated The household's old login columns, unread since 0028 and dropped in 0029. */
-export type PrincipalRole = 'member' | 'registrar' | 'admin' | 'superuser';
 export type RecordSource = 'klubfunder' | 'manual';
 export type MemberStatus = 'paid' | 'lapsed';
 
-// A household. Since 0028 its login columns (email, auth_user_id, role,
-// terms_accepted_at and the Emergency contacts flag) live on `logins`. They
-// stay here until 0029 drops them, and nothing reads them.
+// A household: who pays. Everything about signing in is on `logins` (0028).
 export type PrincipalRow = {
   id: string;
-  email: string | null;
-  auth_user_id: string | null;
   display_name: string;
-  role: PrincipalRole;
   is_active: boolean;
   source: RecordSource;
-  terms_accepted_at: string | null;
   last_seen_in_klubfunder_at: string | null;
-  /** Migration 0026. Holds the Emergency contacts section; see CLAUDE.md. */
-  opens_emergency_contacts: boolean;
-  /** Migration 0027. Why, set with the flag and cleared without it. */
-  emergency_contacts_reason: string | null;
   created_at: string;
   updated_at: string;
 };
 
 export type PrincipalInsert = {
   id?: string;
-  email?: string | null;
-  auth_user_id?: string | null;
   display_name: string;
-  role?: PrincipalRole;
   is_active?: boolean;
   source?: RecordSource;
-  terms_accepted_at?: string | null;
   last_seen_in_klubfunder_at?: string | null;
-  opens_emergency_contacts?: boolean;
-  emergency_contacts_reason?: string | null;
   created_at?: string;
   updated_at?: string;
 };
 
-export type PrincipalUpdate = {
-  id?: string;
-  email?: string | null;
-  auth_user_id?: string | null;
-  display_name?: string;
-  role?: PrincipalRole;
-  is_active?: boolean;
-  source?: RecordSource;
-  terms_accepted_at?: string | null;
-  last_seen_in_klubfunder_at?: string | null;
-  opens_emergency_contacts?: boolean;
-  emergency_contacts_reason?: string | null;
-  created_at?: string;
-  updated_at?: string;
-};
+export type PrincipalUpdate = Partial<PrincipalInsert>;
 
 // Migration 0028. An email that signs into one household. One person's when
 // it names a member or carries a person's name; shared otherwise, and then it

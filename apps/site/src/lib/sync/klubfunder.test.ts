@@ -47,30 +47,30 @@ function row(overrides: Partial<KlubfunderRow> = {}): KlubfunderRow {
   };
 }
 
-function principal(overrides: Partial<PrincipalRow> = {}): PrincipalRow {
+// A household with the email and sign-in of its own login, which state()
+// turns into that login.
+type HouseholdOnFile = PrincipalRow & { email: string; auth_user_id: string | null };
+
+function principal(overrides: Partial<HouseholdOnFile> = {}): HouseholdOnFile {
   return {
     id: 'p-1',
     email: 'rmccullagh@hotmail.com',
     auth_user_id: 'auth-1',
     display_name: 'Roisin McCullagh',
-    role: 'member',
     is_active: true,
     source: 'klubfunder',
-    terms_accepted_at: null,
     last_seen_in_klubfunder_at: null,
-    opens_emergency_contacts: false,
-    emergency_contacts_reason: null,
     created_at: '2026-01-01T00:00:00Z',
     updated_at: '2026-01-01T00:00:00Z',
     ...overrides,
   };
 }
 
-function loginOf(household: PrincipalRow, overrides: Partial<LoginOnFile> = {}): LoginOnFile {
+function loginOf(household: HouseholdOnFile, overrides: Partial<LoginOnFile> = {}): LoginOnFile {
   return {
     id: household.id,
     principal_id: household.id,
-    email: household.email ?? '',
+    email: household.email,
     auth_user_id: household.auth_user_id,
     member_id: null,
     source: household.source,
@@ -79,7 +79,7 @@ function loginOf(household: PrincipalRow, overrides: Partial<LoginOnFile> = {}):
   };
 }
 
-function state(existing: { principals: PrincipalRow[]; members: MemberRow[]; logins?: LoginOnFile[] }): ExistingState {
+function state(existing: { principals: HouseholdOnFile[]; members: MemberRow[]; logins?: LoginOnFile[] }): ExistingState {
   return { ...existing, logins: [...existing.principals.map((p) => loginOf(p)), ...(existing.logins ?? [])] };
 }
 

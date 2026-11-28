@@ -483,48 +483,30 @@ export type Database = {
       }
       principals: {
         Row: {
-          auth_user_id: string | null
           created_at: string
           display_name: string
-          email: string | null
-          emergency_contacts_reason: string | null
           id: string
           is_active: boolean
           last_seen_in_klubfunder_at: string | null
-          opens_emergency_contacts: boolean
-          role: string
           source: string
-          terms_accepted_at: string | null
           updated_at: string
         }
         Insert: {
-          auth_user_id?: string | null
           created_at?: string
           display_name: string
-          email?: string | null
-          emergency_contacts_reason?: string | null
           id?: string
           is_active?: boolean
           last_seen_in_klubfunder_at?: string | null
-          opens_emergency_contacts?: boolean
-          role?: string
           source?: string
-          terms_accepted_at?: string | null
           updated_at?: string
         }
         Update: {
-          auth_user_id?: string | null
           created_at?: string
           display_name?: string
-          email?: string | null
-          emergency_contacts_reason?: string | null
           id?: string
           is_active?: boolean
           last_seen_in_klubfunder_at?: string | null
-          opens_emergency_contacts?: boolean
-          role?: string
           source?: string
-          terms_accepted_at?: string | null
           updated_at?: string
         }
         Relationships: []

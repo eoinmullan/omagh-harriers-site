@@ -24,12 +24,12 @@ export function signInEmailSteps({ locals, url }: RequestContext): SignInEmailSt
 
     async findMembership(email) {
       const { data, error } = await createSupabaseAdminClientFromLocals(locals)
-        .from('principals')
-        .select('is_active')
+        .from('logins')
+        .select('is_active, household:principal_id(is_active)')
         .eq('email', email)
         .maybeSingle();
-      if (error) console.error('[signin] principals lookup failed:', error);
-      return data ? { isActive: data.is_active } : undefined;
+      if (error) console.error('[signin] logins lookup failed:', error);
+      return data ? { isActive: data.is_active && data.household?.is_active === true } : undefined;
     },
 
     async sendEmail(email) {

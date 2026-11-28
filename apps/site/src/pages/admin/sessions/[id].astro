@@ -1,4 +1,5 @@
 ---
+import { loginName, type RecorderLogin } from '../../../lib/auth/whose';
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 import { nudgeTheRegistrarApp } from '../../../lib/training/admin-nudge';
 import { createSupabaseAdminClientFromLocals } from '../../../lib/supabase/admin';
@@ -150,7 +151,7 @@ if (!session) return Astro.redirect('/admin/sessions');
 const attendanceRows = orThrow(await adminClient
   .from('attendance')
   .select(
-    'id, member_id, guest_id, amount_paid_pence, created_at, member:member_id(first_name, surname, principal:principal_id(display_name)), guest:guest_id(first_name, surname), recorder:recorded_by(display_name)',
+    'id, member_id, guest_id, amount_paid_pence, created_at, member:member_id(first_name, surname, principal:principal_id(display_name)), guest:guest_id(first_name, surname), recorder:logins!recorded_by(person_name, member:member_id(first_name, surname), household:principal_id(display_name))',
   )
   .eq('session_id', id));
 
@@ -166,7 +167,7 @@ type AttendanceDetailRow = {
     principal: { display_name: string } | null;
   } | null;
   guest: { first_name: string; surname: string } | null;
-  recorder: { display_name: string } | null;
+  recorder: RecorderLogin | null;
 };
 
 const attendanceDetail = (attendanceRows ?? []) satisfies AttendanceDetailRow[];
@@ -174,7 +175,7 @@ const attendanceDetail = (attendanceRows ?? []) satisfies AttendanceDetailRow[];
 const ledgerRows = orThrow(await adminClient
   .from('credit_transactions')
   .select(
-    'id, type, amount_pence, member_id, notes, created_at, principal:principals!principal_id(display_name), recorder:principals!created_by(display_name)',
+    'id, type, amount_pence, member_id, notes, created_at, principal:principals!principal_id(display_name), recorder:logins!created_by(person_name, member:member_id(first_name, surname), household:principal_id(display_name))',
   )
   .eq('session_id', id)
   .order('created_at'));
@@ -187,7 +188,7 @@ type SessionLedgerDetailRow = {
   notes: string | null;
   created_at: string;
   principal: { display_name: string } | null;
-  recorder: { display_name: string } | null;
+  recorder: RecorderLogin | null;
 };
 
 const ledgerDetail = (ledgerRows ?? []) satisfies SessionLedgerDetailRow[];
@@ -196,14 +197,14 @@ const attendanceForSummary: SessionAttendanceRow[] = attendanceDetail.map((row) 
   memberId: row.member_id,
   guestId: row.guest_id,
   amountPaidPence: row.amount_paid_pence,
-  recordedBy: row.recorder?.display_name ?? null,
+  recordedBy: (row.recorder ? loginName(row.recorder) : null),
 }));
 
 const cash = summariseSessionCash({
   ledger: ledgerDetail.map((row) => ({
     type: row.type,
     amountPence: row.amount_pence,
-    recordedBy: row.recorder?.display_name ?? null,
+    recordedBy: (row.recorder ? loginName(row.recorder) : null),
   })),
   attendance: attendanceForSummary,
 });
@@ -232,7 +233,7 @@ const signedIn = attendanceDetail
     isGuest: Boolean(row.guest_id),
     paidPence: row.amount_paid_pence,
     chargedPence: row.member_id ? chargeByMember.get(row.member_id) ?? null : null,
-    recordedBy: row.recorder?.display_name ?? 'Unattributed',
+    recordedBy: (row.recorder ? loginName(row.recorder) : 'Unattributed'),
     at: formatClubDateTime(row.created_at),
   }))
   .sort((a, b) => a.name.localeCompare(b.name, 'en-GB'));
@@ -244,7 +245,7 @@ const money = ledgerDetail
     household: row.principal?.display_name ?? 'Unknown household',
     amountPence: row.amount_pence,
     notes: row.notes,
-    recordedBy: row.recorder?.display_name ?? 'Unattributed',
+    recordedBy: (row.recorder ? loginName(row.recorder) : 'Unattributed'),
     at: formatClubDateTime(row.created_at),
   }));
 

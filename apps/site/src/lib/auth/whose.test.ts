@@ -1,0 +1,153 @@
+import { describe, expect, it } from 'vitest';
+import { askTheSuperusers, isOnePersons, loginName, needsALoginOfTheirOwn, planNewLogin, planWhose, whoseLogin } from './whose';
+
+const HOUSEHOLD = 'household-id';
+const AOIFE = 'aoife-id';
+const NIALL = 'niall-id';
+
+function whoseRequest(overrides: Partial<Parameters<typeof planWhose>[0]> = {}) {
+  return {
+    choice: AOIFE,
+    personName: '',
+    householdMemberIds: [AOIFE, NIALL],
+    membersWithAnotherLogin: [],
+    holdsAccess: false,
+    ...overrides,
+  };
+}
+
+function newLoginRequest(overrides: Partial<Parameters<typeof planNewLogin>[0]> = {}) {
+  return {
+    householdId: HOUSEHOLD,
+    email: ' Aoife.Kelly@Work.com ',
+    choice: AOIFE,
+    personName: '',
+    householdMemberIds: [AOIFE, NIALL],
+    membersWithALogin: [],
+    ...overrides,
+  };
+}
+
+describe('whoseLogin', () => {
+  it('names the member', () => {
+    expect(whoseLogin({ member_id: AOIFE, person_name: null })).toEqual({ kind: 'member', memberId: AOIFE });
+  });
+
+  it('names somebody who is not a member', () => {
+    expect(whoseLogin({ member_id: null, person_name: 'Pat Doyle' })).toEqual({ kind: 'person', name: 'Pat Doyle' });
+  });
+
+  it('calls a login with neither shared', () => {
+    expect(whoseLogin({ member_id: null, person_name: null })).toEqual({ kind: 'shared' });
+    expect(isOnePersons({ member_id: null, person_name: null })).toBe(false);
+  });
+});
+
+describe('loginName', () => {
+  it('names the person whose login it is', () => {
+    const name = loginName({ person_name: null, member: { first_name: 'Aoife', surname: 'Kelly' }, household: { display_name: 'Kellys' } });
+
+    expect(name).toBe('Aoife Kelly');
+  });
+
+  it('names somebody who is not a member by their own name', () => {
+    expect(loginName({ person_name: 'Pat Doyle', member: null, household: { display_name: 'Pat Doyle' } })).toBe('Pat Doyle');
+  });
+
+  it('names the household for a shared login', () => {
+    expect(loginName({ person_name: null, member: null, household: { display_name: 'Kellys' } })).toBe('Kellys');
+  });
+
+  it('says somebody when there is nothing to name', () => {
+    expect(loginName(null)).toBe('Somebody');
+  });
+});
+
+describe('askTheSuperusers', () => {
+  it('names one', () => {
+    expect(askTheSuperusers(['Eoin Mullan'])).toBe('Ask Eoin Mullan');
+  });
+
+  it('names several, the last after or', () => {
+    expect(askTheSuperusers(['A Bee', 'C Dee', 'E Eff'])).toBe('Ask A Bee, C Dee or E Eff');
+  });
+
+  it('still says something with nobody to name', () => {
+    expect(askTheSuperusers([])).toBe('Ask whoever looks after the site');
+  });
+});
+
+describe('needsALoginOfTheirOwn', () => {
+  it('says why and who to ask, without the word superuser', () => {
+    const sentence = needsALoginOfTheirOwn({ first_name: 'Aoife', surname: 'Kelly' }, ['Eoin Mullan']);
+
+    expect(sentence).toBe(
+      "Aoife Kelly signs in with the household's shared email, so can't be given access yet. Ask Eoin Mullan to add a login just for Aoife.",
+    );
+  });
+});
+
+describe('planWhose', () => {
+  it('links the login to a member of the household', () => {
+    expect(planWhose(whoseRequest())).toEqual({ member_id: AOIFE, person_name: null });
+  });
+
+  it('names somebody who is not a member, tidied', () => {
+    expect(planWhose(whoseRequest({ choice: 'person', personName: '  Pat   Doyle ' }))).toEqual({
+      member_id: null,
+      person_name: 'Pat Doyle',
+    });
+  });
+
+  it('asks for the name of somebody who is not a member', () => {
+    expect(planWhose(whoseRequest({ choice: 'person', personName: ' ' }))).toEqual({ problem: 'Say whose login it is.' });
+  });
+
+  it('makes it shared again', () => {
+    expect(planWhose(whoseRequest({ choice: 'shared' }))).toEqual({ member_id: null, person_name: null });
+  });
+
+  it('refuses to make it shared while it holds access', () => {
+    expect(planWhose(whoseRequest({ choice: 'shared', holdsAccess: true }))).toEqual({
+      problem: 'Take away its access first. A shared login holds none.',
+    });
+  });
+
+  it('refuses a member from another household', () => {
+    expect(planWhose(whoseRequest({ choice: 'someone-else' }))).toEqual({ problem: expect.stringContaining('Choose a member') });
+  });
+
+  it('refuses a member who already has a login of their own', () => {
+    expect(planWhose(whoseRequest({ membersWithAnotherLogin: [AOIFE] }))).toEqual({
+      problem: 'That member already has a login of their own.',
+    });
+  });
+});
+
+describe('planNewLogin', () => {
+  it('adds a login for a member, the email tidied', () => {
+    expect(planNewLogin(newLoginRequest())).toEqual({
+      insert: { principal_id: HOUSEHOLD, email: 'aoife.kelly@work.com', source: 'manual', member_id: AOIFE, person_name: null },
+    });
+  });
+
+  it('adds one for somebody who is not a member', () => {
+    const plan = planNewLogin(newLoginRequest({ choice: 'person', personName: 'Pat Doyle' }));
+
+    expect(plan).toEqual({ insert: expect.objectContaining({ member_id: null, person_name: 'Pat Doyle' }) });
+  });
+
+  it('refuses something that is not an email', () => {
+    expect(planNewLogin(newLoginRequest({ email: 'aoife' }))).toEqual({ problem: expect.stringContaining('email address') });
+  });
+
+  it('refuses a shared added login', () => {
+    expect(planNewLogin(newLoginRequest({ choice: 'shared' }))).toEqual({ problem: expect.stringContaining('one person') });
+  });
+
+  it('refuses a member who already has one', () => {
+    expect(planNewLogin(newLoginRequest({ membersWithALogin: [AOIFE] }))).toEqual({
+      problem: 'That member already has a login of their own.',
+    });
+  });
+});

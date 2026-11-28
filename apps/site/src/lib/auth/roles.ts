@@ -1,46 +1,69 @@
-import type { PrincipalRole } from '../supabase/types';
+import type { LoginRole } from '../supabase/types';
 
-// Who may be given which role, decided here rather than in the page. The
-// screen renders whatever `assignableRoles` offers and writes whatever
-// `planRoleChange` returns.
+// What a login may do, decided here rather than in the page. Since Phase 12
+// (migration 0028) that's a role and two flags, all on the login, never the
+// household. The role is a short ladder, member, admin, superuser. Registrar
+// and Emergency contacts are flags beside it, given by a club admin to a
+// login that's one person's.
 
-export const ROLES: readonly PrincipalRole[] = ['member', 'registrar', 'admin', 'superuser'];
+export const ROLES: readonly LoginRole[] = ['member', 'admin', 'superuser'];
 
 // Said in terms of what the person can do, because that is the question being
-// answered when somebody is looking at this dropdown.
-export const ROLE_DESCRIPTIONS: Record<PrincipalRole, string> = {
+// answered when somebody is looking at this choice.
+export const ROLE_DESCRIPTIONS: Record<LoginRole, string> = {
   member: 'Sees their own household and nothing else.',
-  registrar:
-    'Signs runners in at training and takes cash on the night. Reads the whole club, changes nothing else.',
-  admin: "Runs the club's records — households, members, credit, sessions and groups.",
-  superuser: 'Everything an admin can do, and hands out these roles.',
+  admin: "Runs the club day to day: sessions, squads, members, households and credit.",
+  superuser: 'Everything an admin can do, and runs the site: logins and roles.',
 };
 
-export type RoleChange = { role: PrincipalRole } | { problem: string };
+/** What a login holds, from its row or its access token. */
+export interface Holds {
+  role: LoginRole;
+  registersRunners: boolean;
+  opensEmergencyContacts: boolean;
+}
+
+export const HOLDS_NOTHING: Holds = { role: 'member', registersRunners: false, opensEmergencyContacts: false };
+
+export function isAnAdmin(role: LoginRole | undefined): boolean {
+  return role === 'admin' || role === 'superuser';
+}
+
+/** An admin runs sessions without the flag, to put a missed night right. */
+export function runsSessions(holds: Holds | undefined): boolean {
+  return holds !== undefined && (holds.registersRunners || isAnAdmin(holds.role));
+}
+
+export type RoleChange = { role: LoginRole } | { problem: string };
 
 /** Handing out roles is a superuser's job and nobody else's. */
-export function assignableRoles(actingRole: PrincipalRole): readonly PrincipalRole[] {
+export function assignableRoles(actingRole: LoginRole): readonly LoginRole[] {
   return actingRole === 'superuser' ? ROLES : [];
 }
 
 export function planRoleChange(request: {
-  actingRole: PrincipalRole;
-  actingPrincipalId: string;
-  targetPrincipalId: string;
-  currentRole: PrincipalRole;
+  actingRole: LoginRole;
+  actingLoginId: string;
+  targetLoginId: string;
+  currentRole: LoginRole;
   requestedRole: string;
+  targetIsOnePersons: boolean;
 }): RoleChange {
   const assignable = assignableRoles(request.actingRole);
   if (assignable.length === 0) return { problem: 'Only a superuser can change roles.' };
 
   const role = assignable.find((candidate) => candidate === request.requestedRole);
-  if (!role) return { problem: 'Choose one of the four roles.' };
+  if (!role) return { problem: 'Choose member, admin or superuser.' };
 
   if (role === request.currentRole) return { problem: `They are already ${role}.` };
 
+  if (role !== 'member' && !request.targetIsOnePersons) {
+    return { problem: "A shared login can't be an admin. Say whose it is first, or add a login of their own." };
+  }
+
   // A superuser demoting themselves would be locked out of the screen that
   // could put it back, and possibly leave the club with no superuser at all.
-  if (request.targetPrincipalId === request.actingPrincipalId) {
+  if (request.targetLoginId === request.actingLoginId) {
     return {
       problem: 'Giving away your own superuser role would lock you out of this screen. Ask another superuser to do it.',
     };
@@ -55,19 +78,47 @@ export function planRoleChange(request: {
  * shown as admin, which is everything a committee member needs. Otherwise the
  * committee sees it and wonders whether the chair should have it too.
  */
-export function shownRole(role: PrincipalRole, viewerRole: PrincipalRole): PrincipalRole {
+export function shownRole(role: LoginRole, viewerRole: LoginRole): LoginRole {
   return role === 'superuser' && viewerRole !== 'superuser' ? 'admin' : role;
 }
 
 /** What a login can do beyond seeing their own household, as shown beside their name. */
-export type Access = Exclude<PrincipalRole, 'member'> | 'emergency';
+export type Access = 'admin' | 'superuser' | 'registrar' | 'emergency';
 
 // Only the volunteers have anything to show, so they stand out rather than
-// every household saying "member". A role is one rung of a ladder, so a login
-// has at most one of those; Emergency contacts is a flag held beside it
-// (migration 0026), the first privilege that isn't a rung.
-export function accessOf(role: PrincipalRole, opensEmergencyContacts = false): Access[] {
-  return [...(role === 'member' ? [] : [role]), ...(opensEmergencyContacts ? (['emergency'] as const) : [])];
+// everybody saying "member". An admin runs sessions without the registrar
+// flag, so Registrar shows only where the flag was given.
+export function accessOf(holds: Holds): Access[] {
+  return [
+    ...(holds.role === 'member' ? [] : [holds.role]),
+    ...(holds.registersRunners ? (['registrar'] as const) : []),
+    ...(holds.opensEmergencyContacts ? (['emergency'] as const) : []),
+  ];
+}
+
+export function holdsOf(login: {
+  role: LoginRole;
+  registers_runners: boolean;
+  opens_emergency_contacts: boolean;
+}): Holds {
+  return {
+    role: login.role,
+    registersRunners: login.registers_runners,
+    opensEmergencyContacts: login.opens_emergency_contacts,
+  };
+}
+
+export const REGISTRATION_ACCESS_DESCRIPTION =
+  'Can open Registration: signs runners in at training and takes cash on the night. Reads the whole club, changes nothing else.';
+
+export type RegistrationChange = { update: { registers_runners: boolean } } | { problem: string };
+
+// Any admin, as for Emergency contacts: who signs runners in is the club's
+// day-to-day. No reason asked, because a registrar is a registrar.
+export function planRegistration(request: { choice: string }): RegistrationChange {
+  if (request.choice === 'yes') return { update: { registers_runners: true } };
+  if (request.choice === 'no') return { update: { registers_runners: false } };
+  return { problem: 'Choose whether they can open Registration.' };
 }
 
 export const EMERGENCY_ACCESS_DESCRIPTION =

@@ -1178,8 +1178,9 @@ free" rather than a figure.
 
 ## Phase 12 — Logins of their own
 
-**Status: agreed 28 Nov 2026, not started.** Before go-live, and before
-anybody is given Emergency contacts. The model and the reasoning are in
+**Status: built 28 Nov 2026**, migration `0028` applied; `0029`, dropping the
+old login columns from `principals`, follows once the code is live. Before
+go-live, and before anybody is given Emergency contacts. The model and the reasoning are in
 `households-members-logins.md`.
 
 A household and a login are one row today, so access sits on an email, and
@@ -1201,14 +1202,15 @@ admins.
 
 - [x] Decide what lapses with a household, whether a member's own login follows them, who a club admin is told to ask, and how roles are modelled (28 Nov 2026: registrar becomes a flag)
 - [x] Settle the registrar flag (28 Nov 2026): an admin keeps Registration without it, a club admin gives it, and it takes no reason
-- [ ] Migration: `logins` (email, Supabase user, terms, role of member, admin or superuser, the registrar flag, Emergency contacts access and reason, whose it is, `source`, `is_active`), one per existing household under the household's own id; the five "who did it" columns re-pointed by constraint, no rows rewritten; the columns that moved dropped from `principals`; a CHECK refusing access on a shared login; column grants
-- [ ] The access-token hook, the RLS helpers and every policy that finds "my household", reading the login
-- [ ] Sign-in, the callback, the middleware and `whoIsSignedIn` look up logins
-- [ ] The Klubfunder sync creates a household with its login, lapses them together, and leaves hand-added logins alone
-- [ ] Rules in `lib/`, unit tested: whose a login is, who may hold access, who may add a login or change a role
-- [ ] Admin: Members holds everything about a runner and what they can open, with Registration and Emergency contacts given there by a club admin, and volunteers who aren't members at the end under Not members, each with a slim page of their own; Households holds the money and the members; the superuser alone sees a household's Logins and adds them
-- [ ] The registrar app, Emergency contacts and the queue name the login as who did it
-- [ ] Check end to end in the dev server with ZZ data, at phone and desktop sizes
+- [x] Migration: `logins` (email, Supabase user, terms, role of member, admin or superuser, the registrar flag, Emergency contacts access and reason, whose it is, `source`, `is_active`), one per existing household under the household's own id; the five "who did it" columns re-pointed by constraint, no rows rewritten; the columns that moved dropped from `principals`; a CHECK refusing access on a shared login; column grants
+- [x] The access-token hook, the RLS helpers and every policy that finds "my household", reading the login
+- [x] Sign-in, the callback, the middleware and `whoIsSignedIn` look up logins
+- [x] The Klubfunder sync creates a household with its login, lapses them together, and leaves hand-added logins alone
+- [x] Rules in `lib/`, unit tested: whose a login is, who may hold access, who may add a login or change a role
+- [x] Admin: Members holds everything about a runner and what they can open, with Registration and Emergency contacts given there by a club admin, and volunteers who aren't members at the end under Not members, each with a slim page of their own; Households holds the money and the members; the superuser alone sees a household's Logins and adds them
+- [x] The registrar app, Emergency contacts and the queue name the login as who did it
+- [x] Check end to end in the dev server with ZZ data, at phone and desktop sizes: Members with its access filter and Not members, a member's Access, giving and refusing access, the Households list, a household's Logins (adding one, stopping one), and a sign-in recorded against the person's own login. Emergency contacts on a phone not yet
+- [ ] Migration `0029`: drop `email`, `auth_user_id`, `role`, `terms_accepted_at`, `opens_emergency_contacts` and its reason from `principals`, and the hook's `app_role: registrar`, once the new code is live
 
 ---
 

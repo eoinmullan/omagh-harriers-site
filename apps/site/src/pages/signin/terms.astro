@@ -3,6 +3,7 @@ import Layout from '../../layouts/Layout.astro';
 import PageContainer from '../../components/PageContainer.astro';
 import { createSupabaseAdminClientFromLocals } from '../../lib/supabase/admin';
 import { orThrow } from '../../lib/supabase/or-throw';
+import { loginName } from '../../lib/auth/whose';
 
 const {
   data: { user },
@@ -12,18 +13,18 @@ if (!user) {
   return Astro.redirect('/signin');
 }
 
-const principal = orThrow(await Astro.locals.supabase
-  .from('principals')
-  .select('id, display_name, terms_accepted_at')
+const login = orThrow(await Astro.locals.supabase
+  .from('logins')
+  .select('id, terms_accepted_at, person_name, member:member_id(first_name, surname), household:principal_id(display_name)')
   .eq('auth_user_id', user.id)
   .maybeSingle());
 
-if (!principal) {
+if (!login) {
   await Astro.locals.supabase.auth.signOut();
   return Astro.redirect('/signin?error=not_registered');
 }
 
-if (principal.terms_accepted_at) {
+if (login.terms_accepted_at) {
   return Astro.redirect('/members');
 }
 
@@ -38,9 +39,9 @@ if (Astro.request.method === 'POST') {
   } else {
     const admin = createSupabaseAdminClientFromLocals(Astro.locals);
     const { error } = await admin
-      .from('principals')
+      .from('logins')
       .update({ terms_accepted_at: new Date().toISOString() })
-      .eq('id', principal.id);
+      .eq('id', login.id);
 
     if (error) console.error('[terms] failed to write terms_accepted_at:', error);
     return Astro.redirect('/members');
@@ -52,7 +53,7 @@ if (Astro.request.method === 'POST') {
   <PageContainer>
     <h1 class="text-3xl font-bold mb-2">Before you continue</h1>
     <p class="text-gray-600 mb-8">
-      Welcome, {principal.display_name}. Please read and accept our terms and
+      Welcome, {loginName(login)}. Please read and accept our terms and
       conditions to access the members' area.
     </p>
 

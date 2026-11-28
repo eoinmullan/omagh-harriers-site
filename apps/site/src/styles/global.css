@@ -219,6 +219,20 @@
     font-weight: 600;
   }
 
+  /* A heading inside a list, such as Not members after the members: it
+     names what follows and isn't a row to open or count. */
+  .admin-table tr.list-heading > th {
+    padding: 1.25rem 1rem 0.5rem;
+    text-align: left;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.025em;
+    text-transform: uppercase;
+    color: var(--color-gray-500);
+    background: var(--color-gray-50);
+    border-top: 1px solid var(--color-gray-200);
+  }
+
   /* ── Phones ──────────────────────────────────────────────────────────────
      Below the sm breakpoint every admin and members' page is a phone screen,
      and is designed as one: see "Mobile is first-class" in CLAUDE.md. */
@@ -313,6 +327,17 @@
     .admin-table tr.subtotal {
       background: var(--color-gray-50);
       min-height: 3rem;
+    }
+    .admin-table tr.list-heading {
+      display: block;
+      min-height: 0;
+      padding: 0;
+    }
+    .admin-table tr.list-heading[hidden] {
+      display: none;
+    }
+    .admin-table tr.list-heading > th {
+      display: block;
     }
   }
 }

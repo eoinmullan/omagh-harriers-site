@@ -33,7 +33,7 @@ export interface SessionToday {
 
 export interface EmergencyCopy {
   /** The login the copy was taken for, which is who an opening is recorded against. */
-  principalId: string;
+  loginId: string;
   people: ContactPerson[];
   sessions: SessionToday[];
 }
@@ -80,7 +80,7 @@ export function telHref(phone: string): string | undefined {
 }
 
 export interface CopyRows {
-  principalId: string;
+  loginId: string;
   members: { id: string; first_name: string; surname: string; is_active: boolean }[];
   contacts: { member_id: string; contact_name: string | null; contact_phone: string }[];
   sessions: { id: string; starts_at: string; is_cancelled: boolean; group: { name: string } | null }[];
@@ -128,7 +128,7 @@ export function assembleCopy(rows: CopyRows): EmergencyCopy {
     ),
   }));
 
-  return { principalId: rows.principalId, people, sessions };
+  return { loginId: rows.loginId, people, sessions };
 }
 
 /**

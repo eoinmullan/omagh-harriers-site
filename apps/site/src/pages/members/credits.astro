@@ -1,4 +1,5 @@
 ---
+import { loginName, type RecorderLogin } from '../../lib/auth/whose';
 import Layout from '../../layouts/Layout.astro';
 import PageContainer from '../../components/PageContainer.astro';
 import { createSupabaseAdminClientFromLocals } from '../../lib/supabase/admin';
@@ -17,13 +18,13 @@ import { whoIsSignedIn } from '../../lib/auth/signed-in';
 // The wording has to fit a household of one as well as a household of five,
 // so nothing here assumes there are several members.
 
-// Middleware guarantees auth + active principal + terms accepted before we get here.
-const { principal } = whoIsSignedIn(Astro.locals);
+// Middleware guarantees auth + an active login + terms accepted before we get here.
+const { household } = whoIsSignedIn(Astro.locals);
 
 const balance = orThrow(await Astro.locals.supabase
   .from('principal_balances')
   .select('balance_pence')
-  .eq('principal_id', principal.id)
+  .eq('principal_id', household.id)
   .maybeSingle());
 
 // Read with the service role because a line names the admin who recorded it,
@@ -35,15 +36,15 @@ const [rows, members] = await Promise.all([
   everyRow((from, to) =>
     adminClient
       .from('credit_transactions')
-      .select('id, type, amount_pence, notes, created_at, member_id, recorder:principals!created_by(display_name), member:member_id(first_name, surname), session:session_id(starts_at, group:group_id(name))')
-      .eq('principal_id', principal.id)
+      .select('id, type, amount_pence, notes, created_at, member_id, recorder:logins!created_by(person_name, member:member_id(first_name, surname), household:principal_id(display_name)), member:member_id(first_name, surname), session:session_id(starts_at, group:group_id(name))')
+      .eq('principal_id', household.id)
       .order('id')
       .range(from, to),
   ),
   adminClient
     .from('members')
     .select('id, first_name, surname')
-    .eq('principal_id', principal.id)
+    .eq('principal_id', household.id)
     .then(orThrow),
 ]);
 
@@ -54,7 +55,7 @@ type LedgerRow = {
   notes: string | null;
   created_at: string;
   member_id: string | null;
-  recorder: { display_name: string } | null;
+  recorder: RecorderLogin | null;
   member: { first_name: string; surname: string } | null;
   session: { starts_at: string; group: { name: string } | null } | null;
 };
@@ -88,7 +89,7 @@ const history = householdHistory({
       type: row.type,
       amountPence: row.amount_pence,
       notes: row.notes,
-      recordedBy: row.recorder?.display_name ?? null,
+      recordedBy: (row.recorder ? loginName(row.recorder) : null),
       memberName: row.member ? `${row.member.first_name} ${row.member.surname}` : null,
       sessionStartsAt: row.session?.starts_at ?? null,
       sessionSquad: row.session?.group?.name ?? null,

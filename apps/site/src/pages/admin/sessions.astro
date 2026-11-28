@@ -36,7 +36,7 @@ import {
   type SessionLedgerRow,
 } from '../../lib/training/session-cash';
 
-const { principal: actingPrincipal } = whoIsSignedIn(Astro.locals);
+const { login: actingLogin } = whoIsSignedIn(Astro.locals);
 
 const adminClient = createSupabaseAdminClientFromLocals(Astro.locals);
 
@@ -84,7 +84,7 @@ if (Astro.request.method === 'POST') {
     note: field('note'),
     price: field('price'),
     groups: await loadGroups(),
-    createdBy: actingPrincipal.id,
+    createdBy: actingLogin.id,
   });
 
   if ('problem' in plan) {

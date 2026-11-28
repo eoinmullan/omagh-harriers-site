@@ -321,7 +321,7 @@ function PersonScreen({
       kind: 'emergency_opening',
       openingId: crypto.randomUUID(),
       memberId: runner.memberId,
-      openedBy: copy.principalId,
+      openedBy: copy.loginId,
       openedAt: new Date().toISOString(),
     });
   }, [runner.memberId]);

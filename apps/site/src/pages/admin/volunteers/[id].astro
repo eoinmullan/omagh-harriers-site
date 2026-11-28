@@ -1,0 +1,106 @@
+---
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { nudgeTheRegistrarApp } from '../../../lib/training/admin-nudge';
+import { createSupabaseAdminClientFromLocals } from '../../../lib/supabase/admin';
+import { redirectAfterPost, takeFlash } from '../../../lib/http/after-post';
+import { orThrow } from '../../../lib/supabase/or-throw';
+import { whoIsSignedIn } from '../../../lib/auth/signed-in';
+import { ACCESS_LOGIN_COLUMNS, changeAccess } from '../../../lib/auth/access-page';
+import { holdsOf } from '../../../lib/auth/roles';
+import RecordHeader from '../../../components/admin/RecordHeader.astro';
+import Flash from '../../../components/admin/Flash.astro';
+import Pill from '../../../components/admin/Pill.astro';
+import AccessPills from '../../../components/admin/AccessPills.astro';
+import AccessSection from '../../../components/admin/AccessSection.astro';
+
+// Somebody who signs in and isn't a member (Phase 12): a volunteer the
+// superuser added, or a parent whose Klubfunder email is theirs alone. Listed
+// after the members, under Not members, with a page of their own that holds
+// only what applies to them: what they can open. No squads, sessions or
+// balance, because those belong to members and households.
+
+const { id } = Astro.params;
+if (!id) return Astro.redirect('/admin/members');
+
+const { login: actingLogin } = whoIsSignedIn(Astro.locals);
+const adminClient = createSupabaseAdminClientFromLocals(Astro.locals);
+
+const loadLogin = async () =>
+  orThrow(
+    await adminClient
+      .from('logins')
+      .select(`${ACCESS_LOGIN_COLUMNS}, principal_id`)
+      .eq('id', id)
+      .is('member_id', null)
+      .not('person_name', 'is', null)
+      .maybeSingle(),
+  ) ?? undefined;
+
+let error: string | null = null;
+let success: string | null = null;
+let failedAction: string | null = null;
+let typedEmergency: { opens: boolean; reason: string } | undefined;
+
+if (Astro.request.method === 'POST') {
+  const formData = await Astro.request.formData();
+  const field = (name: string) => ((formData.get(name) as string) ?? '').toString();
+  const action = field('action');
+
+  const outcome = await changeAccess({ adminClient, action, field, login: await loadLogin(), acting: actingLogin });
+  if (!outcome) error = 'Unknown action.';
+  else if ('error' in outcome) error = outcome.error;
+  else success = outcome.success;
+
+  if (error) failedAction = action;
+  if (action === 'set_emergency') {
+    typedEmergency = { opens: field('opens_emergency_contacts') === 'yes', reason: field('emergency_contacts_reason') };
+  }
+}
+
+if (success) {
+  await nudgeTheRegistrarApp(adminClient);
+  return redirectAfterPost(Astro, success);
+}
+success = takeFlash(Astro.cookies);
+
+const login = await loadLogin();
+if (!login) return Astro.redirect('/admin/members');
+
+const name = login.person_name!;
+
+const [household, membersOfHousehold] = await Promise.all([
+  adminClient.from('principals').select('id, display_name').eq('id', login.principal_id).maybeSingle().then(orThrow),
+  adminClient.from('members').select('id').eq('principal_id', login.principal_id).eq('is_active', true).then(orThrow),
+]);
+const signsInForAFamily = (membersOfHousehold ?? []).length > 0;
+---
+
+<AdminLayout section="members" title={name} breadcrumb={[{ label: 'Members', href: '/admin/members' }, { label: name }]}>
+  <Flash success={success} error={failedAction ? null : error} />
+
+  <RecordHeader title={name}>
+    <Fragment slot="pills">
+      <Pill tone="gray">Not a member</Pill>
+      {!login.is_active && <Pill tone="gray">Inactive</Pill>}
+      <AccessPills holds={holdsOf(login)} viewer={actingLogin.role} />
+    </Fragment>
+    {signsInForAFamily && household ? (
+      <p>
+        Not a paid-up member. Signs in to
+        <a href={`/admin/households/${household.id}`} class="underline hover:text-gray-700">{household.display_name}</a>.
+      </p>
+    ) : (
+      <p>Not a paid-up member. Added as a volunteer.</p>
+    )}
+  </RecordHeader>
+
+  <AccessSection
+    login={login}
+    name={name}
+    noLoginOfTheirOwn="This login is no longer active."
+    viewerRole={actingLogin.role}
+    error={error}
+    failedAction={failedAction}
+    typedEmergency={typedEmergency}
+  />
+</AdminLayout>

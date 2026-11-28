@@ -1,36 +1,42 @@
 import { describe, expect, it } from 'vitest';
+import { HOLDS_NOTHING, type Holds } from '../auth/roles';
 import { sectionOfPath, sectionsFor, switcherIsWorthShowing } from './sections';
 
-const keys = (role: Parameters<typeof sectionsFor>[0]) => sectionsFor(role).map((section) => section.key);
+const MEMBER = HOLDS_NOTHING;
+const REGISTRAR: Holds = { ...HOLDS_NOTHING, registersRunners: true };
+const ADMIN: Holds = { ...HOLDS_NOTHING, role: 'admin' };
+const SUPERUSER: Holds = { ...HOLDS_NOTHING, role: 'superuser' };
+
+const keys = (holds: Holds | undefined) => sectionsFor(holds).map((section) => section.key);
 
 describe('sectionsFor', () => {
   it('gives a member Home and nothing else', () => {
-    const held = keys('member');
+    const held = keys(MEMBER);
 
     expect(held).toEqual(['home']);
   });
 
-  it('gives a registrar Home and Registration', () => {
-    const held = keys('registrar');
+  it('gives a member holding the registrar flag Home and Registration', () => {
+    const held = keys(REGISTRAR);
 
     expect(held).toEqual(['home', 'registration']);
   });
 
-  it('gives an admin all three, Registration before Admin', () => {
-    const held = keys('admin');
+  it('gives an admin all three without the flag, Registration before Admin', () => {
+    const held = keys(ADMIN);
 
     expect(held).toEqual(['home', 'registration', 'admin']);
   });
 
   it('treats a superuser as an admin', () => {
-    const held = keys('superuser');
+    const held = keys(SUPERUSER);
 
     expect(held).toEqual(['home', 'registration', 'admin']);
   });
 
   it('adds Emergency contacts for whoever holds the flag, whatever their role', () => {
-    expect(sectionsFor('member', true).map((section) => section.key)).toEqual(['home', 'emergency']);
-    expect(sectionsFor('admin', true).map((section) => section.key)).toEqual(['home', 'registration', 'emergency', 'admin']);
+    expect(keys({ ...MEMBER, opensEmergencyContacts: true })).toEqual(['home', 'emergency']);
+    expect(keys({ ...ADMIN, opensEmergencyContacts: true })).toEqual(['home', 'registration', 'emergency', 'admin']);
   });
 
   it('gives an unreadable role Home only', () => {
@@ -42,13 +48,13 @@ describe('sectionsFor', () => {
 
 describe('switcherIsWorthShowing', () => {
   it('hides the switcher from somebody who holds only Home', () => {
-    const shown = switcherIsWorthShowing(sectionsFor('member'));
+    const shown = switcherIsWorthShowing(sectionsFor(MEMBER));
 
     expect(shown).toBe(false);
   });
 
   it('shows it to somebody with a tool', () => {
-    const shown = switcherIsWorthShowing(sectionsFor('registrar'));
+    const shown = switcherIsWorthShowing(sectionsFor(REGISTRAR));
 
     expect(shown).toBe(true);
   });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mayRunASession, opensEmergencyContacts, roleClaimIsMissing, roleFromAccessToken } from './registrar';
+import { holdsFromAccessToken, opensEmergencyContacts, roleClaimIsMissing } from './registrar';
 
 function tokenCarrying(claims: Record<string, unknown>): string {
   const payload = Buffer.from(JSON.stringify(claims), 'utf8')
@@ -10,68 +10,52 @@ function tokenCarrying(claims: Record<string, unknown>): string {
   return `header.${payload}.signature`;
 }
 
-describe('mayRunASession', () => {
-  it('lets a registrar in', () => {
-    expect(mayRunASession('registrar')).toBe(true);
+describe('holdsFromAccessToken', () => {
+  it('reads the role and both flags', () => {
+    const holds = holdsFromAccessToken(tokenCarrying({ app_role: 'admin', registrar: true, emergency_contacts: true }));
+
+    expect(holds).toEqual({ role: 'admin', registersRunners: true, opensEmergencyContacts: true });
   });
 
-  it('lets an admin and a superuser in, because they already could', () => {
-    expect(mayRunASession('admin')).toBe(true);
-    expect(mayRunASession('superuser')).toBe(true);
+  it('reads a member holding neither flag', () => {
+    const holds = holdsFromAccessToken(tokenCarrying({ app_role: 'member', registrar: false, emergency_contacts: false }));
+
+    expect(holds).toEqual({ role: 'member', registersRunners: false, opensEmergencyContacts: false });
   });
 
-  it('keeps an ordinary member out', () => {
-    expect(mayRunASession('member')).toBe(false);
-  });
+  it('reads a token from before the flag as a member who registers', () => {
+    const holds = holdsFromAccessToken(tokenCarrying({ app_role: 'registrar' }));
 
-  it('keeps out a role it could not read', () => {
-    expect(mayRunASession(undefined)).toBe(false);
-  });
-});
-
-describe('roleFromAccessToken', () => {
-  it('reads the app_role claim', () => {
-    expect(roleFromAccessToken(tokenCarrying({ app_role: 'registrar' }))).toBe('registrar');
+    expect(holds).toEqual({ role: 'member', registersRunners: true, opensEmergencyContacts: false });
   });
 
   it('ignores the reserved role claim, which is never a club role', () => {
-    expect(roleFromAccessToken(tokenCarrying({ role: 'authenticated' }))).toBeUndefined();
+    expect(holdsFromAccessToken(tokenCarrying({ role: 'authenticated' }))).toBeUndefined();
   });
 
-  it('prefers app_role when both are present', () => {
-    expect(
-      roleFromAccessToken(tokenCarrying({ role: 'authenticated', app_role: 'admin' })),
-    ).toBe('admin');
+  it('reads app_role even when the reserved claim is there too', () => {
+    const holds = holdsFromAccessToken(tokenCarrying({ role: 'authenticated', app_role: 'superuser' }));
+
+    expect(holds?.role).toBe('superuser');
   });
 
-  it('reads a token whose payload needs base64url padding', () => {
-    const token = tokenCarrying({ app_role: 'member', sub: 'a'.repeat(7) });
-    expect(roleFromAccessToken(token)).toBe('member');
+  it('draws nothing for a role it does not know', () => {
+    expect(holdsFromAccessToken(tokenCarrying({ app_role: 'treasurer' }))).toBeUndefined();
+    expect(holdsFromAccessToken(tokenCarrying({ app_role: 'none' }))).toBeUndefined();
   });
 
-  it('reads a claim set carrying a name with an accent in it', () => {
-    const token = tokenCarrying({ app_role: 'registrar', name: 'Siobhán Ní Ghallchóir' });
-    expect(roleFromAccessToken(token)).toBe('registrar');
+  it('draws nothing for a token with no claims or no token at all', () => {
+    expect(holdsFromAccessToken(tokenCarrying({ sub: 'abc' }))).toBeUndefined();
+    expect(holdsFromAccessToken('not-a-jwt')).toBeUndefined();
+    expect(holdsFromAccessToken('header.{nonsense}.signature')).toBeUndefined();
+    expect(holdsFromAccessToken(null)).toBeUndefined();
+    expect(holdsFromAccessToken(undefined)).toBeUndefined();
   });
 
-  it('gives up on a role it does not recognise rather than passing it on', () => {
-    expect(roleFromAccessToken(tokenCarrying({ app_role: 'treasurer' }))).toBeUndefined();
-  });
+  it('reads a payload carrying non-ASCII characters', () => {
+    const holds = holdsFromAccessToken(tokenCarrying({ app_role: 'member', name: 'Róisín Ó Ceallaigh' }));
 
-  it('gives up on a missing claim', () => {
-    expect(roleFromAccessToken(tokenCarrying({ sub: 'abc' }))).toBeUndefined();
-  });
-
-  it('gives up on a token that is not a token', () => {
-    expect(roleFromAccessToken('not-a-jwt')).toBeUndefined();
-    expect(roleFromAccessToken('header..signature')).toBeUndefined();
-    expect(roleFromAccessToken('header.{nonsense}.signature')).toBeUndefined();
-  });
-
-  it('gives up on nothing at all', () => {
-    expect(roleFromAccessToken(null)).toBeUndefined();
-    expect(roleFromAccessToken(undefined)).toBeUndefined();
-    expect(roleFromAccessToken('')).toBeUndefined();
+    expect(holds?.role).toBe('member');
   });
 });
 

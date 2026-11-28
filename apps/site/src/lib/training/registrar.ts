@@ -1,47 +1,52 @@
-import type { PrincipalRole } from '../supabase/types';
+import type { Holds } from '../auth/roles';
+import type { LoginRole } from '../supabase/types';
 
 // Who the app will show a session to, and why the claim is read rather than
-// the `principals` table.
+// the `logins` table.
 //
 // The authoritative gate is RLS, server side: a member who got this far could
 // not write an attendance row if they tried. What is decided here is only what
 // the app puts on screen — and it has to be decidable with no connection at
 // all, because a registrar opening the app at a track with no signal still
-// needs to see their session list. The role travels in the access token, which
-// is in local storage, so the answer is already on the phone.
+// needs to see their session list. What a login holds travels in the access
+// token, which is in local storage, so the answer is already on the phone.
 //
 // The cost of that is staleness: a role taken away is still in the token until
 // it next refreshes. That is the right trade for a screen, and the wrong one
 // for a write, which is why the write is RLS's business and not this
 // function's.
 
-const REGISTRAR_ROLES: readonly PrincipalRole[] = ['registrar', 'admin', 'superuser'];
-
-const KNOWN_ROLES: readonly PrincipalRole[] = ['member', ...REGISTRAR_ROLES];
-
-export function mayRunASession(role: PrincipalRole | undefined): boolean {
-  return role !== undefined && REGISTRAR_ROLES.includes(role);
-}
+const KNOWN_ROLES: readonly LoginRole[] = ['member', 'admin', 'superuser'];
 
 /**
- * The role in a Supabase access token.
+ * What a Supabase access token says this login holds: its role and its two
+ * flags (migration 0028).
  *
- * The claim is **`app_role`**, never `role` — PostgREST reserves `role` for the
- * PostgreSQL session role, which is why migration `0004` moved it. Reading the
- * wrong one gets `authenticated` back, which is not a club role and would fail
- * `mayRunASession` for everybody.
+ * The role claim is **`app_role`**, never `role` — PostgREST reserves `role`
+ * for the PostgreSQL session role, which is why migration `0004` moved it.
+ * Reading the wrong one gets `authenticated` back, which is not a club role.
+ * A token issued before 0028 says `app_role: registrar`, and is read as a
+ * member holding the registrar flag, which is what it became.
  *
  * Anything unreadable, unsigned-looking or carrying a role we don't know about
  * comes back undefined. A token is not trusted here for authority — it is read
  * for a hint about what to draw — so the only sane response to a surprise is to
  * draw nothing.
  */
-export function roleFromAccessToken(token: string | null | undefined): PrincipalRole | undefined {
+export function holdsFromAccessToken(token: string | null | undefined): Holds | undefined {
   const claims = claimsFromAccessToken(token);
-  if (!claims) return undefined;
+  if (typeof claims !== 'object' || claims === null) return undefined;
+  const claimed = claims as Record<string, unknown>;
 
-  const claimed = (claims as Record<string, unknown>)['app_role'];
-  return KNOWN_ROLES.find((role) => role === claimed);
+  const legacyRegistrar = claimed['app_role'] === 'registrar';
+  const role = legacyRegistrar ? 'member' : KNOWN_ROLES.find((known) => known === claimed['app_role']);
+  if (!role) return undefined;
+
+  return {
+    role,
+    registersRunners: legacyRegistrar || claimed['registrar'] === true,
+    opensEmergencyContacts: claimed['emergency_contacts'] === true,
+  };
 }
 
 /**

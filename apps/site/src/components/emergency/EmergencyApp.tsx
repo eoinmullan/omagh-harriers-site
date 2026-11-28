@@ -4,7 +4,7 @@ import { phoneStore, rememberSection } from '../../lib/app/launch';
 import { sectionsFor } from '../../lib/app/sections';
 import { forgetCopy } from '../../lib/emergency/copy-store';
 import { createSupabaseBrowserClient } from '../../lib/supabase/browser';
-import { opensEmergencyContacts, roleClaimIsMissing, roleFromAccessToken } from '../../lib/training/registrar';
+import { holdsFromAccessToken, opensEmergencyContacts, roleClaimIsMissing } from '../../lib/training/registrar';
 import { HeldSections } from '../app/SectionSwitcher';
 import { SignedOut } from '../registrar/SignedOut';
 import { BigButton, Screen } from '../registrar/ui';
@@ -35,8 +35,8 @@ export function EmergencyApp() {
 
   const token = session?.access_token;
   const holdsFlag = opensEmergencyContacts(token);
-  const role = roleFromAccessToken(token);
-  const held = useMemo(() => sectionsFor(role, holdsFlag), [role, holdsFlag]);
+  const holds = holdsFromAccessToken(token);
+  const held = useMemo(() => sectionsFor(holds), [holds?.role, holds?.registersRunners, holds?.opensEmergencyContacts]);
 
   useEffect(() => {
     if (holdsFlag) rememberSection(phoneStore, 'emergency', held.map((section) => section.key));

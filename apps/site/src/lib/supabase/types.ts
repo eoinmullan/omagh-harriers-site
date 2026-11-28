@@ -7,13 +7,19 @@
 // type alias (not interface), Relationships is present per table, and
 // Views/Functions/Enums/CompositeTypes use the empty-mapped-type pattern.
 
+/** A login's role (migration 0028). Registrar is a flag beside it, `registers_runners`. */
+export type LoginRole = 'member' | 'admin' | 'superuser';
+/** @deprecated The household's old login columns, unread since 0028 and dropped in 0029. */
 export type PrincipalRole = 'member' | 'registrar' | 'admin' | 'superuser';
 export type RecordSource = 'klubfunder' | 'manual';
 export type MemberStatus = 'paid' | 'lapsed';
 
+// A household. Since 0028 its login columns (email, auth_user_id, role,
+// terms_accepted_at and the Emergency contacts flag) live on `logins`. They
+// stay here until 0029 drops them, and nothing reads them.
 export type PrincipalRow = {
   id: string;
-  email: string;
+  email: string | null;
   auth_user_id: string | null;
   display_name: string;
   role: PrincipalRole;
@@ -31,7 +37,7 @@ export type PrincipalRow = {
 
 export type PrincipalInsert = {
   id?: string;
-  email: string;
+  email?: string | null;
   auth_user_id?: string | null;
   display_name: string;
   role?: PrincipalRole;
@@ -47,7 +53,7 @@ export type PrincipalInsert = {
 
 export type PrincipalUpdate = {
   id?: string;
-  email?: string;
+  email?: string | null;
   auth_user_id?: string | null;
   display_name?: string;
   role?: PrincipalRole;
@@ -60,6 +66,47 @@ export type PrincipalUpdate = {
   created_at?: string;
   updated_at?: string;
 };
+
+// Migration 0028. An email that signs into one household. One person's when
+// it names a member or carries a person's name; shared otherwise, and then it
+// can hold no access.
+export type LoginRow = {
+  id: string;
+  principal_id: string;
+  email: string;
+  auth_user_id: string | null;
+  member_id: string | null;
+  person_name: string | null;
+  role: LoginRole;
+  registers_runners: boolean;
+  opens_emergency_contacts: boolean;
+  emergency_contacts_reason: string | null;
+  is_active: boolean;
+  source: RecordSource;
+  terms_accepted_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type LoginInsert = {
+  id?: string;
+  principal_id: string;
+  email: string;
+  auth_user_id?: string | null;
+  member_id?: string | null;
+  person_name?: string | null;
+  role?: LoginRole;
+  registers_runners?: boolean;
+  opens_emergency_contacts?: boolean;
+  emergency_contacts_reason?: string | null;
+  is_active?: boolean;
+  source?: RecordSource;
+  terms_accepted_at?: string | null;
+  created_at?: string;
+  updated_at?: string;
+};
+
+export type LoginUpdate = Partial<LoginInsert>;
 
 export type MemberRow = {
   id: string;
@@ -334,6 +381,25 @@ export type Database = {
         Update: PrincipalUpdate;
         Relationships: [];
       };
+      logins: {
+        Row: LoginRow;
+        Insert: LoginInsert;
+        Update: LoginUpdate;
+        Relationships: [
+          {
+            foreignKeyName: 'logins_principal_id_fkey';
+            columns: ['principal_id'];
+            referencedRelation: 'principals';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'logins_member_id_fkey';
+            columns: ['member_id'];
+            referencedRelation: 'members';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       members: {
         Row: MemberRow;
         Insert: MemberInsert;
@@ -367,7 +433,7 @@ export type Database = {
           {
             foreignKeyName: 'credit_transactions_created_by_fkey';
             columns: ['created_by'];
-            referencedRelation: 'principals';
+            referencedRelation: 'logins';
             referencedColumns: ['id'];
           },
           {
@@ -404,7 +470,7 @@ export type Database = {
           {
             foreignKeyName: 'training_sessions_created_by_fkey';
             columns: ['created_by'];
-            referencedRelation: 'principals';
+            referencedRelation: 'logins';
             referencedColumns: ['id'];
           },
         ];
@@ -436,7 +502,7 @@ export type Database = {
           {
             foreignKeyName: 'guests_created_by_fkey';
             columns: ['created_by'];
-            referencedRelation: 'principals';
+            referencedRelation: 'logins';
             referencedColumns: ['id'];
           },
         ];
@@ -467,7 +533,7 @@ export type Database = {
           {
             foreignKeyName: 'attendance_recorded_by_fkey';
             columns: ['recorded_by'];
-            referencedRelation: 'principals';
+            referencedRelation: 'logins';
             referencedColumns: ['id'];
           },
         ];

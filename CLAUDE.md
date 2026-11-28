@@ -113,7 +113,7 @@ only after it has landed.
 
 One app on the home screen for everybody (Phase 10). It's the same site opened
 from an icon, at the same addresses: **Home** (`/members`), **Registration**
-(`/registrar/`) and **Admin** (`/admin`), as a person's role allows
+(`/registrar/`) and **Admin** (`/admin`), as what a person holds allows
 (`lib/app/sections.ts`). Desktop browsers see the site as it always was.
 
 - **Only the app's pages link its manifest**, `public/app/manifest.webmanifest`
@@ -175,8 +175,8 @@ a track with no signal, and a cached server-rendered page would be one
 registrar's HTML waiting for the next. So **nothing gates `/registrar` and
 nothing can** — middleware doesn't run for a static asset. That's correct, not a
 gap: the shell is empty, RLS gates every read and write, and
-`lib/training/registrar.ts` reads the **`app_role`** claim off the token to
-decide only what gets drawn. Don't "fix" it with a middleware rule; it would buy
+`lib/training/registrar.ts` reads the **`app_role`** and **`registrar`** claims
+off the token (`holdsFromAccessToken`) to decide only what gets drawn. Don't "fix" it with a middleware rule; it would buy
 nothing and break opening the app offline.
 
 **No role in the token is a broken hook, not a member.** The access-token hook
@@ -502,12 +502,12 @@ registrar app is, a prerendered React island with its own worker in its own
 folder (`public/emergency/sw.js`), sharing the site's session and the phone's
 one outbox. Migration `0026`.
 
-- **Access is a flag, not a role.** `principals.opens_emergency_contacts`,
+- **Access is a flag, not a role.** `logins.opens_emergency_contacts`,
   carried in the token as `emergency_contacts` beside `app_role`, and read by
   RLS through `opens_emergency_contacts()`. Nobody holds it by being a coach,
   registrar or admin, so the list of who can see the details is the list of
-  logins with the flag. Any admin sets it on `/admin/households/[id]`
-  (`planEmergencyAccess` in `roles.ts`), with a short reason ("Coach,
+  logins with the flag. Any admin gives it on a member's page, to their own
+  login (see *Logins*), with a short reason ("Coach,
   Juniors", "Welfare officer") so that list explains itself
   (`emergency_contacts_reason`, migration `0027`). Required when it's given,
   cleared when it's taken away, as `trains_free_reason` is. It shows as a red
@@ -895,8 +895,10 @@ The page inserts under that id and ignores a conflict, so a double click
 writes once. Copy both into any new admin form.
 
 **A page asks the middleware who's signed in, not Supabase Auth.** The
-middleware already calls `auth.getUser()` and reads the principal for every
-`/members` and `/admin` request, and it puts both on `Astro.locals`. Pages
+middleware already calls `auth.getUser()` and reads the login, with its
+household, for every `/members` and `/admin` request, and it puts them on
+`Astro.locals`: `login` is who did something and what they hold, `household`
+is whose balance and children the page shows. Pages
 read them with `whoIsSignedIn(Astro.locals)` (`lib/auth/signed-in.ts`). Each
 page used to repeat both lookups: four round trips before its own data, now
 two. `/members` went from 430 ms to 213 ms. Don't call `getUser()` in a
@@ -931,15 +933,15 @@ two of them were the same 220 rows listed twice with different columns, with a
 detail page each: one held a household's name, email, role and members, the
 other held its balance, statement and the forms that write to the ledger. An
 admin asked "has Jack Kelly's mum paid?" found the money on one screen and the
-email to chase her on the other. A household has a name, the people in it, a
-role and a balance, and that is one thing somebody holds in their head.
+email to chase her on the other. A household has a name, the people in it and
+a balance, and that is one thing somebody holds in their head.
 
-So `/admin/households/[id]` carries both halves — who the household is, then
-its members, then **Training credit**: the balance, the three ledger forms
-(cash, an adjustment, a transfer) and the statement, under an anchor so the
-balance in the header can point down at it. Changing the name, role or account
-status is folded into one **Edit household** section, superusers only,
-because it happens rarely and it stood between an admin and the credit.
+So `/admin/households/[id]` carries both halves — who the household is, with
+its contact email, then its members, then **Training credit**: the balance,
+the three ledger forms (cash, an adjustment, a transfer) and the statement,
+under an anchor so the balance in the header can point down at it. What
+somebody can open is not here: it's on their own page (see *Logins*). The
+superuser alone sees a **Logins** section, and renaming or deactivating.
 
 **There's no admin form to charge a session.** A session is charged when a
 registrar signs a runner in, and a missed night is put right from the
@@ -1072,10 +1074,45 @@ finding (Round 2 backend, B1). These still count, whatever the role:
   person
 - outsiders: a lost phone, a stolen login, the public site
 
-`member`, `registrar`, `admin`, `superuser`. Who may hand out which role lives in
-`src/lib/auth/roles.ts`; the screen is `/admin/households/[id]`, which has always
-been superuser-only. A superuser cannot change their own role there — it would lock
-them out of the only screen that could put it back.
+A login has one role, `member`, `admin` or `superuser`, and two flags beside
+it, **Registration** (`registers_runners`) and **Emergency contacts**
+(`opens_emergency_contacts`). Registrar was a role until Phase 12 (migration
+`0028`). An admin runs sessions without the flag, to put a missed night right
+(`runsSessions`). The rules are in `src/lib/auth/roles.ts` and
+`access-change.ts`; the screen is the Access section on a member's page, or on
+`/admin/volunteers/[id]` for somebody who isn't a member
+(`components/admin/AccessSection.astro`). **Admin means club admin**: any
+admin gives either flag. Making somebody an admin is the superuser's, who is
+the site admin. A superuser cannot change their own role — it would lock them
+out of the only screen that could put it back.
+
+### Logins
+
+**A household is who pays; a login is an email that signs into one.** Since
+`0028` they're separate tables, `principals` and `logins`. The sync creates one
+household and one login for each Klubfunder email, under the same id, so for
+nearly every household they're 1:1. The superuser adds more on a household's
+page, for a volunteer who shares a family email, or a second parent.
+
+- **A login is shared unless it's one person's**: it names a member
+  (`member_id`) or carries a person's name (`person_name`) for somebody who
+  isn't one. `whoseLogin` in `lib/auth/whose.ts`
+- **Access only goes on a login that's one person's.** The database refuses it
+  on a shared login (`logins_access_only_on_ones_own`). A member who signs in
+  with a shared email is told so on their page, with the superusers named
+  (`needsALoginOfTheirOwn`): the word superuser never reaches the committee
+- **"Who did it" names the login**, so it names the person. The ledger's,
+  sessions', guests' and attendance's actor columns point at `logins`;
+  `loginName` turns one into a name (the person, or the household for a
+  shared login). The sign-in functions record `current_login_id()`
+- **"My household" is the login's** (`current_household_id()`), for every RLS
+  policy that reads a member's own rows
+- **People who aren't members** are listed after the members on Members,
+  under *Not members*, never counted as members (`peopleWhoAreNotMembers`)
+- **The sync** lapses every login with its household, moves a member's own
+  hand-added login with them, and lapses it when they leave. Reactivating a
+  household opens only its Klubfunder login
+- The reasoning is in `roadmap/households-members-logins.md`
 
 **That gate is the UI's, and the database now refuses to take anyone's word for
 it a second way.** `principals` and `members` have no anon-key INSERT or UPDATE
@@ -1098,9 +1135,11 @@ rename a group or re-price a session.
 
 **A login reads columns, not rows.** RLS decides which rows; column privileges
 decide which columns, for every login alike. Through anything but the service
-role, `principals` exposes only `id, auth_user_id, display_name, role,
-is_active, terms_accepted_at, opens_emergency_contacts`, and `members` only `id, principal_id,
-first_name, surname, is_active, trains_free`. A registrar can read every name in the club
+role, `logins` exposes only `id, principal_id, auth_user_id, member_id,
+person_name, role, registers_runners, opens_emergency_contacts, is_active,
+terms_accepted_at` (never the email), `principals` only its household
+columns, and `members` only `id, principal_id, first_name, surname, is_active,
+trains_free`. A registrar can read every name in the club
 and no date of birth, gender, Athletics NI number or email. A page that needs a
 hidden column reads it with the service role, scoped to the signed-in
 principal; `members/index.astro` does this for a member's own children.
@@ -1248,8 +1287,8 @@ Every admin tab is a **list page** and a **detail page**, built from
   admin alike) use `components/Statement.astro`: month headings, a short
   title and detail, and the signed amount on the right (`summariseEntry`)
 - **Access** is shown only through `AccessPills`, which reads `accessOf` in
-  `lib/auth/roles.ts`. Moving from roles to privileges changes those two, not
-  the pages.
+  `lib/auth/roles.ts`, from a login's role and flags (`Holds`). A change to
+  what can be held changes those two, not the pages.
 - **Superuser is a developer's convenience, never shown to the committee.** To
   anybody but another superuser a superuser appears as an admin (`shownRole`),
   and no screen an admin can reach mentions the word, so nobody wonders

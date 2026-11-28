@@ -64,14 +64,7 @@ export type Database = {
             foreignKeyName: "attendance_recorded_by_fkey"
             columns: ["recorded_by"]
             isOneToOne: false
-            referencedRelation: "principal_balances"
-            referencedColumns: ["principal_id"]
-          },
-          {
-            foreignKeyName: "attendance_recorded_by_fkey"
-            columns: ["recorded_by"]
-            isOneToOne: false
-            referencedRelation: "principals"
+            referencedRelation: "logins"
             referencedColumns: ["id"]
           },
           {
@@ -165,14 +158,7 @@ export type Database = {
             foreignKeyName: "credit_transactions_created_by_fkey"
             columns: ["created_by"]
             isOneToOne: false
-            referencedRelation: "principal_balances"
-            referencedColumns: ["principal_id"]
-          },
-          {
-            foreignKeyName: "credit_transactions_created_by_fkey"
-            columns: ["created_by"]
-            isOneToOne: false
-            referencedRelation: "principals"
+            referencedRelation: "logins"
             referencedColumns: ["id"]
           },
           {
@@ -309,12 +295,81 @@ export type Database = {
             foreignKeyName: "guests_created_by_fkey"
             columns: ["created_by"]
             isOneToOne: false
+            referencedRelation: "logins"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      logins: {
+        Row: {
+          auth_user_id: string | null
+          created_at: string
+          email: string
+          emergency_contacts_reason: string | null
+          id: string
+          is_active: boolean
+          member_id: string | null
+          opens_emergency_contacts: boolean
+          person_name: string | null
+          principal_id: string
+          registers_runners: boolean
+          role: string
+          source: string
+          terms_accepted_at: string | null
+          updated_at: string
+        }
+        Insert: {
+          auth_user_id?: string | null
+          created_at?: string
+          email: string
+          emergency_contacts_reason?: string | null
+          id?: string
+          is_active?: boolean
+          member_id?: string | null
+          opens_emergency_contacts?: boolean
+          person_name?: string | null
+          principal_id: string
+          registers_runners?: boolean
+          role?: string
+          source?: string
+          terms_accepted_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          auth_user_id?: string | null
+          created_at?: string
+          email?: string
+          emergency_contacts_reason?: string | null
+          id?: string
+          is_active?: boolean
+          member_id?: string | null
+          opens_emergency_contacts?: boolean
+          person_name?: string | null
+          principal_id?: string
+          registers_runners?: boolean
+          role?: string
+          source?: string
+          terms_accepted_at?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "logins_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: true
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "logins_principal_id_fkey"
+            columns: ["principal_id"]
+            isOneToOne: false
             referencedRelation: "principal_balances"
             referencedColumns: ["principal_id"]
           },
           {
-            foreignKeyName: "guests_created_by_fkey"
-            columns: ["created_by"]
+            foreignKeyName: "logins_principal_id_fkey"
+            columns: ["principal_id"]
             isOneToOne: false
             referencedRelation: "principals"
             referencedColumns: ["id"]
@@ -431,7 +486,7 @@ export type Database = {
           auth_user_id: string | null
           created_at: string
           display_name: string
-          email: string
+          email: string | null
           emergency_contacts_reason: string | null
           id: string
           is_active: boolean
@@ -446,7 +501,7 @@ export type Database = {
           auth_user_id?: string | null
           created_at?: string
           display_name: string
-          email: string
+          email?: string | null
           emergency_contacts_reason?: string | null
           id?: string
           is_active?: boolean
@@ -461,7 +516,7 @@ export type Database = {
           auth_user_id?: string | null
           created_at?: string
           display_name?: string
-          email?: string
+          email?: string | null
           emergency_contacts_reason?: string | null
           id?: string
           is_active?: boolean
@@ -510,14 +565,7 @@ export type Database = {
             foreignKeyName: "training_sessions_created_by_fkey"
             columns: ["created_by"]
             isOneToOne: false
-            referencedRelation: "principal_balances"
-            referencedColumns: ["principal_id"]
-          },
-          {
-            foreignKeyName: "training_sessions_created_by_fkey"
-            columns: ["created_by"]
-            isOneToOne: false
-            referencedRelation: "principals"
+            referencedRelation: "logins"
             referencedColumns: ["id"]
           },
           {
@@ -567,10 +615,13 @@ export type Database = {
     Functions: {
       can_run_a_session: { Args: never; Returns: boolean }
       current_app_role: { Args: never; Returns: string }
+      current_household_id: { Args: never; Returns: string }
+      current_login_id: { Args: never; Returns: string }
       custom_access_token_hook: { Args: { event: Json }; Returns: Json }
       is_club_admin: { Args: never; Returns: boolean }
       opens_emergency_contacts: { Args: never; Returns: boolean }
       own_household_member_ids: { Args: never; Returns: string[] }
+      registers_runners: { Args: never; Returns: boolean }
       sign_in_guest: {
         Args: {
           p_attendance_id?: string

@@ -1,6 +1,7 @@
 import { loginFor } from '../auth/logins';
 import Papa from 'papaparse';
 import type {
+  LoginRow,
   MemberRow,
   MemberStatus,
   MemberUpdate,
@@ -29,7 +30,16 @@ export interface KlubfunderRow {
 
 export interface ExistingState {
   principals: PrincipalRow[];
+  logins: LoginOnFile[];
   members: MemberRow[];
+}
+
+/** What the sync needs to know about a login (migration 0028). */
+export type LoginOnFile = Pick<LoginRow, 'id' | 'principal_id' | 'email' | 'auth_user_id' | 'member_id' | 'source' | 'is_active'>;
+
+export interface LoginToLapse {
+  id: string;
+  authUserId: string | null;
 }
 
 export interface PrincipalAddAction {
@@ -39,6 +49,8 @@ export interface PrincipalAddAction {
 
 export interface PrincipalReactivateAction {
   id: string;
+  /** The household's Klubfunder login. Logins the superuser added stay lapsed until they say otherwise. */
+  loginId: string;
   authUserId: string | null;
   email: string;
   displayName: string;
@@ -52,8 +64,9 @@ export interface PrincipalUpdateAction {
 
 export interface PrincipalLapseAction {
   id: string;
-  authUserId: string | null;
   email: string;
+  /** Every active login into the household, hand-added ones too. */
+  logins: LoginToLapse[];
 }
 
 export interface MemberChanges {
@@ -83,6 +96,8 @@ export interface MemberMoveAction {
   label: string;
   newPrincipalEmail: string;
   oldPrincipalEmail: string;
+  /** The member's own logins, added by the superuser, which move with them. */
+  ownLoginIds: string[];
 }
 
 export interface MemberReactivateAction {
@@ -100,9 +115,13 @@ export interface MemberUpdateAction {
 export interface MemberLapseAction {
   id: string;
   label: string;
+  /** The member's own logins, added by the superuser, which lapse with them. */
+  ownLogins: LoginToLapse[];
 }
 
 export interface SyncPlan {
+  /** Every contact email in the export, so the apply can tell which households it still lists. */
+  csvEmails: string[];
   principals: {
     add: PrincipalAddAction[];
     reactivate: PrincipalReactivateAction[];
@@ -407,6 +426,7 @@ export function computePlan(
 ): SyncPlan {
   const warnings: string[] = [];
   const plan: SyncPlan = {
+    csvEmails: [...new Set(rows.map((r) => r.email))],
     principals: { add: [], reactivate: [], update: [], lapse: [] },
     members: { add: [], move: [], reactivate: [], update: [], lapse: [] },
     warnings,
@@ -420,13 +440,28 @@ export function computePlan(
     else rowsByEmail.set(r.email, [r]);
   }
 
-  // Index existing principals.
+  // A household is known by the email of its own login: the Klubfunder one
+  // for a household from Klubfunder, the first for one added by hand.
+  // Logins the superuser added to a Klubfunder household don't name it.
+  const householdLogin = new Map<string, LoginOnFile>();
+  for (const login of existing.logins) {
+    const household = existing.principals.find((p) => p.id === login.principal_id);
+    if (household && login.source === household.source && !householdLogin.has(household.id)) {
+      householdLogin.set(household.id, login);
+    }
+  }
+  const emailOf = (principalId: string) => householdLogin.get(principalId)?.email.toLowerCase();
+
   const principalsByEmail = new Map<string, PrincipalRow>();
   const principalsById = new Map<string, PrincipalRow>();
   for (const p of existing.principals) {
-    principalsByEmail.set(p.email.toLowerCase(), p);
+    const email = emailOf(p.id);
+    if (email) principalsByEmail.set(email, p);
     principalsById.set(p.id, p);
   }
+
+  const ownLoginsOf = (memberId: string) =>
+    existing.logins.filter((login) => login.member_id === memberId && login.source === 'manual');
 
   // === Principal actions ===
   for (const [email, rowsForEmail] of rowsByEmail) {
@@ -444,9 +479,11 @@ export function computePlan(
     }
 
     if (!existingP.is_active) {
+      const login = householdLogin.get(existingP.id)!;
       plan.principals.reactivate.push({
         id: existingP.id,
-        authUserId: existingP.auth_user_id,
+        loginId: login.id,
+        authUserId: login.auth_user_id,
         email,
         displayName,
       });
@@ -518,9 +555,7 @@ export function computePlan(
 
     matchedMemberIds.add(existingM.id);
 
-    const existingPrincipal = principalsById.get(existingM.principal_id);
-    const oldPrincipalEmail =
-      existingPrincipal?.email.toLowerCase() ?? '<unknown>';
+    const oldPrincipalEmail = emailOf(existingM.principal_id) ?? '<unknown>';
 
     if (oldPrincipalEmail !== row.email) {
       plan.members.move.push({
@@ -528,6 +563,7 @@ export function computePlan(
         label,
         newPrincipalEmail: row.email,
         oldPrincipalEmail,
+        ownLoginIds: ownLoginsOf(existingM.id).map((login) => login.id),
       });
     }
 
@@ -551,6 +587,9 @@ export function computePlan(
     plan.members.lapse.push({
       id: m.id,
       label: `${m.first_name} ${m.surname}`,
+      ownLogins: ownLoginsOf(m.id)
+        .filter((login) => login.is_active)
+        .map((login) => ({ id: login.id, authUserId: login.auth_user_id })),
     });
   }
 
@@ -560,11 +599,14 @@ export function computePlan(
   for (const p of existing.principals) {
     if (p.source !== 'klubfunder') continue;
     if (!p.is_active) continue;
-    if (rowsByEmail.has(p.email.toLowerCase())) continue;
+    const email = emailOf(p.id);
+    if (!email || rowsByEmail.has(email)) continue;
     plan.principals.lapse.push({
       id: p.id,
-      authUserId: p.auth_user_id,
-      email: p.email,
+      email,
+      logins: existing.logins
+        .filter((login) => login.principal_id === p.id && login.is_active)
+        .map((login) => ({ id: login.id, authUserId: login.auth_user_id })),
     });
   }
 
@@ -667,15 +709,18 @@ const BAN_DURATION_LAPSED = '876000h'; // ~100 years
 export async function loadExistingState(
   supabase: SupabaseAdminClient,
 ): Promise<ExistingState> {
-  const [{ data: principals, error: pErr }, { data: members, error: mErr }] =
+  const [{ data: principals, error: pErr }, { data: logins, error: lErr }, { data: members, error: mErr }] =
     await Promise.all([
       supabase.from('principals').select('*'),
+      supabase.from('logins').select('id, principal_id, email, auth_user_id, member_id, source, is_active'),
       supabase.from('members').select('*'),
     ]);
   if (pErr) throw new Error(`Failed to load principals: ${pErr.message}`);
+  if (lErr) throw new Error(`Failed to load logins: ${lErr.message}`);
   if (mErr) throw new Error(`Failed to load members: ${mErr.message}`);
   return {
     principals: principals ?? [],
+    logins: logins ?? [],
     members: members ?? [],
   };
 }
@@ -703,23 +748,30 @@ export async function applyPlan(
   for (const action of plan.principals.add) {
     try {
       const { id: authUserId } = await loginFor(supabase.auth.admin, action.email);
-      const { data: inserted, error: insertErr } = await supabase
-        .from('principals')
-        .insert({
-          email: action.email,
-          auth_user_id: authUserId,
-          display_name: action.displayName,
-          source: 'klubfunder',
-          last_seen_in_klubfunder_at: now,
-        })
-        .select('id')
-        .single();
-      if (insertErr || !inserted) {
-        throw new Error(
-          insertErr?.message ?? 'principals insert returned no row',
-        );
+      // The household and its first login share an id, as every household
+      // that existed before logins had a table of their own does.
+      const id = crypto.randomUUID();
+      const { error: insertErr } = await supabase.from('principals').insert({
+        id,
+        display_name: action.displayName,
+        source: 'klubfunder',
+        last_seen_in_klubfunder_at: now,
+      });
+      if (insertErr) throw new Error(insertErr.message);
+      const { error: loginErr } = await supabase.from('logins').insert({
+        id,
+        principal_id: id,
+        email: action.email,
+        auth_user_id: authUserId,
+        source: 'klubfunder',
+      });
+      if (loginErr) {
+        // A household nobody can sign into would be found by nothing on the
+        // next run and added again. Nothing points at it yet.
+        await supabase.from('principals').delete().eq('id', id);
+        throw new Error(loginErr.message);
       }
-      principalIdByEmail.set(action.email, inserted.id);
+      principalIdByEmail.set(action.email, id);
       result.principals.added++;
     } catch (e) {
       result.errors.push({
@@ -749,6 +801,8 @@ export async function applyPlan(
         })
         .eq('id', action.id);
       if (updateErr) throw new Error(updateErr.message);
+      const { error: loginErr } = await supabase.from('logins').update({ is_active: true }).eq('id', action.loginId);
+      if (loginErr) throw new Error(loginErr.message);
       principalIdByEmail.set(action.email, action.id);
       result.principals.reactivated++;
     } catch (e) {
@@ -786,14 +840,15 @@ export async function applyPlan(
   // weren't touched but are referenced by member actions (existing-active,
   // unchanged principal that still has new/moved/reactivated members).
   {
-    const { data: allPrincipals, error } = await supabase
-      .from('principals')
-      .select('id, email');
+    const { data: klubfunderLogins, error } = await supabase
+      .from('logins')
+      .select('principal_id, email')
+      .eq('source', 'klubfunder');
     if (error) {
       throw new Error(`Failed to refresh principal map: ${error.message}`);
     }
-    for (const p of allPrincipals ?? []) {
-      principalIdByEmail.set(p.email.toLowerCase(), p.id);
+    for (const login of klubfunderLogins ?? []) {
+      principalIdByEmail.set(login.email.toLowerCase(), login.principal_id);
     }
   }
 
@@ -819,13 +874,13 @@ export async function applyPlan(
       ...plan.principals.reactivate.map((a) => a.email),
       ...plan.principals.update.map((a) => a.email),
     ]);
-    const csvEmails = [...principalIdByEmail.keys()];
-    const untouched = csvEmails.filter((e) => !touchedEmails.has(e));
+    const csvEmails = plan.csvEmails.filter((e) => principalIdByEmail.has(e));
+    const untouched = csvEmails.filter((e) => !touchedEmails.has(e)).map((e) => principalIdByEmail.get(e)!);
     if (untouched.length > 0) {
       const { error } = await supabase
         .from('principals')
         .update({ last_seen_in_klubfunder_at: now })
-        .in('email', untouched);
+        .in('id', untouched);
       if (error) {
         result.errors.push({
           action: 'principal.touch',
@@ -885,6 +940,13 @@ export async function applyPlan(
         })
         .eq('id', action.id);
       if (error) throw new Error(error.message);
+      if (action.ownLoginIds.length > 0) {
+        const { error: loginErr } = await supabase
+          .from('logins')
+          .update({ principal_id: principalId })
+          .in('id', action.ownLoginIds);
+        if (loginErr) throw new Error(loginErr.message);
+      }
       result.members.moved++;
     } catch (e) {
       result.errors.push({
@@ -949,6 +1011,7 @@ export async function applyPlan(
         })
         .eq('id', action.id);
       if (error) throw new Error(error.message);
+      await lapseLogins(supabase, action.ownLogins);
       result.members.lapsed++;
     } catch (e) {
       result.errors.push({
@@ -962,13 +1025,7 @@ export async function applyPlan(
   // === Principal: lapse (last, after their members are dealt with) ===
   for (const action of plan.principals.lapse) {
     try {
-      if (action.authUserId) {
-        const { error: authErr } = await supabase.auth.admin.updateUserById(
-          action.authUserId,
-          { ban_duration: BAN_DURATION_LAPSED },
-        );
-        if (authErr) throw new Error(authErr.message);
-      }
+      await lapseLogins(supabase, action.logins);
       const { error } = await supabase
         .from('principals')
         .update({ is_active: false })
@@ -985,6 +1042,17 @@ export async function applyPlan(
   }
 
   return result;
+}
+
+async function lapseLogins(supabase: SupabaseAdminClient, logins: readonly LoginToLapse[]): Promise<void> {
+  for (const login of logins) {
+    if (login.authUserId) {
+      const { error } = await supabase.auth.admin.updateUserById(login.authUserId, { ban_duration: BAN_DURATION_LAPSED });
+      if (error) throw new Error(error.message);
+    }
+    const { error } = await supabase.from('logins').update({ is_active: false }).eq('id', login.id);
+    if (error) throw new Error(error.message);
+  }
 }
 
 function errorMessage(e: unknown): string {

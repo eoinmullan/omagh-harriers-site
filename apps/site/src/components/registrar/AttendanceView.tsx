@@ -237,7 +237,7 @@ export function AttendanceView({
       const actor =
         (
           await supabase
-            .from('principals')
+            .from('logins')
             .select('id')
             .eq('auth_user_id', authUserId)
             .maybeSingle()

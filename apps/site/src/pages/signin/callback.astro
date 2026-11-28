@@ -73,12 +73,12 @@ if (tokenHash && (type === 'email' || type === 'magiclink')) {
 
   supabase.auth.onAuthStateChange(async (event, session) => {
     if (event === 'SIGNED_IN' && session) {
-      const { data: principal } = await supabase
-        .from('principals')
+      const { data: login } = await supabase
+        .from('logins')
         .select('terms_accepted_at')
         .eq('auth_user_id', session.user.id)
         .maybeSingle();
-      window.location.href = principal?.terms_accepted_at ? '/members' : '/signin/terms';
+      window.location.href = login?.terms_accepted_at ? '/members' : '/signin/terms';
     } else if (event === 'INITIAL_SESSION' && !session) {
       window.location.href = '/signin?error=invalid_link';
     }

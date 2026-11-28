@@ -34,7 +34,7 @@ describe('decideAboutCopy', () => {
 });
 
 describe('sessionsToday', () => {
-  const copy = (sessions: EmergencyCopy['sessions']): EmergencyCopy => ({ principalId: 'p-1', people: [], sessions });
+  const copy = (sessions: EmergencyCopy['sessions']): EmergencyCopy => ({ loginId: 'p-1', people: [], sessions });
 
   it("keeps today's sessions, soonest first, and drops cancelled ones and other days", () => {
     const sessions = sessionsToday(
@@ -83,7 +83,7 @@ describe('telHref', () => {
 
 describe('assembleCopy', () => {
   const rows = {
-    principalId: 'p-1',
+    loginId: 'p-1',
     members: [
       { id: 'm-1', first_name: 'Hannah', surname: 'McCullagh', is_active: true },
       { id: 'm-2', first_name: 'Jack', surname: 'Kelly', is_active: true },

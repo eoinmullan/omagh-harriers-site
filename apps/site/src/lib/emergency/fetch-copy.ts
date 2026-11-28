@@ -11,8 +11,8 @@ import { assembleCopy, type EmergencyCopy } from './copy';
 export async function fetchCopy(supabase: SupabaseClient<Database>, authUserId: string): Promise<EmergencyCopy> {
   const today = clubDayWindow();
 
-  const [principal, members, contacts, sessions] = await Promise.all([
-    supabase.from('principals').select('id').eq('auth_user_id', authUserId).single(),
+  const [login, members, contacts, sessions] = await Promise.all([
+    supabase.from('logins').select('id').eq('auth_user_id', authUserId).single(),
     everyRow((from, to) => supabase.from('members').select('id, first_name, surname, is_active').order('id').range(from, to)),
     everyRow((from, to) =>
       supabase.from('emergency_contacts').select('member_id, contact_name, contact_phone').order('member_id').range(from, to),
@@ -23,7 +23,7 @@ export async function fetchCopy(supabase: SupabaseClient<Database>, authUserId: 
       .gte('starts_at', today.from)
       .lt('starts_at', today.until),
   ]);
-  if (principal.error) throw new Error(principal.error.message);
+  if (login.error) throw new Error(login.error.message);
   if (sessions.error) throw new Error(sessions.error.message);
 
   const sessionIds = (sessions.data ?? []).map((session) => session.id);
@@ -37,7 +37,7 @@ export async function fetchCopy(supabase: SupabaseClient<Database>, authUserId: 
   if (attendance.error) throw new Error(attendance.error.message);
 
   return assembleCopy({
-    principalId: principal.data.id,
+    loginId: login.data.id,
     members,
     contacts,
     sessions: sessions.data ?? [],

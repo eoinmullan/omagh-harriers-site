@@ -2,13 +2,16 @@
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 import { nudgeTheRegistrarApp } from '../../../lib/training/admin-nudge';
 import { createSupabaseAdminClientFromLocals } from '../../../lib/supabase/admin';
-import { ageOn, FREE_TRAINING_REASON_MAX, planFreeTraining, planMemberEdit } from '../../../lib/people';
+import { ageOn, describeMembers, FREE_TRAINING_REASON_MAX, planFreeTraining, planMemberEdit } from '../../../lib/people';
+import { ACCESS_LOGIN_COLUMNS, changeAccess, loadSuperuserNames } from '../../../lib/auth/access-page';
+import { holdsOf } from '../../../lib/auth/roles';
+import { needsALoginOfTheirOwn } from '../../../lib/auth/whose';
 import { redirectAfterPost, takeFlash } from '../../../lib/http/after-post';
 import { orThrow } from '../../../lib/supabase/or-throw';
 import { whoIsSignedIn } from '../../../lib/auth/signed-in';
 import { everyRow } from '../../../lib/supabase/every-row';
 import { formatClubDateTime } from '../../../lib/training/club-time';
-import { formatPounds } from '../../../lib/credits/money';
+import { formatBalance, formatPounds } from '../../../lib/credits/money';
 import { chargesBySignIn, recentAttendance } from '../../../lib/training/history';
 import RecordHeader from '../../../components/admin/RecordHeader.astro';
 import Figure from '../../../components/admin/Figure.astro';
@@ -21,21 +24,28 @@ import ResourceTable from '../../../components/admin/ResourceTable.astro';
 import FormDialog from '../../../components/admin/FormDialog.astro';
 import DangerZone from '../../../components/admin/DangerZone.astro';
 import DangerAction from '../../../components/admin/DangerAction.astro';
+import AccessPills from '../../../components/admin/AccessPills.astro';
+import AccessSection from '../../../components/admin/AccessSection.astro';
 
 const { id } = Astro.params;
 if (!id) return Astro.redirect('/admin/members');
 
-const { principal: actingPrincipal } = whoIsSignedIn(Astro.locals);
+const { login: actingLogin } = whoIsSignedIn(Astro.locals);
 
 const adminClient = createSupabaseAdminClientFromLocals(Astro.locals);
 
 
-const isSuperuser = actingPrincipal.role === 'superuser';
+const isSuperuser = actingLogin.role === 'superuser';
+
+// Their own login, if they have one (Phase 12). Access is written to it.
+const loadOwnLogin = async () =>
+  orThrow(await adminClient.from('logins').select(ACCESS_LOGIN_COLUMNS).eq('member_id', id).maybeSingle()) ?? undefined;
 
 let error: string | null = null;
 let success: string | null = null;
 let failedAction: string | null = null;
 let typedFreeTraining: { trainsFree: boolean; reason: string } | undefined;
+let typedEmergency: { opens: boolean; reason: string } | undefined;
 
 // Free training is a money decision, like the ledger forms on a household,
 // so any admin may make it. The rest of this page edits who the member is,
@@ -45,7 +55,15 @@ if (Astro.request.method === 'POST') {
   const action = formData.get('action') as string;
   const field = (name: string) => ((formData.get(name) as string) ?? '').toString();
 
-  if (action === 'free_training') {
+  const accessOutcome = await changeAccess({ adminClient, action, field, login: await loadOwnLogin(), acting: actingLogin });
+
+  if (accessOutcome) {
+    if ('error' in accessOutcome) error = accessOutcome.error;
+    else success = accessOutcome.success;
+    if (action === 'set_emergency') {
+      typedEmergency = { opens: field('opens_emergency_contacts') === 'yes', reason: field('emergency_contacts_reason') };
+    }
+  } else if (action === 'free_training') {
     typedFreeTraining = { trainsFree: field('trains_free') === 'yes', reason: field('trains_free_reason') };
     const plan = planFreeTraining({ trainsFree: field('trains_free'), reason: field('trains_free_reason') });
     if ('problem' in plan) {
@@ -112,11 +130,23 @@ const member = orThrow(await adminClient
 
 if (!member) return Astro.redirect('/admin/members');
 
-const principal = orThrow(await adminClient
-  .from('principals')
-  .select('id, email, display_name')
-  .eq('id', member.principal_id)
-  .maybeSingle());
+const [principal, ownLogin, householdMembers, balance, contactOnFile] = await Promise.all([
+  adminClient.from('principals').select('id, display_name').eq('id', member.principal_id).maybeSingle().then(orThrow),
+  loadOwnLogin(),
+  adminClient
+    .from('members')
+    .select('id, first_name')
+    .eq('principal_id', member.principal_id)
+    .eq('is_active', true)
+    .order('date_of_birth')
+    .then(orThrow),
+  adminClient.from('principal_balances').select('balance_pence').eq('principal_id', member.principal_id).maybeSingle().then(orThrow),
+  adminClient.from('emergency_contacts').select('member_id').eq('member_id', id).maybeSingle().then(orThrow),
+]);
+
+const others = (householdMembers ?? []).filter((other) => other.id !== member.id).map((other) => other.first_name);
+const balancePence = balance?.balance_pence ?? 0;
+const superusers = ownLogin ? [] : await loadSuperuserNames(adminClient);
 
 // The nights this member was signed in. One member's history is small, but it
 // grows every week for as long as they train, so it pages like any read that
@@ -167,6 +197,9 @@ const freeTrainingForm = typedFreeTraining ?? {
   reason: member.trains_free_reason ?? '',
 };
 
+// A refused form opens its dialog again rather than showing the error above.
+const DIALOG_ACTIONS = ['update', 'free_training', 'set_registration', 'set_emergency', 'set_role'];
+
 const history = recentAttendance(
   (attendanceRows satisfies AttendanceWithSession[]).flatMap((row) =>
     row.session
@@ -182,18 +215,20 @@ const history = recentAttendance(
 ---
 
 <AdminLayout section="members" title={`${member.first_name} ${member.surname}`} breadcrumb={[{ label: 'Members', href: '/admin/members' }, { label: `${member.first_name} ${member.surname}` }]}>
-  <Flash success={success} error={failedAction === 'update' || failedAction === 'free_training' ? null : error} />
+  <Flash success={success} error={failedAction && DIALOG_ACTIONS.includes(failedAction) ? null : error} />
 
   <RecordHeader title={`${member.first_name} ${member.surname}`}>
     <Fragment slot="pills">
       {member.status === 'paid' ? <Pill tone="green">Active</Pill> : <Pill tone="gray">Lapsed</Pill>}
       {!member.is_active && <Pill tone="gray">Inactive</Pill>}
       {member.trains_free && <Pill tone="amber">Trains free</Pill>}
+      {ownLogin?.is_active && <AccessPills holds={holdsOf(ownLogin)} viewer={actingLogin.role} />}
     </Fragment>
     {principal && (
       <p>
-        Household: <a href={`/admin/households/${principal.id}`} class="underline hover:text-gray-700">{principal.display_name}</a>
-        <span class="text-gray-400"> · {principal.email}</span>
+        <a href={`/admin/households/${principal.id}`} class="underline hover:text-gray-700">{principal.display_name}</a>
+        <span class="text-gray-500"> · {formatBalance(balancePence)}</span>
+        {others.length > 0 && <span class="text-gray-500"> · with {describeMembers(others)}</span>}
       </p>
     )}
     <Fragment slot="figures">
@@ -234,6 +269,9 @@ const history = recentAttendance(
         )}
         <button slot="action" type="button" data-open-dialog="free-training" class="btn-link text-sm">Change</button>
       </SummaryRow>
+      <SummaryRow label="Emergency contact">
+        {contactOnFile ? 'On file' : <span class="text-gray-400">None on file</span>}
+      </SummaryRow>
       <SummaryRow label="Source">{member.source}</SummaryRow>
       <SummaryRow label="Status">
         {member.is_active ? (member.status === 'paid' ? 'Active (paid)' : 'Lapsed') : 'Inactive'}
@@ -246,6 +284,16 @@ const history = recentAttendance(
       </SummaryRow>
     </SummaryList>
   </Section>
+
+  <AccessSection
+    login={ownLogin}
+    name={member.first_name}
+    noLoginOfTheirOwn={needsALoginOfTheirOwn(member, superusers)}
+    viewerRole={actingLogin.role}
+    error={error}
+    failedAction={failedAction}
+    typedEmergency={typedEmergency}
+  />
 
   <Section title="Squads" count={squads.length} description="The registrar app expects them at these squads' sessions.">
     {squads.length > 0 ? (

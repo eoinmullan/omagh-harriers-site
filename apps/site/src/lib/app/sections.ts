@@ -1,9 +1,8 @@
-import type { PrincipalRole } from '../supabase/types';
-import { mayRunASession } from '../training/registrar';
+import { isAnAdmin, runsSessions, type Holds } from '../auth/roles';
 
 // The club app, "Harriers": one icon for everybody, with a section for each job
-// a person holds. Home is everybody's. Registration and Admin follow the role;
-// Emergency contacts follows a flag of its own (migration 0026).
+// a person holds. Home is everybody's. Registration follows the registrar
+// flag, or being an admin; Emergency contacts its own flag; Admin the role.
 
 export type SectionKey = 'home' | 'registration' | 'emergency' | 'admin';
 
@@ -36,13 +35,12 @@ const ADMIN: AppSection = { key: 'admin', label: 'Admin', shortLabel: 'Admin', h
 
 export const SECTIONS: readonly AppSection[] = [HOME, REGISTRATION, EMERGENCY, ADMIN];
 
-export function sectionsFor(role: PrincipalRole | undefined, opensEmergencyContacts = false): AppSection[] {
-  const isAdmin = role === 'admin' || role === 'superuser';
+export function sectionsFor(holds: Holds | undefined): AppSection[] {
   return [
     HOME,
-    ...(mayRunASession(role) ? [REGISTRATION] : []),
-    ...(opensEmergencyContacts ? [EMERGENCY] : []),
-    ...(isAdmin ? [ADMIN] : []),
+    ...(runsSessions(holds) ? [REGISTRATION] : []),
+    ...(holds?.opensEmergencyContacts ? [EMERGENCY] : []),
+    ...(isAnAdmin(holds?.role) ? [ADMIN] : []),
   ];
 }
 

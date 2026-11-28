@@ -7,6 +7,7 @@ import {
   parseKlubfunderCSV,
   planIsEmpty,
   type ExistingState,
+  type LoginOnFile,
   type KlubfunderRow,
 } from './klubfunder';
 
@@ -63,6 +64,23 @@ function principal(overrides: Partial<PrincipalRow> = {}): PrincipalRow {
     updated_at: '2026-01-01T00:00:00Z',
     ...overrides,
   };
+}
+
+function loginOf(household: PrincipalRow, overrides: Partial<LoginOnFile> = {}): LoginOnFile {
+  return {
+    id: household.id,
+    principal_id: household.id,
+    email: household.email ?? '',
+    auth_user_id: household.auth_user_id,
+    member_id: null,
+    source: household.source,
+    is_active: household.is_active,
+    ...overrides,
+  };
+}
+
+function state(existing: { principals: PrincipalRow[]; members: MemberRow[]; logins?: LoginOnFile[] }): ExistingState {
+  return { ...existing, logins: [...existing.principals.map((p) => loginOf(p)), ...(existing.logins ?? [])] };
 }
 
 function member(overrides: Partial<MemberRow> = {}): MemberRow {
@@ -241,7 +259,7 @@ describe('computePlan', () => {
           dateOfBirth: '2011-09-14',
         }),
       ],
-      { principals: [], members: [] },
+      state({ principals: [], members: [] }),
     );
     expect(plan.principals.add).toHaveLength(1);
     expect(plan.principals.add[0]).toMatchObject({
@@ -254,29 +272,29 @@ describe('computePlan', () => {
   });
 
   it('produces an empty plan when state matches the CSV', () => {
-    const existing: ExistingState = {
+    const existing = state({
       principals: [principal()],
       members: [member()],
-    };
+    });
     const plan = computePlan([row()], existing);
     expect(planIsEmpty(plan)).toBe(true);
   });
 
   it('detects display_name update on a principal', () => {
-    const existing: ExistingState = {
+    const existing = state({
       principals: [principal({ display_name: 'Old Name' })],
       members: [member()],
-    };
+    });
     const plan = computePlan([row()], existing);
     expect(plan.principals.update).toHaveLength(1);
     expect(plan.principals.update[0].displayName).toBe('Roisin McCullagh');
   });
 
   it('reactivates an inactive principal that reappears', () => {
-    const existing: ExistingState = {
+    const existing = state({
       principals: [principal({ is_active: false })],
       members: [member({ is_active: false })],
-    };
+    });
     const plan = computePlan([row()], existing);
     expect(plan.principals.reactivate).toHaveLength(1);
     expect(plan.members.reactivate).toHaveLength(1);
@@ -284,23 +302,23 @@ describe('computePlan', () => {
   });
 
   it('lapses a klubfunder principal whose email is no longer in the CSV', () => {
-    const existing: ExistingState = {
+    const existing = state({
       principals: [principal()],
       members: [member()],
-    };
+    });
     const plan = computePlan([], existing);
     expect(plan.principals.lapse).toHaveLength(1);
     expect(plan.members.lapse).toHaveLength(1);
   });
 
   it('lapses a member who leaves a household that is still in the CSV', () => {
-    const existing: ExistingState = {
+    const existing = state({
       principals: [principal()],
       members: [
         member({ id: 'm-stays', first_name: 'Hannah' }),
         member({ id: 'm-leaves', first_name: 'Niamh' }),
       ],
-    };
+    });
 
     const plan = computePlan([row({ firstName: 'Hannah' })], existing);
 
@@ -309,21 +327,21 @@ describe('computePlan', () => {
   });
 
   it('keeps a lapsed member on the household rather than removing them', () => {
-    const existing: ExistingState = {
+    const existing = state({
       principals: [principal()],
       members: [member({ id: 'm-leaves' })],
-    };
+    });
 
     const plan = computePlan([], existing);
 
-    expect(plan.members.lapse).toEqual([{ id: 'm-leaves', label: 'Hannah McCullagh' }]);
+    expect(plan.members.lapse).toEqual([{ id: 'm-leaves', label: 'Hannah McCullagh', ownLogins: [] }]);
   });
 
   it('does NOT lapse a manual-source member absent from the CSV', () => {
-    const existing: ExistingState = {
+    const existing = state({
       principals: [principal()],
       members: [member({ id: 'm-manual', source: 'manual' })],
-    };
+    });
 
     const plan = computePlan([row({ firstName: 'Someone', surname: 'Else' })], existing);
 
@@ -331,17 +349,17 @@ describe('computePlan', () => {
   });
 
   it('does NOT lapse a manual-source principal', () => {
-    const existing: ExistingState = {
+    const existing = state({
       principals: [principal({ source: 'manual' })],
       members: [member({ source: 'manual' })],
-    };
+    });
     const plan = computePlan([], existing);
     expect(plan.principals.lapse).toEqual([]);
     expect(plan.members.lapse).toEqual([]);
   });
 
   it('moves a member when their contact email changes', () => {
-    const existing: ExistingState = {
+    const existing = state({
       principals: [
         principal({ id: 'p-old', email: 'old@example.com' }),
         principal({ id: 'p-new', email: 'new@example.com', auth_user_id: 'auth-2' }),
@@ -352,7 +370,7 @@ describe('computePlan', () => {
           principal_id: 'p-old',
         }),
       ],
-    };
+    });
     const plan = computePlan(
       [row({ email: 'new@example.com' })],
       existing,
@@ -368,10 +386,10 @@ describe('computePlan', () => {
   });
 
   it('treats a surname change as an edit when the Klubfunder id matches', () => {
-    const existing: ExistingState = {
+    const existing = state({
       principals: [principal()],
       members: [member({ id: 'm-1', klubfunder_member_id: '14188', surname: 'Armstrong' })],
-    };
+    });
 
     const plan = computePlan(
       [row({ klubfunderMemberId: '14188', surname: 'Armstrong left' })],
@@ -385,10 +403,10 @@ describe('computePlan', () => {
   });
 
   it('treats a corrected date of birth as an edit when the Klubfunder id matches', () => {
-    const existing: ExistingState = {
+    const existing = state({
       principals: [principal()],
       members: [member({ klubfunder_member_id: '25085', date_of_birth: '2015-12-02' })],
-    };
+    });
 
     const plan = computePlan(
       [row({ klubfunderMemberId: '25085', dateOfBirth: '2016-12-02' })],
@@ -400,10 +418,10 @@ describe('computePlan', () => {
   });
 
   it('backfills the Klubfunder id onto a member matched by name and date of birth', () => {
-    const existing: ExistingState = {
+    const existing = state({
       principals: [principal()],
       members: [member({ klubfunder_member_id: null })],
-    };
+    });
 
     const plan = computePlan([row({ klubfunderMemberId: '14188' })], existing);
 
@@ -411,10 +429,10 @@ describe('computePlan', () => {
   });
 
   it('does not match on name and date of birth when the member already has a different id', () => {
-    const existing: ExistingState = {
+    const existing = state({
       principals: [principal()],
       members: [member({ id: 'm-other', klubfunder_member_id: '11111' })],
-    };
+    });
 
     const plan = computePlan([row({ klubfunderMemberId: '22222' })], existing);
 
@@ -423,13 +441,13 @@ describe('computePlan', () => {
   });
 
   it('lapses a member whose Klubfunder id is absent from the CSV', () => {
-    const existing: ExistingState = {
+    const existing = state({
       principals: [principal()],
       members: [
         member({ id: 'm-stays', klubfunder_member_id: '111', first_name: 'Hannah' }),
         member({ id: 'm-leaves', klubfunder_member_id: '222', first_name: 'Niamh' }),
       ],
-    };
+    });
 
     const plan = computePlan(
       [row({ klubfunderMemberId: '111', firstName: 'Hannah' })],
@@ -440,10 +458,10 @@ describe('computePlan', () => {
   });
 
   it('treats a name spelling change as a new member when no Klubfunder id is present', () => {
-    const existing: ExistingState = {
+    const existing = state({
       principals: [principal()],
       members: [member({ first_name: 'Hannah' })],
-    };
+    });
     const plan = computePlan(
       [row({ firstName: 'Hanah' })], // different spelling
       existing,
@@ -454,7 +472,7 @@ describe('computePlan', () => {
   });
 
   it('updates a member when status, gender, or AAN changes', () => {
-    const existing: ExistingState = {
+    const existing = state({
       principals: [principal()],
       members: [
         member({
@@ -463,7 +481,7 @@ describe('computePlan', () => {
           athletic_association_number: 'OLD123',
         }),
       ],
-    };
+    });
     const plan = computePlan(
       [
         row({
@@ -487,10 +505,79 @@ describe('computePlan', () => {
         row({ rowNumber: 2 }),
         row({ rowNumber: 99 }),
       ],
-      { principals: [], members: [] },
+      state({ principals: [], members: [] }),
     );
     expect(plan.members.add).toHaveLength(1);
     expect(plan.warnings).toHaveLength(1);
     expect(plan.warnings[0]).toMatch(/duplicate/);
+  });
+
+  describe('logins', () => {
+    const aoifesOwn = { id: 'l-aoife', email: 'aoife@work.com', auth_user_id: 'auth-aoife', member_id: 'm-1', source: 'manual' as const };
+
+    it('lapses every login into a household that leaves, the hand-added ones too', () => {
+      const household = principal();
+      const existing = state({ principals: [household], members: [member()], logins: [loginOf(household, aoifesOwn)] });
+
+      const plan = computePlan([], existing);
+
+      expect(plan.principals.lapse[0]!.logins).toEqual([
+        { id: 'p-1', authUserId: 'auth-1' },
+        { id: 'l-aoife', authUserId: 'auth-aoife' },
+      ]);
+    });
+
+    it("moves a member's own login with them", () => {
+      const old = principal({ id: 'p-old', email: 'old@example.com' });
+      const fresh = principal({ id: 'p-new', email: 'new@example.com', auth_user_id: 'auth-2' });
+      const existing = state({
+        principals: [old, fresh],
+        members: [member({ id: 'm-1', principal_id: 'p-old' })],
+        logins: [loginOf(old, aoifesOwn)],
+      });
+
+      const plan = computePlan([row({ email: 'new@example.com' })], existing);
+
+      expect(plan.members.move[0]!.ownLoginIds).toEqual(['l-aoife']);
+    });
+
+    it("lapses a member's own login when they leave", () => {
+      const household = principal();
+      const existing = state({
+        principals: [household],
+        members: [member({ id: 'm-1', first_name: 'Aoife' }), member({ id: 'm-stays', klubfunder_member_id: 'KF-2' })],
+        logins: [loginOf(household, aoifesOwn)],
+      });
+
+      const plan = computePlan([row({ klubfunderMemberId: 'KF-2' })], existing);
+
+      expect(plan.members.lapse).toEqual([
+        { id: 'm-1', label: 'Aoife McCullagh', ownLogins: [{ id: 'l-aoife', authUserId: 'auth-aoife' }] },
+      ]);
+    });
+
+    it('reactivates a household through its Klubfunder login only', () => {
+      const household = principal({ is_active: false });
+      const existing = state({
+        principals: [household],
+        members: [member({ is_active: false })],
+        logins: [loginOf(household, { ...aoifesOwn, is_active: false })],
+      });
+
+      const plan = computePlan([row()], existing);
+
+      expect(plan.principals.reactivate).toEqual([
+        expect.objectContaining({ id: 'p-1', loginId: 'p-1', authUserId: 'auth-1' }),
+      ]);
+    });
+
+    it("doesn't take a hand-added login's email for the household's", () => {
+      const household = principal();
+      const existing = state({ principals: [household], members: [member()], logins: [loginOf(household, aoifesOwn)] });
+
+      const plan = computePlan([row({ email: 'aoife@work.com' })], existing);
+
+      expect(plan.principals.add).toEqual([expect.objectContaining({ email: 'aoife@work.com' })]);
+    });
   });
 });

@@ -9,9 +9,9 @@ import { adminLine, emergencyLine, registrationLine } from '../../lib/app/home-c
 import { sectionsFor } from '../../lib/app/sections';
 import { clubDayWindow } from '../../lib/training/tonight';
 
-// Middleware guarantees auth + active principal + terms accepted before we get here.
+// Middleware guarantees auth + an active login + terms accepted before we get here.
 // Defensive fallback only.
-const { user, principal } = whoIsSignedIn(Astro.locals);
+const { user, login, household } = whoIsSignedIn(Astro.locals);
 
 if (Astro.request.method === 'POST') {
   const formData = await Astro.request.formData();
@@ -33,7 +33,7 @@ function formatDob(dob: string): string {
 const balance = orThrow(await Astro.locals.supabase
   .from('principal_balances')
   .select('balance_pence')
-  .eq('principal_id', principal.id)
+  .eq('principal_id', household.id)
   .maybeSingle());
 
 const balancePence = balance?.balance_pence ?? 0;
@@ -45,13 +45,13 @@ const balancePence = balance?.balance_pence ?? 0;
 const members = orThrow(await createSupabaseAdminClientFromLocals(Astro.locals)
   .from('members')
   .select('id, first_name, surname, date_of_birth, status, gender')
-  .eq('principal_id', principal.id)
+  .eq('principal_id', household.id)
   .eq('is_active', true)
   .order('first_name'));
 
 // Each tool's card carries a line worth reading. Registrars read sessions
 // through RLS; the overdrawn count is the admin pages' own read.
-const held = sectionsFor(principal.role, principal.opensEmergencyContacts).map((section) => section.key);
+const held = sectionsFor(login).map((section) => section.key);
 const holdsRegistration = held.includes('registration');
 const holdsEmergency = held.includes('emergency');
 const holdsAdmin = held.includes('admin');
@@ -97,7 +97,7 @@ if (holdsAdmin) {
     <div class="flex items-start justify-between gap-4 mb-5 sm:mb-8">
       <div class="min-w-0">
         <h1 class="text-2xl sm:text-3xl font-bold">Members' area</h1>
-        <p class="text-gray-500 mt-1">Welcome back, {principal.display_name}</p>
+        <p class="text-gray-500 mt-1">Welcome back, {login.name}</p>
         <p class="text-gray-400 text-sm mt-0.5 [overflow-wrap:anywhere]">Signed in as {user.email}</p>
       </div>
       <form method="POST" class="hidden sm:block">

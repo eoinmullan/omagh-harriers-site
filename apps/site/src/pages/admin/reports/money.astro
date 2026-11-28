@@ -1,4 +1,5 @@
 ---
+import { loginName, type RecorderLogin } from '../../../lib/auth/whose';
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 import ReportRangeForm from '../../../components/admin/ReportRangeForm.astro';
 import ReportSwitch from '../../../components/admin/ReportSwitch.astro';
@@ -30,7 +31,7 @@ if ('range' in request) {
     everyRow((from, to) =>
       adminClient
         .from('credit_transactions')
-        .select('id, type, amount_pence, household:principals!principal_id(display_name), recorder:principals!created_by(display_name), session:session_id!inner(starts_at, group:group_id(name))')
+        .select('id, type, amount_pence, household:principals!principal_id(display_name), recorder:logins!created_by(person_name, member:member_id(first_name, surname), household:principal_id(display_name)), session:session_id!inner(starts_at, group:group_id(name))')
         .in('type', MONEY_TYPES)
         .gte('session.starts_at', fromInstant)
         .lt('session.starts_at', untilInstant)
@@ -41,7 +42,7 @@ if ('range' in request) {
     everyRow((from, to) =>
       adminClient
         .from('credit_transactions')
-        .select('id, type, amount_pence, created_at, household:principals!principal_id(display_name), recorder:principals!created_by(display_name)')
+        .select('id, type, amount_pence, created_at, household:principals!principal_id(display_name), recorder:logins!created_by(person_name, member:member_id(first_name, surname), household:principal_id(display_name))')
         .in('type', MONEY_TYPES)
         .is('session_id', null)
         .gte('created_at', fromInstant)
@@ -53,7 +54,7 @@ if ('range' in request) {
     everyRow((from, to) =>
       adminClient
         .from('attendance')
-        .select('id, amount_paid_pence, guest:guest_id(first_name, surname), recorder:recorded_by(display_name), session:session_id!inner(starts_at, group:group_id(name))')
+        .select('id, amount_paid_pence, guest:guest_id(first_name, surname), recorder:logins!recorded_by(person_name, member:member_id(first_name, surname), household:principal_id(display_name)), session:session_id!inner(starts_at, group:group_id(name))')
         .not('guest_id', 'is', null)
         .not('amount_paid_pence', 'is', null)
         .gte('session.starts_at', fromInstant)
@@ -69,15 +70,15 @@ if ('range' in request) {
     type: CreditTransactionType;
     amount_pence: number;
     household: Named;
-    recorder: Named;
+    recorder: RecorderLogin | null;
     session: { starts_at: string; group: { name: string } | null };
   };
-  type AwayRow = { id: string; type: CreditTransactionType; amount_pence: number; created_at: string; household: Named; recorder: Named };
+  type AwayRow = { id: string; type: CreditTransactionType; amount_pence: number; created_at: string; household: Named; recorder: RecorderLogin | null };
   type GuestRow = {
     id: string;
     amount_paid_pence: number | null;
     guest: { first_name: string; surname: string } | null;
-    recorder: Named;
+    recorder: RecorderLogin | null;
     session: { starts_at: string; group: { name: string } | null };
   };
 
@@ -87,19 +88,19 @@ if ('range' in request) {
     ...(atSessions satisfies AtSessionRow[]).flatMap((row) => {
       const kind = ledgerMoneyKind(row.type, true);
       return kind
-        ? [{ kind, amountPence: row.amount_pence, recordedBy: row.recorder?.display_name ?? null, on: row.session.starts_at, household: row.household?.display_name ?? '', session: sessionLabel(row.session) }]
+        ? [{ kind, amountPence: row.amount_pence, recordedBy: (row.recorder ? loginName(row.recorder) : null), on: row.session.starts_at, household: row.household?.display_name ?? '', session: sessionLabel(row.session) }]
         : [];
     }),
     ...(awayFromTraining satisfies AwayRow[]).flatMap((row) => {
       const kind = ledgerMoneyKind(row.type, false);
       return kind
-        ? [{ kind, amountPence: row.amount_pence, recordedBy: row.recorder?.display_name ?? null, on: row.created_at, household: row.household?.display_name ?? '', session: '' }]
+        ? [{ kind, amountPence: row.amount_pence, recordedBy: (row.recorder ? loginName(row.recorder) : null), on: row.created_at, household: row.household?.display_name ?? '', session: '' }]
         : [];
     }),
     ...(guests satisfies GuestRow[]).map((row) => ({
       kind: 'guest payments' as const,
       amountPence: row.amount_paid_pence ?? 0,
-      recordedBy: row.recorder?.display_name ?? null,
+      recordedBy: (row.recorder ? loginName(row.recorder) : null),
       on: row.session.starts_at,
       household: row.guest ? `${row.guest.first_name} ${row.guest.surname} (guest)` : 'Guest',
       session: sessionLabel(row.session),

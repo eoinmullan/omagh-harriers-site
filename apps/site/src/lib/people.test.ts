@@ -5,6 +5,8 @@ import {
   isJunior,
   planDisplayName,
   planFreeTraining,
+  contactEmailOf,
+  describeMembers,
   planHousehold,
   planMember,
   planMemberEdit,
@@ -117,17 +119,20 @@ describe('planMemberEdit', () => {
 });
 
 describe('planHousehold', () => {
-  it('turns the form into a manual member household, email lower-cased', () => {
+  it("turns the form into a household and a login that's the person's own, email lower-cased", () => {
     const plan = planHousehold({ email: ' Mary.Kelly@Example.com ', displayName: ' Mary Kelly ' });
 
     expect(plan).toEqual({
-      row: { email: 'mary.kelly@example.com', display_name: 'Mary Kelly', source: 'manual', role: 'member' },
+      rows: {
+        household: { display_name: 'Mary Kelly', source: 'manual' },
+        login: { email: 'mary.kelly@example.com', person_name: 'Mary Kelly', source: 'manual' },
+      },
     });
   });
 
   it('needs an email address that looks like one', () => {
     expect(problemOf(planHousehold({ email: '', displayName: 'Mary Kelly' }))).toBe(
-      "Enter the household's email address.",
+      'Enter the email address they’ll sign in with.',
     );
     expect(problemOf(planHousehold({ email: 'mary at example', displayName: 'Mary Kelly' }))).toBe(
       "That doesn't look like an email address.",
@@ -199,5 +204,41 @@ describe('isJunior', () => {
 
   it('counts a member as an adult from their eighteenth birthday', () => {
     expect(isJunior('2008-11-20', TODAY)).toBe(false);
+  });
+});
+
+describe('contactEmailOf', () => {
+  const logins = [
+    { principal_id: 'h-1', email: 'aoife@work.com', source: 'manual' },
+    { principal_id: 'h-1', email: 'kellys@gmail.com', source: 'klubfunder' },
+    { principal_id: 'h-2', email: 'pat@example.com', source: 'manual' },
+  ];
+
+  it("gives a Klubfunder household its Klubfunder login's email, not one added for a person", () => {
+    expect(contactEmailOf({ id: 'h-1', source: 'klubfunder' }, logins)).toBe('kellys@gmail.com');
+  });
+
+  it("gives a household added by hand its own login's email", () => {
+    expect(contactEmailOf({ id: 'h-2', source: 'manual' }, logins)).toBe('pat@example.com');
+  });
+
+  it('gives nothing for a household with no login', () => {
+    expect(contactEmailOf({ id: 'h-3', source: 'manual' }, logins)).toBe('');
+  });
+});
+
+describe('describeMembers', () => {
+  it('says when there are none', () => {
+    expect(describeMembers([])).toBe('No members');
+  });
+
+  it('names one, two and three', () => {
+    expect(describeMembers(['Aoife'])).toBe('Aoife');
+    expect(describeMembers(['Aoife', 'Niall'])).toBe('Aoife and Niall');
+    expect(describeMembers(['Aoife', 'Ciarán', 'Niall'])).toBe('Aoife, Ciarán and Niall');
+  });
+
+  it('counts the rest of a large household', () => {
+    expect(describeMembers(['A', 'B', 'C', 'D', 'E'])).toBe('A, B, C and 2 more');
   });
 });

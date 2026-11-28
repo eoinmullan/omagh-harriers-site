@@ -32,12 +32,20 @@ CREATE TEMP TABLE zz_sessions ON COMMIT DROP AS
   WHERE group_id IN (SELECT id FROM zz_groups) OR note LIKE 'ZZ %';
 
 CREATE TEMP TABLE zz_principals ON COMMIT DROP AS
-  SELECT id, auth_user_id FROM public.principals
+  SELECT id FROM public.principals
   WHERE display_name LIKE 'ZZ %' AND source = 'manual';
 
 CREATE TEMP TABLE zz_members ON COMMIT DROP AS
   SELECT id FROM public.members
   WHERE principal_id IN (SELECT id FROM zz_principals) OR surname LIKE 'ZZ-%';
+
+-- Every login into a ZZ household, and any login named for a ZZ member or a
+-- ZZ person, wherever it signs in (0028).
+CREATE TEMP TABLE zz_logins ON COMMIT DROP AS
+  SELECT id, auth_user_id FROM public.logins
+  WHERE principal_id IN (SELECT id FROM zz_principals)
+     OR member_id IN (SELECT id FROM zz_members)
+     OR person_name LIKE 'ZZ %';
 
 CREATE TEMP TABLE zz_guests ON COMMIT DROP AS
   SELECT id FROM public.guests WHERE surname LIKE 'ZZ-%';
@@ -60,7 +68,7 @@ CREATE TEMP TABLE zz_attendance ON COMMIT DROP AS
 CREATE TEMP TABLE zz_openings ON COMMIT DROP AS
 SELECT id FROM public.emergency_contact_openings
 WHERE member_id IN (SELECT id FROM zz_members)
-   OR opened_by IN (SELECT id FROM zz_principals);
+   OR opened_by IN (SELECT id FROM zz_logins);
 
 CREATE TEMP TABLE zz_counts ON COMMIT DROP AS
 SELECT format(
@@ -74,7 +82,7 @@ SELECT format(
   (SELECT count(*) FROM zz_ledger),
   (SELECT count(*) FROM zz_attendance),
   (SELECT count(*) FROM zz_ledger WHERE principal_id NOT IN (SELECT id FROM zz_principals)),
-  (SELECT count(*) FROM zz_principals WHERE auth_user_id IS NOT NULL),
+  (SELECT count(*) FROM zz_logins),
   (SELECT count(*) FROM zz_openings)
 ) AS removed;
 
@@ -90,9 +98,10 @@ DELETE FROM public.training_sessions WHERE id IN (SELECT id FROM zz_sessions);
 -- member_groups go with their member or squad (ON DELETE CASCADE).
 DELETE FROM public.groups WHERE id IN (SELECT id FROM zz_groups);
 DELETE FROM public.guests WHERE id IN (SELECT id FROM zz_guests);
+DELETE FROM public.logins WHERE id IN (SELECT id FROM zz_logins);
 DELETE FROM public.members WHERE id IN (SELECT id FROM zz_members);
 DELETE FROM public.principals WHERE id IN (SELECT id FROM zz_principals);
-DELETE FROM auth.users WHERE id IN (SELECT auth_user_id FROM zz_principals WHERE auth_user_id IS NOT NULL);
+DELETE FROM auth.users WHERE id IN (SELECT auth_user_id FROM zz_logins WHERE auth_user_id IS NOT NULL);
 
 ALTER TABLE public.credit_transactions ENABLE TRIGGER credit_transactions_append_only;
 ALTER TABLE public.attendance ENABLE TRIGGER attendance_keeps_its_money;

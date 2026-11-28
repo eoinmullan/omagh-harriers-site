@@ -51,18 +51,29 @@ export function planMemberEdit(
   return { update: { ...person.columns, status: request.status } };
 }
 
+// A household added by hand, for somebody Klubfunder doesn't list: usually a
+// volunteer who isn't a member. Its login is that person's own, so it carries
+// their name (Phase 12) and can be given access.
 export function planHousehold(request: {
   email: string;
   displayName: string;
-}): Plan<'row', { email: string; display_name: string; source: 'manual'; role: 'member' }> {
+}): Plan<
+  'rows',
+  { household: { display_name: string; source: 'manual' }; login: { email: string; person_name: string; source: 'manual' } }
+> {
   const email = request.email.trim().toLowerCase();
-  if (!email) return { problem: "Enter the household's email address." };
+  if (!email) return { problem: 'Enter the email address they’ll sign in with.' };
   if (!LOOKS_LIKE_EMAIL.test(email)) return { problem: "That doesn't look like an email address." };
 
   const name = planDisplayName(request.displayName);
   if ('problem' in name) return name;
 
-  return { row: { email, display_name: name.displayName, source: 'manual', role: 'member' } };
+  return {
+    rows: {
+      household: { display_name: name.displayName, source: 'manual' },
+      login: { email, person_name: name.displayName, source: 'manual' },
+    },
+  };
 }
 
 export const FREE_TRAINING_REASON_MAX = 60;
@@ -148,4 +159,29 @@ export function ageOn(dateOfBirth: string, today: string): number {
 
 export function isJunior(dateOfBirth: string, today: string): boolean {
   return ageOn(dateOfBirth, today) < ADULT_AGE;
+}
+
+/**
+ * The email a household is reached at: its own login's, the Klubfunder one
+ * for a household from Klubfunder. A login the superuser added for one person
+ * isn't the household's contact.
+ */
+export function contactEmailOf(
+  household: { id: string; source: string },
+  logins: readonly { principal_id: string; email: string; source: string }[],
+): string {
+  const own = logins.filter((login) => login.principal_id === household.id);
+  return (own.find((login) => login.source === household.source) ?? own[0])?.email ?? '';
+}
+
+const NAMES_SHOWN = 4;
+
+/** A household's members by first name, for one line of a list. */
+export function describeMembers(firstNames: readonly string[]): string {
+  if (firstNames.length === 0) return 'No members';
+  if (firstNames.length === 1) return firstNames[0]!;
+  if (firstNames.length > NAMES_SHOWN) {
+    return `${firstNames.slice(0, NAMES_SHOWN - 1).join(', ')} and ${firstNames.length - (NAMES_SHOWN - 1)} more`;
+  }
+  return `${firstNames.slice(0, -1).join(', ')} and ${firstNames[firstNames.length - 1]}`;
 }

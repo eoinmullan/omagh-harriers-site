@@ -86,12 +86,12 @@ export function SessionPicker({ authUserId, outbox }: { authUserId: string; outb
       void supabase.auth.getSession().then(async ({ data: auth }) => {
         const authUserId = auth.session?.user.id;
         if (!authUserId) return;
-        const { data: principal } = await supabase
-          .from('principals')
+        const { data: login } = await supabase
+          .from('logins')
           .select('id')
           .eq('auth_user_id', authUserId)
           .maybeSingle();
-        setActorId(principal?.id ?? '');
+        setActorId(login?.id ?? '');
       });
 
       const { data, error } = await supabase

@@ -1,10 +1,15 @@
 ---
+import { loginName, type RecorderLogin } from '../../../lib/auth/whose';
+import { newFormId } from '../../../lib/http/form-id';
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 import { nudgeTheRegistrarApp } from '../../../lib/training/admin-nudge';
 import { createSupabaseAdminClientFromLocals } from '../../../lib/supabase/admin';
 import { planDisplayName } from '../../../lib/people';
 import { redirectAfterPost, takeFlash } from '../../../lib/http/after-post';
-import { assignableRoles, EMERGENCY_ACCESS_DESCRIPTION, EMERGENCY_REASON_MAX, planEmergencyAccess, planRoleChange, ROLE_DESCRIPTIONS, shownRole } from '../../../lib/auth/roles';
+import { holdsOf } from '../../../lib/auth/roles';
+import { isOnePersons, planNewLogin, planWhose, whoseLogin } from '../../../lib/auth/whose';
+import { loginFor } from '../../../lib/auth/logins';
+import { contactEmailOf } from '../../../lib/people';
 import { formatBalance, formatPounds } from '../../../lib/credits/money';
 import { householdHistory } from '../../../lib/credits/history';
 import Statement from '../../../components/Statement.astro';
@@ -31,21 +36,42 @@ import DangerZone from '../../../components/admin/DangerZone.astro';
 import DangerAction from '../../../components/admin/DangerAction.astro';
 
 // One page per household, because a household is one thing an admin holds in
-// their head: a name, the people in it, a role and a balance. It used to be
-// two, and "has Jack Kelly's mum paid?" found the money on one screen and the
-// email to chase her on the other.
+// their head: a name, the people in it and a balance. It used to be two, and
+// "has Jack Kelly's mum paid?" found the money on one screen and the email to
+// chase her on the other. Since Phase 12 what somebody can open lives on
+// their own page; the superuser alone sees the logins into the household.
 
 const { id } = Astro.params;
 if (!id) return Astro.redirect('/admin/households');
 const householdId = id;
 
-const { principal: actingPrincipal } = whoIsSignedIn(Astro.locals);
+const { login: actingLogin } = whoIsSignedIn(Astro.locals);
 
 const adminClient = createSupabaseAdminClientFromLocals(Astro.locals);
 
 
-const isSuperuser = actingPrincipal.role === 'superuser';
-const offeredRoles = assignableRoles(actingPrincipal.role);
+const isSuperuser = actingLogin.role === 'superuser';
+
+const BAN_FOR_GOOD = '876000h';
+
+async function loadLogins(principalId: string) {
+  return orThrow(await adminClient
+    .from('logins')
+    .select('id, principal_id, email, auth_user_id, member_id, person_name, role, registers_runners, opens_emergency_contacts, is_active, source, terms_accepted_at')
+    .eq('principal_id', principalId)
+    .order('created_at')) ?? [];
+}
+
+async function setLoginActive(login: { id: string; auth_user_id: string | null }, active: boolean) {
+  if (login.auth_user_id) {
+    const { error } = await adminClient.auth.admin.updateUserById(login.auth_user_id, {
+      ban_duration: active ? 'none' : BAN_FOR_GOOD,
+    });
+    if (error) return error.message;
+  }
+  const { error } = await adminClient.from('logins').update({ is_active: active }).eq('id', login.id);
+  return error?.message;
+}
 
 async function loadBalancePence(principalId: string): Promise<number> {
   const data = orThrow(await adminClient
@@ -91,11 +117,15 @@ async function loadMembers(principalId: string) {
 type Outcome = { error: string } | { success: string };
 type Field = (name: string) => string;
 
-const IDENTITY_ACTIONS = ['update_name', 'set_role', 'deactivate', 'reactivate'];
+const SITE_ACTIONS = ['update_name', 'deactivate', 'reactivate', 'add_login', 'login_whose', 'login_active'];
 
-async function changeIdentity(action: string, field: Field): Promise<Outcome> {
+async function changeSiteRecords(action: string, field: Field): Promise<Outcome> {
   if (!isSuperuser) {
-    return { error: 'A name, access or account status can’t be changed from this login.' };
+    return { error: 'A name, a login or account status can’t be changed from this login.' };
+  }
+
+  if (action === 'add_login' || action === 'login_whose' || action === 'login_active') {
+    return changeLogins(action, field);
   }
 
   if (action === 'update_name') {
@@ -110,45 +140,20 @@ async function changeIdentity(action: string, field: Field): Promise<Outcome> {
     return error ? { error: error.message } : { success: 'Display name updated.' };
   }
 
-  if (action === 'set_role') {
-    const target = orThrow(await adminClient
-      .from('principals')
-      .select('role')
-      .eq('id', householdId)
-      .maybeSingle());
-
-    const change = target
-      ? planRoleChange({
-          actingRole: actingPrincipal!.role,
-          actingPrincipalId: actingPrincipal!.id,
-          targetPrincipalId: householdId,
-          currentRole: target.role,
-          requestedRole: field('role'),
-        })
-      : { problem: 'That household no longer exists.' };
-
-    if ('problem' in change) return { error: change.problem };
-
-    const { error } = await adminClient
-      .from('principals')
-      .update({ role: change.role })
-      .eq('id', householdId);
-
-    return error ? { error: error.message } : { success: `Role updated to ${change.role}.` };
-  }
-
+  // Deactivating stops every login into the household, as a lapse in
+  // Klubfunder does. Reactivating opens only the household's own login: the
+  // ones added for one person stay shut until somebody opens each.
   const becomingActive = action === 'reactivate';
+  const household = orThrow(await adminClient.from('principals').select('id, source').eq('id', householdId).maybeSingle());
+  if (!household) return { error: 'That household no longer exists.' };
 
-  const target = orThrow(await adminClient
-    .from('principals')
-    .select('auth_user_id')
-    .eq('id', householdId)
-    .maybeSingle());
-
-  if (target?.auth_user_id) {
-    await adminClient.auth.admin.updateUserById(target.auth_user_id, {
-      ban_duration: becomingActive ? 'none' : '876000h',
-    });
+  const logins = await loadLogins(householdId);
+  const affected = becomingActive
+    ? logins.filter((login) => login.email === contactEmailOf(household, logins))
+    : logins.filter((login) => login.is_active);
+  for (const login of affected) {
+    const failed = await setLoginActive(login, becomingActive);
+    if (failed) return { error: failed };
   }
 
   const { error } = await adminClient
@@ -157,7 +162,68 @@ async function changeIdentity(action: string, field: Field): Promise<Outcome> {
     .eq('id', householdId);
 
   if (error) return { error: error.message };
-  return { success: becomingActive ? 'Household reactivated.' : 'Household deactivated.' };
+  return { success: becomingActive ? 'Household reactivated.' : 'Household deactivated. Nobody can sign in to it.' };
+}
+
+async function changeLogins(action: string, field: Field): Promise<Outcome> {
+  const [logins, members] = await Promise.all([loadLogins(householdId), loadMembers(householdId)]);
+  const householdMemberIds = members.filter((m) => m.is_active).map((m) => m.id);
+
+  if (action === 'add_login') {
+    const plan = planNewLogin({
+      householdId,
+      email: field('email'),
+      choice: field('whose'),
+      personName: field('person_name'),
+      householdMemberIds,
+      membersWithALogin: (orThrow(await adminClient.from('logins').select('member_id').in('member_id', householdMemberIds)) ?? [])
+        .flatMap((row) => (row.member_id ? [row.member_id] : [])),
+    });
+    if ('problem' in plan) return { error: plan.problem };
+
+    const taken = orThrow(await adminClient.from('logins').select('id').eq('email', plan.insert.email).maybeSingle());
+    if (taken) return { error: `${plan.insert.email} already signs in to a household.` };
+
+    try {
+      const authUser = await loginFor(adminClient.auth.admin, plan.insert.email);
+      const id = field('form_id') || crypto.randomUUID();
+      const { error } = await adminClient
+        .from('logins')
+        .upsert({ id, ...plan.insert, auth_user_id: authUser.id }, { onConflict: 'id', ignoreDuplicates: true });
+      if (error) {
+        if (authUser.created) await adminClient.auth.admin.deleteUser(authUser.id);
+        return { error: error.message };
+      }
+    } catch (e) {
+      return { error: e instanceof Error ? e.message : String(e) };
+    }
+    return { success: `${plan.insert.email} can sign in to this household.` };
+  }
+
+  const login = logins.find((candidate) => candidate.id === field('login_id'));
+  if (!login) return { error: 'That login is no longer on this household.' };
+
+  if (action === 'login_active') {
+    const active = field('active') === 'yes';
+    if (!active && login.id === actingLogin.id) return { error: 'That’s the login you’re using. Ask another superuser.' };
+    const failed = await setLoginActive(login, active);
+    if (failed) return { error: failed };
+    return { success: active ? `${login.email} can sign in again.` : `${login.email} can no longer sign in.` };
+  }
+
+  const whose = planWhose({
+    choice: field('whose'),
+    personName: field('person_name'),
+    householdMemberIds,
+    membersWithAnotherLogin: (orThrow(
+      await adminClient.from('logins').select('member_id').in('member_id', householdMemberIds).neq('id', login.id),
+    ) ?? []).flatMap((row) => (row.member_id ? [row.member_id] : [])),
+    holdsAccess: login.role !== 'member' || login.registers_runners || login.opens_emergency_contacts,
+  });
+  if ('problem' in whose) return { error: whose.problem };
+
+  const { error } = await adminClient.from('logins').update(whose).eq('id', login.id);
+  return error ? { error: error.message } : { success: `Saved whose ${login.email} is.` };
 }
 
 async function recordLedgerEntry(action: string, field: Field): Promise<Outcome> {
@@ -168,7 +234,7 @@ async function recordLedgerEntry(action: string, field: Field): Promise<Outcome>
     household,
     amount: field('amount'),
     note: field('note'),
-    recordedBy: actingPrincipal!.id,
+    recordedBy: actingLogin.id,
     idempotencyKey: field('idempotency_key'),
   };
 
@@ -216,27 +282,6 @@ async function recordLedgerEntry(action: string, field: Field): Promise<Outcome>
   return { error: insertError.message };
 }
 
-// What was typed into the Emergency contacts form, so a refusal keeps it.
-let typedEmergencyAccess: { opens: boolean; reason: string } | undefined;
-
-async function changeEmergencyAccess(field: Field): Promise<Outcome> {
-  typedEmergencyAccess = { opens: field('opens_emergency_contacts') === 'yes', reason: field('emergency_contacts_reason') };
-  const change = planEmergencyAccess({ choice: field('opens_emergency_contacts'), reason: field('emergency_contacts_reason') });
-  if ('problem' in change) return { error: change.problem };
-
-  const { error } = await adminClient
-    .from('principals')
-    .update(change.update)
-    .eq('id', householdId);
-
-  if (error) return { error: error.message };
-  return {
-    success: change.update.opens_emergency_contacts
-      ? 'They can open Emergency contacts, from their next sign-in or within the hour.'
-      : 'They can no longer open Emergency contacts. Their phone deletes its copy the next time it opens the section.',
-  };
-}
-
 let outcome: Outcome | undefined;
 // So a failed form reopens the dialog it came from.
 let postedAction = '';
@@ -247,11 +292,7 @@ if (Astro.request.method === 'POST') {
   const action = field('action');
   postedAction = action;
 
-  outcome = IDENTITY_ACTIONS.includes(action)
-    ? await changeIdentity(action, field)
-    : action === 'emergency_access'
-      ? await changeEmergencyAccess(field)
-      : await recordLedgerEntry(action, field);
+  outcome = SITE_ACTIONS.includes(action) ? await changeSiteRecords(action, field) : await recordLedgerEntry(action, field);
 }
 
 const error = outcome && 'error' in outcome ? outcome.error : null;
@@ -276,17 +317,34 @@ if (!principal) return Astro.redirect('/admin/households');
 
 const balancePence = await loadBalancePence(householdId);
 const members = await loadMembers(householdId);
+const logins = await loadLogins(householdId);
+const contactEmail = contactEmailOf(principal, logins);
+const loginOfMember = new Map(logins.flatMap((login) => (login.member_id && login.is_active ? [[login.member_id, login] as const] : [])));
+const activeMembers = members.filter((m) => m.is_active);
+const memberName = (memberId: string) => {
+  const m = members.find((candidate) => candidate.id === memberId);
+  return m ? `${m.first_name} ${m.surname}` : 'A former member';
+};
+function describeWhose(login: (typeof logins)[number]): string {
+  const whose = whoseLogin(login);
+  if (whose.kind === 'member') return memberName(whose.memberId);
+  if (whose.kind === 'person') return `${whose.name}, not a member`;
+  return 'Shared';
+}
+const addLoginFormId = newFormId();
+const radioClass =
+  'flex items-start gap-3 border border-gray-200 rounded-md px-3 py-2.5 min-h-11 cursor-pointer has-[:checked]:border-gray-900 has-[:checked]:bg-gray-50';
 
 const otherHouseholds = orThrow(await adminClient
   .from('principals')
-  .select('id, email, display_name')
+  .select('id, display_name')
   .neq('id', householdId)
   .order('display_name'));
 
 const rows = orThrow(await adminClient
   .from('credit_transactions')
   .select(
-    'id, type, amount_pence, notes, created_at, recorder:principals!created_by(display_name), member:member_id(first_name, surname), session:session_id(starts_at, group:group_id(name)), counterparty:principals!counterparty_principal_id(display_name)',
+    'id, type, amount_pence, notes, created_at, recorder:logins!created_by(person_name, member:member_id(first_name, surname), household:principal_id(display_name)), member:member_id(first_name, surname), session:session_id(starts_at, group:group_id(name)), counterparty:principals!counterparty_principal_id(display_name)',
   )
   .eq('principal_id', householdId)
   .order('created_at', { ascending: false }));
@@ -297,7 +355,7 @@ type LedgerRow = {
   amount_pence: number;
   notes: string | null;
   created_at: string;
-  recorder: { display_name: string } | null;
+  recorder: RecorderLogin | null;
   member: { first_name: string; surname: string } | null;
   session: { starts_at: string; group: { name: string } | null } | null;
   counterparty: { display_name: string } | null;
@@ -314,7 +372,7 @@ const history = householdHistory({
       type: row.type,
       amountPence: row.amount_pence,
       notes: row.notes,
-      recordedBy: row.recorder?.display_name ?? null,
+      recordedBy: (row.recorder ? loginName(row.recorder) : null),
       memberName: row.member ? `${row.member.first_name} ${row.member.surname}` : null,
       sessionStartsAt: row.session?.starts_at ?? null,
       sessionSquad: row.session?.group?.name ?? null,
@@ -339,18 +397,13 @@ function formatDob(dob: string): string {
 // Which dialog a failed form came from, so it opens again with the reason.
 const DIALOG_FOR_ACTION: Record<string, string> = {
   update_name: 'rename-household',
-  set_role: 'change-access',
-  emergency_access: 'emergency-access',
+  add_login: 'add-login',
   cash: 'record-cash',
   adjust: 'adjust-balance',
   transfer: 'transfer-balance',
 };
 const reopenDialog = error ? DIALOG_FOR_ACTION[postedAction] : undefined;
 
-const emergencyForm = typedEmergencyAccess ?? {
-  opens: principal.opens_emergency_contacts,
-  reason: principal.emergency_contacts_reason ?? '',
-};
 ---
 
 <AdminLayout section="households" title={principal.display_name} breadcrumb={[{ label: 'Households', href: '/admin/households' }, { label: principal.display_name }]}>
@@ -358,16 +411,15 @@ const emergencyForm = typedEmergencyAccess ?? {
 
   <RecordHeader title={principal.display_name}>
     <Fragment slot="pills">
-      <AccessPills role={principal.role} viewer={actingPrincipal.role} opensEmergencyContacts={principal.opens_emergency_contacts} />
       {principal.is_active ? <Pill tone="green">Active</Pill> : <Pill tone="gray">Inactive</Pill>}
     </Fragment>
-    <p>{principal.email}</p>
+    {contactEmail && <p>{contactEmail}</p>}
     <Fragment slot="actions">
       <button type="button" data-open-dialog="record-cash" class="btn btn-primary btn-sm">Record cash</button>
       <a href="#credit" class="btn btn-secondary btn-sm">Statement</a>
     </Fragment>
     <Fragment slot="figures">
-      <Figure label="Members" value={members.filter((m) => m.is_active).length} />
+      <Figure label="Members" value={activeMembers.length} />
       <Figure label="Balance" value={formatBalance(balancePence)} tone={balancePence < 0 ? 'danger' : 'default'} />
     </Fragment>
     {!principal.is_active && (
@@ -385,36 +437,8 @@ const emergencyForm = typedEmergencyAccess ?? {
           <button slot="action" type="button" data-open-dialog="rename-household" class="btn-link text-sm">Change</button>
         )}
       </SummaryRow>
-      <SummaryRow label="Email">{principal.email}</SummaryRow>
-      <SummaryRow label="Access">
-        <span class="inline-flex flex-wrap items-center gap-2">
-          {/* The role alone: Emergency contacts has its own row below. */}
-          <AccessPills role={principal.role} viewer={actingPrincipal.role} />
-          <span class="text-gray-600">{ROLE_DESCRIPTIONS[shownRole(principal.role, actingPrincipal.role)]}</span>
-        </span>
-        {isSuperuser && (
-          <button slot="action" type="button" data-open-dialog="change-access" class="btn-link text-sm">Change</button>
-        )}
-      </SummaryRow>
-      <SummaryRow label="Emergency contacts">
-        {principal.opens_emergency_contacts ? (
-          <>
-            Can open them
-            {principal.emergency_contacts_reason ? (
-              <span class="text-gray-500"> · {principal.emergency_contacts_reason}</span>
-            ) : (
-              <span class="text-amber-700"> · no reason given yet</span>
-            )}
-          </>
-        ) : (
-          'No'
-        )}
-        <button slot="action" type="button" data-open-dialog="emergency-access" class="btn-link text-sm">Change</button>
-      </SummaryRow>
+      <SummaryRow label="Contact email">{contactEmail || <span class="text-gray-400">None</span>}</SummaryRow>
       <SummaryRow label="Source">{principal.source}</SummaryRow>
-      <SummaryRow label="Terms accepted">
-        {principal.terms_accepted_at ? new Date(principal.terms_accepted_at).toLocaleDateString('en-GB') : 'Not yet'}
-      </SummaryRow>
       <SummaryRow label="Status">
         {principal.is_active ? 'Active: can sign in' : 'Inactive: cannot sign in'}
         {isSuperuser && !principal.is_active && (
@@ -443,8 +467,11 @@ const emergencyForm = typedEmergencyAccess ?? {
           {members.map((m) => (
             <tr data-href={`/admin/members/${m.id}`} class:list={[!m.is_active && 'is-muted']}>
               <td class="cell-primary">
-                <a href={`/admin/members/${m.id}`} class="row-link">{m.first_name} {m.surname}</a>
-                {m.trains_free && <Pill tone="amber">Trains free</Pill>}
+                <span class="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <a href={`/admin/members/${m.id}`} class="row-link">{m.first_name} {m.surname}</a>
+                  {m.trains_free && <Pill tone="amber">Trains free</Pill>}
+                  {loginOfMember.get(m.id) && <AccessPills holds={holdsOf(loginOfMember.get(m.id)!)} viewer={actingLogin.role} />}
+                </span>
               </td>
               <td class="mobile-only cell-secondary">{formatDob(m.date_of_birth)}{m.gender && ` · ${m.gender}`}</td>
               <td class="mobile-only cell-trailing">{m.status !== 'paid' && <Pill tone="gray">Lapsed</Pill>}</td>
@@ -487,11 +514,53 @@ const emergencyForm = typedEmergencyAccess ?? {
     </p>
   </Section>
 
+  {isSuperuser && (
+    <Section title="Logins" count={logins.length} description="Each email that signs in to this household. Only you see this.">
+      <button slot="actions" type="button" data-open-dialog="add-login" class="btn btn-secondary btn-sm">Add a login</button>
+      <ResourceTable>
+        <thead>
+          <tr>
+            <th>Email</th>
+            <th>Whose</th>
+            <th>Terms</th>
+            <th>Status</th>
+            <th><span class="sr-only">Change</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {logins.map((login) => (
+            <tr class:list={[!login.is_active && 'is-muted']}>
+              <td class="cell-primary">
+                <span class="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <span class="font-medium [overflow-wrap:anywhere]">{login.email}</span>
+                  <AccessPills holds={holdsOf(login)} viewer={actingLogin.role} />
+                </span>
+              </td>
+              <td class="mobile-only cell-secondary">
+                {!login.is_active && 'Can’t sign in · '}{describeWhose(login)}{login.source === 'klubfunder' && ' · Klubfunder'}
+              </td>
+              <td class="text-gray-600">{describeWhose(login)}{login.source === 'klubfunder' && <span class="text-gray-400"> · Klubfunder</span>}</td>
+              <td class="text-gray-600">{login.terms_accepted_at ? new Date(login.terms_accepted_at).toLocaleDateString('en-GB') : 'Not yet'}</td>
+              <td>{login.is_active ? <Pill tone="green">Can sign in</Pill> : <Pill tone="gray">Can’t sign in</Pill>}</td>
+              <td class="cell-trailing text-right">
+                <button type="button" data-open-dialog={`login-${login.id}`} class="btn-link text-sm">Change</button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </ResourceTable>
+      <p class="text-xs text-gray-500 mt-2">
+        A login is shared unless it says whose it is. Access goes only on a login that's one person's, and is given on
+        their member page.
+      </p>
+    </Section>
+  )}
+
   {isSuperuser && principal.is_active && (
     <DangerZone>
       <DangerAction
         title="Deactivate this household"
-        description="They can no longer sign in. Their members, balance and history are kept, and it can be reactivated."
+        description="Nobody can sign in to it, with any of its logins. Its members, balance and history are kept, and it can be reactivated."
       >
         <form method="POST">
           <input type="hidden" name="action" value="deactivate" />
@@ -552,7 +621,7 @@ const emergencyForm = typedEmergencyAccess ?? {
         <select id="transfer-target" name="target_id" required class="field">
           <option value="">Choose a household…</option>
           {otherHouseholds?.map((other) => (
-            <option value={other.id}>{other.display_name} ({other.email})</option>
+            <option value={other.id}>{other.display_name}</option>
           ))}
         </select>
       </div>
@@ -580,52 +649,82 @@ const emergencyForm = typedEmergencyAccess ?? {
     </FormDialog>
   )}
 
-  <FormDialog id="emergency-access" title="Emergency contacts" submitLabel="Save" error={error} reopen={reopenDialog === 'emergency-access'} wide>
-    <input type="hidden" name="action" value="emergency_access" />
-    <fieldset class="space-y-2">
-      <legend class="field-label">Can {principal.display_name} open Emergency contacts?</legend>
-      <label class="flex items-start gap-3 border border-gray-200 rounded-md px-3 py-2.5 cursor-pointer has-[:checked]:border-gray-900 has-[:checked]:bg-gray-50">
-        <input type="radio" name="opens_emergency_contacts" value="no" checked={!emergencyForm.opens} class="mt-1" />
-        <span class="block font-medium">No</span>
-      </label>
-      <label class="flex items-start gap-3 border border-gray-200 rounded-md px-3 py-2.5 cursor-pointer has-[:checked]:border-gray-900 has-[:checked]:bg-gray-50">
-        <input type="radio" name="opens_emergency_contacts" value="yes" checked={emergencyForm.opens} class="mt-1" />
-        <span>
-          <span class="block font-medium">Yes</span>
-          <span class="block text-sm text-gray-500">{EMERGENCY_ACCESS_DESCRIPTION}</span>
-        </span>
-      </label>
-    </fieldset>
-    <div class="mt-3">
-      <label class="field-label" for="emergency-contacts-reason">Why they can open them</label>
-      <input
-        id="emergency-contacts-reason"
-        type="text"
-        name="emergency_contacts_reason"
-        value={emergencyForm.reason}
-        maxlength={EMERGENCY_REASON_MAX}
-        placeholder="Coach, Juniors · Welfare officer…"
-        class="field"
-      />
-      <p class="text-xs text-gray-500 mt-1">Only somebody the committee has chosen. Taking it away clears the reason.</p>
-    </div>
-  </FormDialog>
-
   {isSuperuser && (
-    <FormDialog id="change-access" title="Change access" submitLabel="Save access" error={error} reopen={reopenDialog === 'change-access'} wide>
-      <input type="hidden" name="action" value="set_role" />
+    <FormDialog id="add-login" title="Add a login" submitLabel="Add login" error={error} reopen={reopenDialog === 'add-login'} wide>
+      <input type="hidden" name="action" value="add_login" />
+      <input type="hidden" name="form_id" value={addLoginFormId} />
+      <div>
+        <label class="field-label" for="add-login-email">The email they’ll sign in with</label>
+        <input id="add-login-email" type="email" name="email" required autocomplete="off" class="field" />
+      </div>
       <fieldset class="space-y-2">
-        <legend class="field-label">What can {principal.display_name} do?</legend>
-        {offeredRoles.map((role) => (
-          <label class="flex items-start gap-3 border border-gray-200 rounded-md px-3 py-2.5 cursor-pointer has-[:checked]:border-gray-900 has-[:checked]:bg-gray-50">
-            <input type="radio" name="role" value={role} checked={principal.role === role} class="mt-1" />
-            <span>
-              <span class="block font-medium capitalize">{role}</span>
-              <span class="block text-sm text-gray-500">{ROLE_DESCRIPTIONS[role]}</span>
-            </span>
+        <legend class="field-label">Whose login is it?</legend>
+        {activeMembers.filter((m) => !loginOfMember.has(m.id)).map((m) => (
+          <label class={radioClass}>
+            <input type="radio" name="whose" value={m.id} class="mt-1" required />
+            <span class="block font-medium">{m.first_name} {m.surname}</span>
           </label>
         ))}
+        <label class={radioClass}>
+          <input type="radio" name="whose" value="person" class="mt-1" required />
+          <span class="block font-medium">Somebody who isn’t a member</span>
+        </label>
       </fieldset>
+      <div>
+        <label class="field-label" for="add-login-name">Their name, if they aren’t a member</label>
+        <input id="add-login-name" type="text" name="person_name" class="field" />
+      </div>
+      <p class="text-xs text-gray-500">
+        They sign in to this household: the same balance, statement and members. No email is sent.
+      </p>
     </FormDialog>
   )}
+
+  {isSuperuser && logins.map((login) => (
+    <FormDialog id={`login-${login.id}`} title={login.email} submitLabel="Save whose it is" wide>
+      <input type="hidden" name="action" value="login_whose" />
+      <input type="hidden" name="login_id" value={login.id} />
+      <fieldset class="space-y-2">
+        <legend class="field-label">Whose login is it?</legend>
+        <label class={radioClass}>
+          <input type="radio" name="whose" value="shared" checked={!isOnePersons(login)} class="mt-1" />
+          <span>
+            <span class="block font-medium">Shared</span>
+            <span class="block text-sm text-gray-500">A family email. It can't hold any access.</span>
+          </span>
+        </label>
+        {activeMembers.filter((m) => !loginOfMember.has(m.id) || loginOfMember.get(m.id)!.id === login.id).map((m) => (
+          <label class={radioClass}>
+            <input type="radio" name="whose" value={m.id} checked={login.member_id === m.id} class="mt-1" />
+            <span class="block font-medium">{m.first_name} {m.surname}</span>
+          </label>
+        ))}
+        <label class={radioClass}>
+          <input type="radio" name="whose" value="person" checked={Boolean(login.person_name)} class="mt-1" />
+          <span class="block font-medium">Somebody who isn’t a member</span>
+        </label>
+      </fieldset>
+      <div>
+        <label class="field-label" for={`login-name-${login.id}`}>Their name, if they aren’t a member</label>
+        <input id={`login-name-${login.id}`} type="text" name="person_name" value={login.person_name ?? ''} class="field" />
+      </div>
+      <div class="pt-3 border-t border-gray-200 text-sm">
+        {login.id === actingLogin.id ? (
+          <p class="text-gray-500">This is the login you’re using.</p>
+        ) : (
+          <button type="submit" form={`login-active-${login.id}`} class="btn-link text-sm">
+            {login.is_active ? 'Stop this login signing in' : 'Let this login sign in again'}
+          </button>
+        )}
+      </div>
+    </FormDialog>
+  ))}
+
+  {isSuperuser && logins.map((login) => (
+    <form id={`login-active-${login.id}`} method="POST" hidden>
+      <input type="hidden" name="action" value="login_active" />
+      <input type="hidden" name="login_id" value={login.id} />
+      <input type="hidden" name="active" value={login.is_active ? 'no' : 'yes'} />
+    </form>
+  ))}
 </AdminLayout>

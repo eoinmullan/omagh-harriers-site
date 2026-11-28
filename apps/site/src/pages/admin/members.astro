@@ -18,13 +18,16 @@ import ListToolbar from '../../components/admin/ListToolbar.astro';
 import ResourceTable from '../../components/admin/ResourceTable.astro';
 import FormDialog from '../../components/admin/FormDialog.astro';
 import Pill from '../../components/admin/Pill.astro';
+import AccessPills from '../../components/admin/AccessPills.astro';
+import { accessOf, holdsOf } from '../../lib/auth/roles';
+import { peopleWhoAreNotMembers } from '../../lib/auth/not-members';
 
-const { principal: actingPrincipal } = whoIsSignedIn(Astro.locals);
+const { login: actingLogin } = whoIsSignedIn(Astro.locals);
 
 const adminClient = createSupabaseAdminClientFromLocals(Astro.locals);
 
 
-const isSuperuser = actingPrincipal.role === 'superuser';
+const isSuperuser = actingLogin.role === 'superuser';
 
 let error: string | null = null;
 let success: string | null = null;
@@ -78,9 +81,23 @@ const members = orThrow(await adminClient
 
 const principals = orThrow(await adminClient
   .from('principals')
-  .select('id, email, display_name')
+  .select('id, display_name')
   .eq('is_active', true)
   .order('display_name'));
+
+// Every active login that's one person's: a member's own, for the badges, and
+// a named one for somebody who isn't a member, who is listed after the members.
+const ownLogins = orThrow(await adminClient
+  .from('logins')
+  .select('id, principal_id, member_id, person_name, role, registers_runners, opens_emergency_contacts, emergency_contacts_reason')
+  .eq('is_active', true)
+  .or('member_id.not.is.null,person_name.not.is.null')) ?? [];
+
+const loginByMember = new Map(ownLogins.flatMap((login) => (login.member_id ? [[login.member_id, login] as const] : [])));
+const notMembers = peopleWhoAreNotMembers(ownLogins, {
+  namesById: new Map((principals ?? []).map((p) => [p.id, p.display_name])),
+  withMembers: new Set((members ?? []).filter((m) => m.is_active).map((m) => m.principal_id)),
+});
 
 const principalById = new Map(
   (principals ?? []).map((p) => [p.id, p]),
@@ -152,10 +169,12 @@ const recentlyActive = active.filter((m) => trainedRecently.has(m.id));
 // left the club, and each figure counts exactly what its filter shows.
 function tagsOf(m: { id: string; date_of_birth: string; is_active: boolean }): string {
   if (!m.is_active) return '';
+  const login = loginByMember.get(m.id);
   return [
     isJunior(m.date_of_birth, today) ? 'junior' : 'adult',
     inNoSquad.has(m.id) && 'no-squad',
     trainedRecently.has(m.id) && 'trained-recently',
+    ...(login ? accessOf(holdsOf(login)) : []),
   ]
     .filter(Boolean)
     .join(' ');
@@ -165,7 +184,7 @@ function tagsOf(m: { id: string; date_of_birth: string; is_active: boolean }): s
 <AdminLayout section="members" title="Members">
   <PageHeader
     title="Members"
-    subtitle={`${members?.length ?? 0} total · the people who train, each in a household`}
+    subtitle={`${members?.length ?? 0} members · the people who train, each in a household${notMembers.length > 0 ? ` · and ${notMembers.length} ${notMembers.length === 1 ? "volunteer who isn't a member" : "volunteers who aren't members"}` : ''}`}
     primary={isSuperuser ? { label: 'Add member', dialog: 'new-member' } : undefined}
   />
 
@@ -186,7 +205,15 @@ function tagsOf(m: { id: string; date_of_birth: string; is_active: boolean }): s
     />
   </StatTiles>
 
-  <ListToolbar list="members" placeholder="Search by name or household…" label="Search members by name, household or email" />
+  <ListToolbar list="members" placeholder="Search by name or household…" label="Search members by name, household or email">
+    <label for="members-access" class="sr-only">What they can open</label>
+    <select id="members-access" data-list-select="members" class="field sm:w-auto">
+      <option value="">Anybody</option>
+      <option value="registrar">Registration</option>
+      <option value="emergency">Emergency contacts</option>
+      <option value="admin">Admins</option>
+    </select>
+  </ListToolbar>
 
   <ResourceTable id="members" noMatches="No members match.">
     <thead>
@@ -206,13 +233,16 @@ function tagsOf(m: { id: string; date_of_birth: string; is_active: boolean }): s
         return (
           <tr
             data-href={`/admin/members/${m.id}`}
-            data-search={`${m.first_name} ${m.surname} ${p?.display_name ?? ''} ${p?.email ?? ''} ${squads.join(' ')}`.toLowerCase()}
+            data-search={`${m.first_name} ${m.surname} ${p?.display_name ?? ''} ${squads.join(' ')}`.toLowerCase()}
             data-tags={tagsOf(m)}
             class:list={[!m.is_active && 'is-muted']}
           >
             <td class="cell-primary">
-              <a href={`/admin/members/${m.id}`} class="row-link">{m.first_name} {m.surname}</a>
-              {m.trains_free && <Pill tone="amber">Trains free</Pill>}
+              <span class="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                <a href={`/admin/members/${m.id}`} class="row-link">{m.first_name} {m.surname}</a>
+                {m.trains_free && <Pill tone="amber">Trains free</Pill>}
+                {loginByMember.get(m.id) && <AccessPills holds={holdsOf(loginByMember.get(m.id)!)} viewer={actingLogin.role} />}
+              </span>
             </td>
             <td class="mobile-only cell-secondary">
               Age {ageOn(m.date_of_birth, today)}{p && ` · ${p.display_name}`}{squads.length > 0 && ` · ${squads.join(', ')}`}
@@ -232,6 +262,35 @@ function tagsOf(m: { id: string; date_of_birth: string; is_active: boolean }): s
         );
       })}
     </tbody>
+    {notMembers.length > 0 && (
+      <tbody>
+        <tr id="not-members-heading" class="list-heading">
+          <th colspan="6" scope="colgroup">Not members</th>
+        </tr>
+        {notMembers.map((person) => (
+          <tr
+            data-href={`/admin/volunteers/${person.loginId}`}
+            data-search={`${person.name} ${person.householdName ?? ''}`.toLowerCase()}
+            data-tags={['not-member', ...accessOf(person.holds)].join(' ')}
+            data-not-member
+          >
+            <td class="cell-primary">
+              <span class="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                <a href={`/admin/volunteers/${person.loginId}`} class="row-link">{person.name}</a>
+                <AccessPills holds={person.holds} viewer={actingLogin.role} />
+              </span>
+            </td>
+            <td class="mobile-only cell-secondary">Not a paid-up member{person.householdName && ` · ${person.householdName}`}</td>
+            <td class="mobile-only cell-trailing"></td>
+            <td class="text-gray-500">Not a paid-up member</td>
+            <td class="text-gray-600">{person.householdName ?? <span class="text-gray-400">—</span>}</td>
+            <td class="text-gray-400">—</td>
+            <td></td>
+            <td class="row-chevron" aria-hidden="true"></td>
+          </tr>
+        ))}
+      </tbody>
+    )}
   </ResourceTable>
   {(!members || members.length === 0) && <p class="text-gray-500 text-sm py-8 text-center">No members found.</p>}
 
@@ -244,7 +303,7 @@ function tagsOf(m: { id: string; date_of_birth: string; is_active: boolean }): s
         <select id="member-household" name="principal_id" required class="field">
           <option value="">— Select household —</option>
           {principals?.map((p) => (
-            <option value={p.id}>{p.display_name} ({p.email})</option>
+            <option value={p.id}>{p.display_name}</option>
           ))}
         </select>
       </div>
@@ -277,3 +336,15 @@ function tagsOf(m: { id: string; date_of_birth: string; is_active: boolean }): s
     </FormDialog>
   )}
 </AdminLayout>
+
+<script>
+  // The Not members heading goes when the search or a filter has hidden
+  // everybody under it. It isn't a row the list counts.
+  const heading = document.getElementById('not-members-heading');
+  const table = document.getElementById('members');
+  const followRows = () => {
+    if (heading) heading.hidden = !table?.querySelector('tr[data-not-member]:not([hidden])');
+  };
+  table?.addEventListener('list-filter', followRows);
+  followRows();
+</script>

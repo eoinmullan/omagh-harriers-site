@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { phoneStore, rememberSection } from '../../lib/app/launch';
 import { sectionsFor } from '../../lib/app/sections';
-import { mayRunASession, opensEmergencyContacts, roleClaimIsMissing, roleFromAccessToken } from '../../lib/training/registrar';
+import { runsSessions } from '../../lib/auth/roles';
+import { holdsFromAccessToken, roleClaimIsMissing } from '../../lib/training/registrar';
 import { createSupabaseBrowserClient } from '../../lib/supabase/browser';
 import { NotForYou } from './NotForYou';
 import { RolesNotArriving } from './RolesNotArriving';
@@ -52,16 +53,16 @@ export function RegistrarApp() {
     return () => subscription.unsubscribe();
   }, []);
 
-  const role = session ? roleFromAccessToken(session.access_token) : undefined;
-  const opensContacts = session ? opensEmergencyContacts(session.access_token) : false;
-  const held = useMemo(() => sectionsFor(role, opensContacts), [role, opensContacts]);
+  const holds = session ? holdsFromAccessToken(session.access_token) : undefined;
+  const mayRegister = runsSessions(holds);
+  const held = useMemo(() => sectionsFor(holds), [holds?.role, holds?.registersRunners, holds?.opensEmergencyContacts]);
 
   // The Harriers icon opens the section used last (lib/app/launch.ts).
   // Remembered once the app knows this login may register, so a member who
   // wanders in isn't sent back here.
   useEffect(() => {
-    if (mayRunASession(role)) rememberSection(phoneStore, 'registration', held.map((section) => section.key));
-  }, [role, held]);
+    if (mayRegister) rememberSection(phoneStore, 'registration', held.map((section) => section.key));
+  }, [mayRegister, held]);
 
   if (session === undefined) {
     return (
@@ -73,7 +74,7 @@ export function RegistrarApp() {
 
   if (session === null) return <SignedOut />;
 
-  if (!mayRunASession(role)) {
+  if (!mayRegister) {
     // No role at all is a broken access-token hook, not a member. Saying
     // "you're a member" would send a real registrar to an admin who'd find
     // nothing wrong.

@@ -55,6 +55,7 @@ export const tables: TableMatches = {
   emergency_contacts: true,
   groups: true,
   guests: true,
+  logins: true,
   member_groups: true,
   members: true,
   principals: true,

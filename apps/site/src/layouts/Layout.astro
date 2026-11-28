@@ -19,9 +19,9 @@ const { title, description = "Omagh Harriers AC - Running Club in Omagh, County 
 // A signed-in page under /members or /admin is a section of the club app,
 // "Harriers". Only these pages link its manifest, so adding a public page to
 // the home screen stays an ordinary bookmark.
-const principal = Astro.locals.principal;
-const appSection = principal ? sectionOfPath(Astro.url.pathname) : undefined;
-const heldSections = appSection ? sectionsFor(principal?.role, principal?.opensEmergencyContacts) : [];
+const login = Astro.locals.login;
+const appSection = login ? sectionOfPath(Astro.url.pathname) : undefined;
+const heldSections = appSection ? sectionsFor(login) : [];
 ---
 
 <!doctype html>

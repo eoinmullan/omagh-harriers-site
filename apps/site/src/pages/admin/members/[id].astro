@@ -37,9 +37,12 @@ const adminClient = createSupabaseAdminClientFromLocals(Astro.locals);
 
 const isSuperuser = actingLogin.role === 'superuser';
 
-// Their own login, if they have one (Phase 12). Access is written to it.
+// Their own login, if they have one (Phase 12). Access is written to it, and
+// its email is theirs, so it's one of their details. A household's shared
+// email isn't, and stays on the household's page.
 const loadOwnLogin = async () =>
-  orThrow(await adminClient.from('logins').select(ACCESS_LOGIN_COLUMNS).eq('member_id', id).maybeSingle()) ?? undefined;
+  orThrow(await adminClient.from('logins').select(`${ACCESS_LOGIN_COLUMNS}, email`).eq('member_id', id).maybeSingle()) ??
+  undefined;
 
 let error: string | null = null;
 let success: string | null = null;
@@ -251,6 +254,7 @@ const history = recentAttendance(
       <SummaryRow label="Athletics NI number">
         {member.athletic_association_number ?? <span class="text-gray-400">None</span>}
       </SummaryRow>
+      {ownLogin && <SummaryRow label="Email"><span class="break-all">{ownLogin.email}</span></SummaryRow>}
       <SummaryRow label="Household">
         {principal ? (
           <a href={`/admin/households/${principal.id}`} class="underline hover:text-gray-700">{principal.display_name}</a>

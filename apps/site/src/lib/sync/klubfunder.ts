@@ -35,7 +35,10 @@ export interface ExistingState {
 }
 
 /** What the sync needs to know about a login (migration 0028). */
-export type LoginOnFile = Pick<LoginRow, 'id' | 'principal_id' | 'email' | 'auth_user_id' | 'member_id' | 'source' | 'is_active'>;
+export type LoginOnFile = Pick<
+  LoginRow,
+  'id' | 'principal_id' | 'email' | 'auth_user_id' | 'member_id' | 'person_name' | 'source' | 'is_active'
+>;
 
 export interface LoginToLapse {
   id: string;
@@ -712,7 +715,7 @@ export async function loadExistingState(
   const [{ data: principals, error: pErr }, { data: logins, error: lErr }, { data: members, error: mErr }] =
     await Promise.all([
       supabase.from('principals').select('*'),
-      supabase.from('logins').select('id, principal_id, email, auth_user_id, member_id, source, is_active'),
+      supabase.from('logins').select('id, principal_id, email, auth_user_id, member_id, person_name, source, is_active'),
       supabase.from('members').select('*'),
     ]);
   if (pErr) throw new Error(`Failed to load principals: ${pErr.message}`);

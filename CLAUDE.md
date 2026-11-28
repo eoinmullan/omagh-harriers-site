@@ -695,7 +695,7 @@ instead of naming somebody else's household. The admin statement names it.
 `notes` holds only what an admin typed, and **nothing the code writes there
 should ever contain a person's name.** Migration `0017`.
 
-`DEFAULT_SESSION_PRICE_PENCE` in `ledger.ts` is the £2 a session has cost for
+`DEFAULT_SESSION_DOYLE_PENCE` in `ledger.ts` is the £2 a session has cost for
 years. It is a constant on purpose — a settings table and an admin screen would
 be machinery for a change that happens once a decade. A session debit copies the
 amount into the ledger row, so changing the constant never rewrites history.
@@ -997,7 +997,7 @@ back either a row to write or one sentence to show the admin.
   `normaliseForSearch` folds case, whitespace, apostrophes, hyphens and accents, and
   the second one is refused with a sentence naming the first. A registrar picking from
   a list cannot tell those apart
-- **A session's price is set from `DEFAULT_SESSION_PRICE_PENCE` at creation and the
+- **A session's price is set from `DEFAULT_SESSION_DOYLE_PENCE` at creation and the
   session keeps its own copy.** Once anybody has signed in, the price field disables
   itself: each sign-in put a debit in the append-only ledger at that figure, and a new
   one here would contradict it. Name and location stay editable. Cancelling is
@@ -1097,6 +1097,13 @@ page, for a volunteer who shares a family email, or a second parent.
 - **A login is shared unless it's one person's**: it names a member
   (`member_id`) or carries a person's name (`person_name`) for somebody who
   isn't one. `whoseLogin` in `lib/auth/whose.ts`
+- **A Klubfunder login is the member's own when the household is named after
+  them.** Klubfunder names a household after whoever signed up with its email,
+  so Pat Doyle's household, named Pat Doyle, has Pat's email, and the sync
+  links the login to them (`planOwnLogins` in `lib/sync/own-logins.ts`). A
+  parent who isn't a member names a household with a shared login. A member's
+  page shows their email only from a login of their own, never the
+  household's
 - **Access only goes on a login that's one person's.** The database refuses it
   on a shared login (`logins_access_only_on_ones_own`). A member who signs in
   with a shared email is told so on their page, with the superusers named

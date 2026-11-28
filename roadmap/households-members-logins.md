@@ -65,6 +65,13 @@ member: a coach who isn't on Klubfunder, or a parent who isn't a member but
 whose Klubfunder email is theirs alone. The superuser says which. A login
 with neither is shared.
 
+**A Klubfunder login is a member's own when its household is named after
+them** (added 28 November 2026). Klubfunder names a household after whoever
+signed up with its email: a member who joined with their own email, or a
+parent signing up their children. So the sync links the login to the member
+the household is named after, if there's exactly one. A member's page shows
+an email only when it's theirs.
+
 **Access only goes on a login that's one person's.** A role other than
 member, and Emergency contacts, are refused on a shared login, by a CHECK in
 the database as well as by the screens. So a family email can never carry

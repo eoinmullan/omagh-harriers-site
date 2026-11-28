@@ -28,6 +28,7 @@ import {
   loadStoredContacts,
   planEmergencyContacts,
 } from '../src/lib/sync/emergency-contacts';
+import { applyOwnLoginPlan, describeOwnLoginPlan, planOwnLogins } from '../src/lib/sync/own-logins';
 
 interface CliArgs {
   csvPath: string;
@@ -105,8 +106,15 @@ async function main() {
   console.log(describeEmergencyContactPlan(contactsBefore));
   if (!planIsEmpty(plan)) console.log('  (plus contacts for any members added above, set once they exist)');
 
+  // Likewise for linking a household's login to the member it's named after:
+  // a household added above is linked once its members exist.
+  const linksBefore = planOwnLogins(existing);
+  console.log('');
+  console.log(describeOwnLoginPlan(linksBefore));
+  if (!planIsEmpty(plan)) console.log('  (plus any household added above that is named after one of its members)');
+
   const contactsChange = contactsBefore.set.length > 0 || contactsBefore.clear.length > 0;
-  if (planIsEmpty(plan) && !contactsChange) {
+  if (planIsEmpty(plan) && !contactsChange && linksBefore.length === 0) {
     console.log('');
     console.log('Plan is empty — nothing to apply.');
     return;
@@ -126,14 +134,20 @@ async function main() {
     console.log(describeApplyResult(result));
   }
 
-  const membersNow = (await loadExistingState(supabase)).members;
-  const contacts = planEmergencyContacts(rows, membersNow, await loadStoredContacts(supabase));
+  const stateNow = await loadExistingState(supabase);
+  const contacts = planEmergencyContacts(rows, stateNow.members, await loadStoredContacts(supabase));
   const contactErrors = await applyEmergencyContactPlan(contacts, supabase);
   console.log('');
   console.log(describeAppliedEmergencyContacts(contacts));
   for (const error of contactErrors) console.log(`  ✗ ${error}`);
 
-  if ((result && result.errors.length > 0) || contactErrors.length > 0) {
+  const links = planOwnLogins(stateNow);
+  const linkErrors = await applyOwnLoginPlan(links, supabase);
+  console.log('');
+  console.log(`Own logins: linked ${links.length - linkErrors.length}`);
+  for (const error of linkErrors) console.log(`  ✗ ${error}`);
+
+  if ((result && result.errors.length > 0) || contactErrors.length > 0 || linkErrors.length > 0) {
     process.exit(1);
   }
 }

@@ -70,10 +70,18 @@ SELECT id FROM public.emergency_contact_openings
 WHERE member_id IN (SELECT id FROM zz_members)
    OR opened_by IN (SELECT id FROM zz_logins);
 
+-- Safeguarding forms for a ZZ member, or filled in by a ZZ login (0030). A
+-- form holds on to the login that sent it, so these go before the logins.
+CREATE TEMP TABLE zz_forms ON COMMIT DROP AS
+SELECT member_id FROM public.safeguarding_forms
+WHERE member_id IN (SELECT id FROM zz_members)
+   OR submitted_by IN (SELECT id FROM zz_logins);
+
 CREATE TEMP TABLE zz_counts ON COMMIT DROP AS
 SELECT format(
   'squads %s, sessions %s, households %s, members %s, guests %s, ledger rows %s, sign-ins %s, '
-  'ledger rows on real households %s, logins %s, emergency contact openings %s',
+  'ledger rows on real households %s, logins %s, emergency contact openings %s, '
+  'safeguarding forms %s',
   (SELECT count(*) FROM zz_groups),
   (SELECT count(*) FROM zz_sessions),
   (SELECT count(*) FROM zz_principals),
@@ -83,7 +91,8 @@ SELECT format(
   (SELECT count(*) FROM zz_attendance),
   (SELECT count(*) FROM zz_ledger WHERE principal_id NOT IN (SELECT id FROM zz_principals)),
   (SELECT count(*) FROM zz_logins),
-  (SELECT count(*) FROM zz_openings)
+  (SELECT count(*) FROM zz_openings),
+  (SELECT count(*) FROM zz_forms)
 ) AS removed;
 
 ALTER TABLE public.credit_transactions DISABLE TRIGGER credit_transactions_append_only;
@@ -98,6 +107,7 @@ DELETE FROM public.training_sessions WHERE id IN (SELECT id FROM zz_sessions);
 -- member_groups go with their member or squad (ON DELETE CASCADE).
 DELETE FROM public.groups WHERE id IN (SELECT id FROM zz_groups);
 DELETE FROM public.guests WHERE id IN (SELECT id FROM zz_guests);
+DELETE FROM public.safeguarding_forms WHERE member_id IN (SELECT member_id FROM zz_forms);
 DELETE FROM public.logins WHERE id IN (SELECT id FROM zz_logins);
 DELETE FROM public.members WHERE id IN (SELECT id FROM zz_members);
 DELETE FROM public.principals WHERE id IN (SELECT id FROM zz_principals);

@@ -1,4 +1,4 @@
-import type { Database as Generated } from './generated-types';
+import type { Database as Generated, Json } from './generated-types';
 import type { Database as HandWritten } from './types';
 
 // The hand-written database types, checked against the live schema at compile
@@ -16,13 +16,15 @@ import type { Database as HandWritten } from './types';
 // After a migration: run `pnpm supabase:types`, which writes
 // generated-types.ts and never touches types.ts. If this file then fails to
 // compile, update types.ts to match. Views are compared on columns only,
-// because the generator marks every view column nullable.
+// because the generator marks every view column nullable. A jsonb column is
+// compared on whether it exists only: the generator's `Json` includes null
+// whatever the column's NOT NULL says.
 //
 // A mismatch shows as "Type 'true' is not assignable to type 'false'" on the
 // table that drifted.
 
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
-type NullableColumns<Row> = { [K in keyof Row]-?: null extends Row[K] ? K : never }[keyof Row];
+type NullableColumns<Row> = { [K in keyof Row]-?: null extends Row[K] ? (Json extends Row[K] ? never : K) : never }[keyof Row];
 
 type GeneratedTables = Generated['public']['Tables'];
 type HandTables = HandWritten['public']['Tables'];
@@ -59,6 +61,7 @@ export const tables: TableMatches = {
   member_groups: true,
   members: true,
   principals: true,
+  safeguarding_forms: true,
   training_sessions: true,
 };
 

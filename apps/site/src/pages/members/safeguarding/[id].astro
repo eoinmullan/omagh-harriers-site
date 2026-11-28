@@ -1,0 +1,136 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+import PageContainer from '../../../components/PageContainer.astro';
+import Flash from '../../../components/admin/Flash.astro';
+import PlaceholderNotice from '../../../components/safeguarding/PlaceholderNotice.astro';
+import { createSupabaseAdminClientFromLocals } from '../../../lib/supabase/admin';
+import { orThrow } from '../../../lib/supabase/or-throw';
+import { whoIsSignedIn } from '../../../lib/auth/signed-in';
+import { redirectAfterPost } from '../../../lib/http/after-post';
+import { submittedFormId } from '../../../lib/http/form-id';
+import { planSafeguardingForm, typedFrom, whyNotThisChild } from '../../../lib/safeguarding/forms';
+import { QUESTIONS, QUESTIONS_VERSION, TEXT_ANSWER_MAX } from '../../../lib/safeguarding/questions';
+
+// One child's safeguarding form, filled in or changed by their household
+// (Phase 8). Saving replaces what was there. Read and written with the
+// service role, scoped to this household: whyNotThisChild refuses a member
+// of any other household before anything is read or written.
+
+const { login, household } = whoIsSignedIn(Astro.locals);
+const adminClient = createSupabaseAdminClientFromLocals(Astro.locals);
+const today = new Date().toISOString().slice(0, 10);
+// Anything but a real id goes back to the list rather than to Postgres.
+const id = submittedFormId(Astro.params.id);
+
+const member = id
+  ? orThrow(await adminClient
+      .from('members')
+      .select('id, principal_id, first_name, surname, date_of_birth')
+      .eq('id', id)
+      .eq('is_active', true)
+      .maybeSingle())
+  : null;
+
+const refusal = whyNotThisChild(member, household.id, today);
+if (refusal || !member) return Astro.redirect('/members/safeguarding');
+
+let error: string | null = null;
+let typed: Record<string, string> | null = null;
+
+if (Astro.request.method === 'POST') {
+  const formData = await Astro.request.formData();
+  const field = (name: string) => ((formData.get(name) as string | null) ?? '').toString();
+  const plan = planSafeguardingForm(field);
+
+  if ('problem' in plan) {
+    error = plan.problem;
+    typed = Object.fromEntries(QUESTIONS.map((question) => [question.key, field(question.key)]));
+  } else {
+    const { error: e } = await adminClient.from('safeguarding_forms').upsert(
+      { member_id: member.id, answers: plan.answers, questions_version: QUESTIONS_VERSION, submitted_by: login.id },
+      { onConflict: 'member_id' },
+    );
+    if (e) error = "The form couldn't be saved just now. Please try again.";
+    else return redirectAfterPost(Astro, `${member.first_name}'s form is saved. Thank you.`, '/members/safeguarding');
+  }
+}
+
+const onFile = orThrow(await adminClient
+  .from('safeguarding_forms')
+  .select('answers, questions_version')
+  .eq('member_id', member.id)
+  .maybeSingle());
+
+const shown = typed ?? typedFrom(onFile);
+const radio =
+  'flex items-center gap-3 border border-gray-200 rounded-md px-3 py-2.5 min-h-11 cursor-pointer has-[:checked]:border-gray-900 has-[:checked]:bg-gray-50';
+---
+
+<Layout title={`${member.first_name}'s safeguarding form — Omagh Harriers AC`}>
+  <PageContainer>
+    <a href="/members/safeguarding" class="sm:hidden -mt-4 mb-2 -ml-1 inline-flex items-center gap-1 min-h-11 pr-3 text-sm font-medium text-gray-600">
+      <span aria-hidden="true" class="text-2xl leading-none">‹</span> Safeguarding forms
+    </a>
+    <p class="hidden sm:block text-sm text-gray-500 mb-6">
+      <a href="/members" class="hover:underline">Members' area</a> /
+      <a href="/members/safeguarding" class="hover:underline">Safeguarding forms</a> / {member.first_name}
+    </p>
+
+    <h1 class="text-2xl sm:text-3xl font-bold mb-5 sm:mb-8">{member.first_name} {member.surname}</h1>
+
+    <PlaceholderNotice />
+    <Flash error={error} />
+
+    <form method="POST" class="space-y-6 max-w-xl" novalidate>
+      {QUESTIONS.map((question) => {
+        const inputId = `answer-${question.key}`;
+        const hintId = question.hint ? `${inputId}-hint` : undefined;
+        if (question.kind === 'yes-no') {
+          return (
+            <fieldset aria-describedby={hintId}>
+              <legend class="field-label">{question.label}</legend>
+              {question.hint && <p id={hintId} class="text-sm text-gray-500 mb-2">{question.hint}</p>}
+              <div class="grid grid-cols-2 gap-2">
+                <label class={radio}>
+                  <input type="radio" name={question.key} value="yes" checked={shown[question.key] === 'yes'} />
+                  <span class="font-medium">Yes</span>
+                </label>
+                <label class={radio}>
+                  <input type="radio" name={question.key} value="no" checked={shown[question.key] === 'no'} />
+                  <span class="font-medium">No</span>
+                </label>
+              </div>
+            </fieldset>
+          );
+        }
+        return (
+          <div>
+            <label class="field-label" for={inputId}>
+              {question.label}
+              {question.optional && <span class="text-gray-400 font-normal"> (optional)</span>}
+            </label>
+            {question.hint && <p id={hintId} class="text-sm text-gray-500 mb-1">{question.hint}</p>}
+            {question.kind === 'text' ? (
+              <textarea id={inputId} name={question.key} rows={4} maxlength={TEXT_ANSWER_MAX} aria-describedby={hintId} class="field">{shown[question.key] ?? ''}</textarea>
+            ) : (
+              <input
+                id={inputId}
+                name={question.key}
+                type={question.kind === 'email' ? 'email' : 'tel'}
+                autocomplete={question.kind === 'email' ? 'email' : 'tel'}
+                value={shown[question.key] ?? ''}
+                aria-describedby={hintId}
+                class="field"
+              />
+            )}
+          </div>
+        );
+      })}
+
+      <div class="flex flex-col-reverse sm:flex-row gap-3 pt-2">
+        <a href="/members/safeguarding" class="btn btn-secondary">Cancel</a>
+        <button type="submit" class="btn btn-primary">Save {member.first_name}'s form</button>
+      </div>
+    </form>
+  </PageContainer>
+</Layout>

@@ -1,0 +1,104 @@
+import { describeMembers, isJunior } from '../people';
+import { QUESTIONS, QUESTIONS_VERSION, TEXT_ANSWER_MAX, type Question } from './questions';
+
+// The rules of the safeguarding form: who needs one, whether the one on file
+// still counts, and turning what a guardian typed into answers to store or
+// one sentence saying what to fix.
+
+export type Answer = string | boolean;
+export type Answers = Record<string, Answer>;
+
+export interface FormOnFile {
+  member_id: string;
+  questions_version: number;
+  updated_at: string;
+}
+
+interface Child {
+  id: string;
+  first_name: string;
+  date_of_birth: string;
+}
+
+/** A child under 18 needs a form. Adults don't, for now. */
+export function needsAForm(member: Pick<Child, 'date_of_birth'>, today: string): boolean {
+  return isJunior(member.date_of_birth, today);
+}
+
+/** Only a form answering today's questions counts. One saved against older ones is asked for again. */
+export function isOnFile(form: Pick<FormOnFile, 'questions_version'> | undefined): boolean {
+  return form?.questions_version === QUESTIONS_VERSION;
+}
+
+export function childrenWithNoForm<T extends Child>(members: readonly T[], forms: ReadonlyMap<string, FormOnFile>, today: string): T[] {
+  return members.filter((member) => needsAForm(member, today) && !isOnFile(forms.get(member.id)));
+}
+
+/** The reminder on Home, naming each child still to do. */
+export function reminderLine(children: readonly Pick<Child, 'first_name'>[]): string {
+  const names = describeMembers(children.map((child) => child.first_name));
+  return `${names} ${children.length === 1 ? 'needs' : 'need'} a safeguarding form.`;
+}
+
+/** Why this household can't fill in a form for this member, or null if it can. */
+export function whyNotThisChild(member: (Child & { principal_id: string }) | null | undefined, householdId: string, today: string): string | null {
+  if (!member || member.principal_id !== householdId) return "That member isn't in your household.";
+  if (!needsAForm(member, today)) return `${member.first_name} is 18 or over, so doesn't need a safeguarding form.`;
+  return null;
+}
+
+export function planSafeguardingForm(
+  field: (name: string) => string,
+  questions: readonly Question[] = QUESTIONS,
+): { answers: Answers } | { problem: string } {
+  const answers: Answers = {};
+  for (const question of questions) {
+    const answer = answerTo(question, tidied(question, field(question.key)));
+    if ('problem' in answer) return answer;
+    if (answer.value !== undefined) answers[question.key] = answer.value;
+  }
+  return { answers };
+}
+
+/** Free text keeps its line breaks; a one-line answer loses stray spaces. */
+function tidied(question: Question, typed: string): string {
+  return question.kind === 'text' ? typed.trim() : typed.trim().replace(/\s+/g, ' ');
+}
+
+function answerTo(question: Question, typed: string): { value: Answer | undefined } | { problem: string } {
+  if (question.kind === 'yes-no') {
+    if (typed === 'yes') return { value: true };
+    if (typed === 'no') return { value: false };
+    return { problem: `Choose Yes or No for "${question.label}".` };
+  }
+
+  if (typed === '') return question.optional ? { value: undefined } : { problem: `Fill in "${question.label}".` };
+
+  if (question.kind === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(typed)) {
+    return { problem: `"${typed}" doesn't look like an email address. Check it for "${question.label}".` };
+  }
+  if (question.kind === 'phone' && !looksLikeAPhoneNumber(typed)) {
+    return { problem: `"${typed}" doesn't look like a phone number. Check it for "${question.label}".` };
+  }
+  if (typed.length > TEXT_ANSWER_MAX) {
+    return { problem: `"${question.label}" can be up to ${TEXT_ANSWER_MAX} characters. That's ${typed.length}.` };
+  }
+  return { value: typed };
+}
+
+function looksLikeAPhoneNumber(typed: string): boolean {
+  if (!/^\+?[\d\s()-]+$/.test(typed)) return false;
+  const digits = typed.replace(/\D/g, '').length;
+  return digits >= 7 && digits <= 15;
+}
+
+/** What to show in each box: the answers on file, if they answer today's questions. */
+export function typedFrom(form: { answers: unknown; questions_version: number } | null | undefined): Record<string, string> {
+  if (!form || !isOnFile(form) || typeof form.answers !== 'object' || form.answers === null) return {};
+  return Object.fromEntries(
+    Object.entries(form.answers as Record<string, unknown>).map(([key, value]) => [
+      key,
+      value === true ? 'yes' : value === false ? 'no' : String(value),
+    ]),
+  );
+}

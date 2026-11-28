@@ -511,6 +511,48 @@ export type Database = {
         }
         Relationships: []
       }
+      safeguarding_forms: {
+        Row: {
+          answers: Json
+          created_at: string
+          member_id: string
+          questions_version: number
+          submitted_by: string
+          updated_at: string
+        }
+        Insert: {
+          answers: Json
+          created_at?: string
+          member_id: string
+          questions_version: number
+          submitted_by: string
+          updated_at?: string
+        }
+        Update: {
+          answers?: Json
+          created_at?: string
+          member_id?: string
+          questions_version?: number
+          submitted_by?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "safeguarding_forms_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: true
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "safeguarding_forms_submitted_by_fkey"
+            columns: ["submitted_by"]
+            isOneToOne: false
+            referencedRelation: "logins"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       training_sessions: {
         Row: {
           created_at: string

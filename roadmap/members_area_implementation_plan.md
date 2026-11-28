@@ -820,22 +820,25 @@ are collected.
 **Status: scoping.** The form's contents are TBC. The Emergency contacts
 section is **built** (28 Nov 2026) around emergency contact details only,
 from Klubfunder's parent or guardian name and number; giving the flag to
-anybody waits for the committee to sign the proposal off. The other open
-questions below are still to be settled.
+anybody waits for the committee to sign the proposal off. The safeguarding
+form is **built with placeholder questions** (28 Nov 2026), one of each kind,
+and hidden in production by the WIP flag until the real ones arrive. The other
+open questions below are still to be settled.
 
 ### Safeguarding form (members' area)
 
-- [ ] `/members/safeguarding`: one form per child in the household, filled in by the household's login
-- [ ] Shows on the members' dashboard which children have no form on file, and links straight to it
-- [ ] Rules in `lib/safeguarding/` (a form in, a row or one sentence out), unit tested like everything else
-- [ ] Guardians can view and update what they've submitted
+- [x] `/members/safeguarding`: one form per child in the household, filled in by the household's login
+- [x] Shows on the members' dashboard which children have no form on file, and links straight to it
+- [x] Rules in `lib/safeguarding/` (a form in, a row or one sentence out), unit tested like everything else
+- [x] Guardians can view and update what they've submitted
+- [ ] The real questions, in `lib/safeguarding/questions.ts`: replace the placeholders, raise `QUESTIONS_VERSION`, set `QUESTIONS_ARE_PLACEHOLDERS` to false, and take the WIP flag off the banner, the admin row and the Members tile
 
 ### Storage and access
 
-- [ ] Migration: a safeguarding table (or tables) keyed by `member_id`, with RLS
+- [x] Migration: a safeguarding table (or tables) keyed by `member_id`, with RLS. `0030`: one row per member, the answers as JSON with the version of the questions they answer, so new questions are a code change. No grant to any login yet
 - [x] The emergency contacts flag (decision below): built on `principals` in `0026`, moved to `logins` in Phase 12 (`0028`), and given on a member's page, one person at a time
 - [ ] Column grants so registrars can tell *whether* a child has a form, and nothing else (see *A login reads columns, not rows*)
-- [ ] Admin/officer screen to see a child's record and which children have none
+- [ ] Admin/officer screen to see a child's record and which children have none. Which children have none is built: *Safeguarding form* on a member's page, and a *No safeguarding form* filter on Members. Seeing the answers waits on who may
 
 ### Emergency contacts section (trackside incidents)
 

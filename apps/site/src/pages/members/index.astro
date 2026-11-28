@@ -8,6 +8,7 @@ import { whoIsSignedIn } from '../../lib/auth/signed-in';
 import { adminLine, emergencyLine, registrationLine } from '../../lib/app/home-cards';
 import { sectionsFor } from '../../lib/app/sections';
 import { clubDayWindow } from '../../lib/training/tonight';
+import { childrenWithNoForm, needsAForm, reminderLine, type FormOnFile } from '../../lib/safeguarding/forms';
 
 // Middleware guarantees auth + an active login + terms accepted before we get here.
 // Defensive fallback only.
@@ -48,6 +49,16 @@ const members = orThrow(await createSupabaseAdminClientFromLocals(Astro.locals)
   .eq('principal_id', household.id)
   .eq('is_active', true)
   .order('first_name'));
+
+// Which children still need a safeguarding form (Phase 8). A login can't read
+// the forms (0030), so this is the service role's read, for this household.
+const today = new Date().toISOString().slice(0, 10);
+const children = (members ?? []).filter((member) => needsAForm(member, today));
+const forms: FormOnFile[] = children.length === 0 ? [] : orThrow(await createSupabaseAdminClientFromLocals(Astro.locals)
+  .from('safeguarding_forms')
+  .select('member_id, questions_version, updated_at')
+  .in('member_id', children.map((child) => child.id))) ?? [];
+const stillToDo = childrenWithNoForm(children, new Map(forms.map((form) => [form.member_id, form])), today);
 
 // Each tool's card carries a line worth reading. Registrars read sessions
 // through RLS; the overdrawn count is the admin pages' own read.
@@ -106,6 +117,23 @@ if (holdsAdmin) {
       </form>
     </div>
 
+    {/* Hidden in production by the WIP flag until the real questions arrive. */}
+    {stillToDo.length > 0 && (
+      <a
+        data-wip
+        href="/members/safeguarding"
+        class="flex items-center justify-between gap-4 bg-amber-50 border border-amber-300 rounded-lg px-5 py-4 mb-4 hover:border-amber-500 active:bg-amber-100 transition-colors"
+      >
+        <span class="min-w-0">
+          <span class="block font-semibold text-amber-950">{reminderLine(stillToDo)}</span>
+          <span class="block text-sm text-amber-900 mt-0.5">One for each member of your household under 18. It takes a couple of minutes.</span>
+        </span>
+        <span class="shrink-0 inline-flex items-center gap-1 text-sm font-medium text-amber-950 min-h-11">
+          Fill it in <span aria-hidden="true" class="text-xl">›</span>
+        </span>
+      </a>
+    )}
+
     {/* The balance is what most people come here for, so it leads, and the
         whole card is the way to the statement. A Top up button joins it with
         card payments (Phase 4). */}
@@ -157,6 +185,12 @@ if (holdsAdmin) {
         <p class="text-gray-500 text-sm">
           No active members are linked to your account. Please contact the committee if you believe this is incorrect.
         </p>
+      )}
+
+      {children.length > 0 && (
+        <a data-wip href="/members/safeguarding" class="mt-3 inline-flex items-center gap-1 min-h-11 text-sm font-medium underline">
+          Safeguarding forms <span aria-hidden="true" class="no-underline text-gray-400">›</span>
+        </a>
       )}
     </section>
 

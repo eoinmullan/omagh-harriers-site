@@ -1,0 +1,12 @@
+---
+import { QUESTIONS_ARE_PLACEHOLDERS } from '../../lib/safeguarding/questions';
+
+// Says so while the questions are only examples, so nobody takes the form for
+// the real thing. It goes when the real questions arrive.
+---
+
+{QUESTIONS_ARE_PLACEHOLDERS && (
+  <p class="mb-6 p-3 bg-amber-50 border border-amber-200 text-amber-900 rounded-md text-sm">
+    <strong>These are example questions.</strong> The club is still settling what the form asks, and you'll be asked to fill it in again once it has.
+  </p>
+)}

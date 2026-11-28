@@ -334,6 +334,26 @@ export type EmergencyContactOpeningInsert = {
   recorded_at?: string;
 };
 
+// Migration 0030. One per member, written and read only through the service
+// role. The answers are keyed by question (lib/safeguarding/questions.ts).
+export type SafeguardingFormRow = {
+  member_id: string;
+  answers: Record<string, string | boolean>;
+  questions_version: number;
+  submitted_by: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type SafeguardingFormInsert = {
+  member_id: string;
+  answers: Record<string, string | boolean>;
+  questions_version: number;
+  submitted_by: string;
+  created_at?: string;
+  updated_at?: string;
+};
+
 export type PrincipalBalanceRow = {
   principal_id: string;
   balance_pence: number;
@@ -515,6 +535,25 @@ export type Database = {
             foreignKeyName: 'emergency_contacts_member_id_fkey';
             columns: ['member_id'];
             referencedRelation: 'members';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      safeguarding_forms: {
+        Row: SafeguardingFormRow;
+        Insert: SafeguardingFormInsert;
+        Update: Partial<SafeguardingFormInsert>;
+        Relationships: [
+          {
+            foreignKeyName: 'safeguarding_forms_member_id_fkey';
+            columns: ['member_id'];
+            referencedRelation: 'members';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'safeguarding_forms_submitted_by_fkey';
+            columns: ['submitted_by'];
+            referencedRelation: 'logins';
             referencedColumns: ['id'];
           },
         ];

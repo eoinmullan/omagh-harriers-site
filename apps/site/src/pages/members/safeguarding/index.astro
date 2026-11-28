@@ -1,0 +1,86 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+import PageContainer from '../../../components/PageContainer.astro';
+import Flash from '../../../components/admin/Flash.astro';
+import PlaceholderNotice from '../../../components/safeguarding/PlaceholderNotice.astro';
+import { createSupabaseAdminClientFromLocals } from '../../../lib/supabase/admin';
+import { orThrow } from '../../../lib/supabase/or-throw';
+import { whoIsSignedIn } from '../../../lib/auth/signed-in';
+import { takeFlash } from '../../../lib/http/after-post';
+import { isOnFile, needsAForm } from '../../../lib/safeguarding/forms';
+
+// The household's children and whether each has a safeguarding form on file
+// (Phase 8). Read with the service role, scoped to this household: a login
+// can't read a date of birth (0018) or a form (0030) through the API.
+
+const { household } = whoIsSignedIn(Astro.locals);
+const adminClient = createSupabaseAdminClientFromLocals(Astro.locals);
+const today = new Date().toISOString().slice(0, 10);
+
+const members = orThrow(await adminClient
+  .from('members')
+  .select('id, first_name, surname, date_of_birth')
+  .eq('principal_id', household.id)
+  .eq('is_active', true)
+  .order('date_of_birth'));
+
+const children = (members ?? []).filter((member) => needsAForm(member, today));
+const forms = children.length === 0 ? [] : orThrow(await adminClient
+  .from('safeguarding_forms')
+  .select('member_id, questions_version, updated_at')
+  .in('member_id', children.map((child) => child.id))) ?? [];
+const formByMember = new Map(forms.map((form) => [form.member_id, form]));
+
+const success = takeFlash(Astro.cookies);
+
+function formatDate(iso: string): string {
+  return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/London' });
+}
+---
+
+<Layout title="Safeguarding forms — Omagh Harriers AC">
+  <PageContainer>
+    <a href="/members" class="sm:hidden -mt-4 mb-2 -ml-1 inline-flex items-center gap-1 min-h-11 pr-3 text-sm font-medium text-gray-600">
+      <span aria-hidden="true" class="text-2xl leading-none">‹</span> Members' area
+    </a>
+    <p class="hidden sm:block text-sm text-gray-500 mb-6">
+      <a href="/members" class="hover:underline">Members' area</a> / Safeguarding forms
+    </p>
+
+    <h1 class="text-2xl sm:text-3xl font-bold mb-1 sm:mb-2">Safeguarding forms</h1>
+    <p class="text-gray-600 mb-5 sm:mb-8">
+      One for each member of your household under 18. You can look at what you sent and change it at any time.
+    </p>
+
+    <PlaceholderNotice />
+    <Flash success={success} />
+
+    {children.length > 0 ? (
+      <ul class="-mx-4 sm:mx-0 border-y border-gray-200 sm:border sm:rounded-lg divide-y divide-gray-200 bg-white">
+        {children.map((child) => {
+          const form = formByMember.get(child.id);
+          const onFile = isOnFile(form);
+          return (
+            <li>
+              <a href={`/members/safeguarding/${child.id}`} class="flex items-center justify-between gap-4 px-4 py-3 min-h-15 hover:bg-gray-50 active:bg-gray-100">
+                <span class="min-w-0">
+                  <span class="block font-medium">{child.first_name} {child.surname}</span>
+                  <span class:list={['block text-sm', onFile ? 'text-gray-500' : 'text-amber-800']}>
+                    {onFile && form ? `Sent ${formatDate(form.updated_at)}` : form ? 'The questions have changed. Please fill it in again' : 'Not filled in yet'}
+                  </span>
+                </span>
+                <span class="shrink-0 inline-flex items-center gap-1 text-sm font-medium">
+                  {onFile ? 'View' : 'Fill in'} <span aria-hidden="true" class="text-2xl text-gray-300">›</span>
+                </span>
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    ) : (
+      <p class="text-gray-600 border border-gray-200 rounded-md px-4 py-3 bg-white">
+        Nobody in your household is under 18, so there's no safeguarding form to fill in.
+      </p>
+    )}
+  </PageContainer>
+</Layout>

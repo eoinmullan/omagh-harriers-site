@@ -24,9 +24,12 @@ interface Props {
    */
   view?: { href: string; current: boolean };
   href?: string;
+  /** Hidden in production by the WIP flag. */
+  wip?: boolean;
 }
 
-const { label, value, hint, tone = 'default', filter, list, view, href, reset = false } = Astro.props;
+const { label, value, hint, tone = 'default', filter, list, view, href, reset = false, wip = false } = Astro.props;
+const wipFlag = wip || undefined;
 
 const valueClass = ['block text-lg sm:text-xl font-bold mt-0.5 tabular-nums', tone === 'danger' && Number(value) !== 0 && 'text-red-600'];
 const tileClass =
@@ -39,6 +42,7 @@ const interactive = 'hover:border-gray-400 active:bg-gray-50 transition-colors';
     type="button"
     data-list-reset={list}
     aria-pressed="true"
+    data-wip={wipFlag}
     class:list={[tileClass, interactive, 'aria-pressed:border-gray-900 aria-pressed:ring-1 aria-pressed:ring-gray-900']}
   >
     <span class="block text-xs leading-tight font-medium text-gray-500">{label}<span aria-hidden="true" class="ml-1">↺</span></span>
@@ -52,6 +56,7 @@ const interactive = 'hover:border-gray-400 active:bg-gray-50 transition-colors';
     data-list-label={label}
     data-list-for={list}
     aria-pressed="false"
+    data-wip={wipFlag}
     class:list={[tileClass, interactive, 'aria-pressed:border-gray-900 aria-pressed:ring-1 aria-pressed:ring-gray-900']}
   >
     <span class="block text-xs leading-tight font-medium text-gray-500">{label}<span aria-hidden="true" class="ml-1">▾</span></span>
@@ -62,6 +67,7 @@ const interactive = 'hover:border-gray-400 active:bg-gray-50 transition-colors';
   <a
     href={view.href}
     aria-current={view.current ? 'page' : undefined}
+    data-wip={wipFlag}
     class:list={[tileClass, interactive, 'aria-[current=page]:border-gray-900 aria-[current=page]:ring-1 aria-[current=page]:ring-gray-900']}
   >
     <span class="block text-xs leading-tight font-medium text-gray-500">{label}<span aria-hidden="true" class="ml-1">▾</span></span>
@@ -69,13 +75,14 @@ const interactive = 'hover:border-gray-400 active:bg-gray-50 transition-colors';
     {hint && <span class="hidden sm:block text-xs text-gray-400 mt-0.5">{hint}</span>}
   </a>
 ) : href ? (
-  <a href={href} class:list={[tileClass, interactive]}>
+  <a href={href} data-wip={wipFlag}
+    class:list={[tileClass, interactive]}>
     <span class="block text-xs leading-tight font-medium text-gray-500">{label}<span aria-hidden="true" class="ml-1">→</span></span>
     <span class:list={valueClass}>{value}</span>
     {hint && <span class="hidden sm:block text-xs text-gray-400 mt-0.5">{hint}</span>}
   </a>
 ) : (
-  <div class={tileClass}>
+  <div data-wip={wipFlag} class={tileClass}>
     <span class="block text-xs leading-tight font-medium text-gray-500">{label}</span>
     <span class:list={valueClass}>{value}</span>
     {hint && <span class="hidden sm:block text-xs text-gray-400 mt-0.5">{hint}</span>}

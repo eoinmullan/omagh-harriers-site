@@ -539,6 +539,28 @@ one outbox. Migration `0026`.
 - **Test data**: `remove-zz-test-data.sql` removes openings of ZZ members and
   by ZZ logins too. Nothing else can, since the log refuses DELETE
 
+## Safeguarding form (`/members/safeguarding`)
+
+Phase 8's form, one per member under 18, filled in and changed by their
+household. **The questions are placeholders** until the committee settles the
+real ones, and the banner on Home, the row on a member's admin page and the
+Members tile carry `data-wip`.
+
+- **The questions are data** (`lib/safeguarding/questions.ts`), and the rules
+  are in `forms.ts`. The page draws whatever the list holds, and the answers
+  are stored as JSON keyed by question (`safeguarding_forms`, migration
+  `0030`), so the real questions are a change to that file, not a migration
+- **Changing the questions means raising `QUESTIONS_VERSION`.** A form
+  answering older questions no longer counts as on file (`isOnFile`), so
+  every household is asked again and no placeholder answer stands in for a
+  real form
+- **No login reads the table.** The members' pages and admin read and write
+  it with the service role, scoped to the household (`whyNotThisChild`) or an
+  admin's request. The registrar's warning icon will want a grant on
+  `member_id` and `questions_version` only, never the answers
+- **Admin shows whether a form is on file, not what it says.** Who may read
+  the answers is one of Phase 8's open questions
+
 ## The paper fallback
 
 `/admin/sessions/[id]/sheet` prints the night: the session's Usuals ordered by

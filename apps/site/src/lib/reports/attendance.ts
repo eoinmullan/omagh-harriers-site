@@ -59,6 +59,17 @@ export function weeklyAttendance(sessions: ReportedSession[]): WeeklyAttendance 
   };
 }
 
+/**
+ * The squads that ran in a week, alphabetically, for the phone's list: a
+ * week is a heading and each squad a row under it. A squad that didn't run
+ * that week is left out rather than shown as a dash.
+ */
+export function squadsThatRan(week: AttendanceWeek): (SquadWeek & { squad: string })[] {
+  return [...week.bySquad.entries()]
+    .map(([squad, figures]) => ({ squad, ...figures }))
+    .sort((a, b) => a.squad.localeCompare(b.squad, 'en-GB'));
+}
+
 export function headsIn(week: SquadWeek): number {
   return week.members + week.guests;
 }

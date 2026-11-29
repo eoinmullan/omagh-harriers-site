@@ -6,7 +6,8 @@ import { createSupabaseAdminClientFromLocals } from '../../../lib/supabase/admin
 import { everyRow } from '../../../lib/supabase/every-row';
 import { clubDayKey, formatClubDate, formatClubTime } from '../../../lib/training/club-time';
 import { countHeads, type SessionAttendanceRow } from '../../../lib/training/session-cash';
-import { headsIn, weeklyAttendance, type ReportedSession } from '../../../lib/reports/attendance';
+import { headsIn, squadsThatRan, weeklyAttendance, type ReportedSession } from '../../../lib/reports/attendance';
+import ResourceTable from '../../../components/admin/ResourceTable.astro';
 import { reportRange } from '../../../lib/reports/range';
 import { csvResponse, toCsv } from '../../../lib/reports/csv';
 
@@ -94,6 +95,14 @@ const dates = 'range' in request ? { from: request.range.fromDay, to: request.ra
 };
 const csvHref = `?from=${dates.from}&to=${dates.to}&format=csv`;
 
+function sessionsLabel(sessions: number): string {
+  return `${sessions} ${sessions === 1 ? 'session' : 'sessions'}`;
+}
+
+function guestsLabel(guests: number): string {
+  return guests === 0 ? '' : ` · ${guests} ${guests === 1 ? 'guest' : 'guests'}`;
+}
+
 function weekLabel(monday: string): string {
   return `w/c ${formatClubDate(`${monday}T12:00:00Z`)}`;
 }
@@ -106,8 +115,8 @@ function weekLabel(monday: string): string {
   <ReportSwitch current="attendance" />
   <h1 class="text-3xl font-bold mb-2">Attendance by week</h1>
   <p class="text-gray-500 mb-6">
-    Each cell is the people signed in, members and guests together, with the number of sessions
-    under it. Called-off sessions are left out.
+    Each figure is the people signed in, members and guests together, with the number of
+    sessions they came to. Called-off sessions are left out.
   </p>
 
   <ReportRangeForm dates={dates} csvHref={csvHref} problem={'problem' in request ? request.problem : undefined} />
@@ -121,7 +130,38 @@ function weekLabel(monday: string): string {
           {report.total.sessions} {report.total.sessions === 1 ? 'session' : 'sessions'}, {headsIn(report.total)} sign-ins
           ({report.total.members} {report.total.members === 1 ? 'member' : 'members'}, {report.total.guests} {report.total.guests === 1 ? 'guest' : 'guests'}).
         </p>
-        <div class="overflow-x-auto">
+        {/* A phone gets a list, not a table to scroll sideways: each week a
+            heading that sticks to the top, each squad that ran a row under
+            it, and the week's total when more than one squad ran. */}
+        <div class="sm:hidden">
+          <ResourceTable>
+            {report.weeks.map((week) => {
+              const squads = squadsThatRan(week);
+              return (
+                <tbody>
+                  <tr class="list-heading sticky top-0 z-[1]">
+                    <th scope="colgroup">{weekLabel(week.weekStarting)}</th>
+                  </tr>
+                  {squads.map((row) => (
+                    <tr>
+                      <td class="cell-primary font-medium">{row.squad}</td>
+                      <td class="cell-secondary">{sessionsLabel(row.sessions)}{guestsLabel(row.guests)}</td>
+                      <td class="cell-trailing font-medium tabular-nums">{headsIn(row)}</td>
+                    </tr>
+                  ))}
+                  {squads.length > 1 && (
+                    <tr class="subtotal">
+                      <td class="cell-primary">All squads</td>
+                      <td class="cell-secondary">{sessionsLabel(week.total.sessions)}{guestsLabel(week.total.guests)}</td>
+                      <td class="cell-trailing tabular-nums">{headsIn(week.total)}</td>
+                    </tr>
+                  )}
+                </tbody>
+              );
+            })}
+          </ResourceTable>
+        </div>
+        <div class="hidden sm:block overflow-x-auto">
           <table class="min-w-full text-sm">
             <thead>
               <tr class="border-b border-gray-200 text-left text-gray-500">

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { headsIn, weeklyAttendance, type ReportedSession } from './attendance';
+import { headsIn, squadsThatRan, weeklyAttendance, type ReportedSession } from './attendance';
 
 function session(overrides: Partial<ReportedSession> = {}): ReportedSession {
   return {
@@ -49,5 +49,20 @@ describe('weeklyAttendance', () => {
 
     expect(report.total).toEqual({ sessions: 2, members: 14, guests: 1 });
     expect(headsIn(report.total)).toBe(15);
+  });
+});
+
+describe('squadsThatRan', () => {
+  it('lists only the squads that ran that week, alphabetically', () => {
+    const { weeks } = weeklyAttendance([
+      session({ squad: 'Sprints', startsAt: '2026-11-17T18:00:00Z' }),
+      session({ squad: 'Endurance', startsAt: '2026-11-18T18:00:00Z' }),
+      session({ squad: 'Juniors', startsAt: '2026-11-03T18:00:00Z' }),
+    ]);
+
+    expect(squadsThatRan(weeks[0])).toEqual([
+      { squad: 'Endurance', sessions: 1, members: 10, guests: 1 },
+      { squad: 'Sprints', sessions: 1, members: 10, guests: 1 },
+    ]);
   });
 });

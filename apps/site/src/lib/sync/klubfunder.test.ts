@@ -359,6 +359,36 @@ describe('computePlan', () => {
     expect(plan.members.lapse).toEqual([]);
   });
 
+  it('warns rather than moving a member to an account added by hand', () => {
+    const existing = state({
+      principals: [
+        principal({ id: 'p-old', email: 'old@example.com' }),
+        principal({ id: 'p-hand', email: 'new@example.com', auth_user_id: 'auth-2', source: 'manual' }),
+      ],
+      members: [member({ id: 'm-1', principal_id: 'p-old' })],
+    });
+
+    const plan = computePlan([row({ email: 'new@example.com' })], existing);
+
+    expect(plan.members.move).toEqual([]);
+    expect(plan.warnings).toEqual([
+      'Row 2 (Hannah McCullagh): new@example.com belongs to an account added by hand, so they stay on old@example.com. ' +
+        'Change the email in Klubfunder, or make that account a Klubfunder one.',
+    ]);
+  });
+
+  it('warns rather than adding a member to an account added by hand', () => {
+    const existing = state({
+      principals: [principal({ id: 'p-hand', email: 'new@example.com', source: 'manual' })],
+      members: [],
+    });
+
+    const plan = computePlan([row({ email: 'new@example.com' })], existing);
+
+    expect(plan.members.add).toEqual([]);
+    expect(plan.warnings[0]).toContain('belongs to an account added by hand, so they are not added');
+  });
+
   it('moves a member when their contact email changes', () => {
     const existing = state({
       principals: [

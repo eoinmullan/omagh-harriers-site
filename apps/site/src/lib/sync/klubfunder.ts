@@ -534,7 +534,20 @@ export function computePlan(
 
     const existingM = matchExistingMember(row, key, membersByKlubfunderId, membersByKey);
 
+    // An email that belongs to an account added by hand. The sync never
+    // touches those, so it can't add a member to one or move one there, and
+    // the apply step couldn't find it: it looks accounts up by their
+    // Klubfunder login. Said here, so a dry run shows it before an apply fails.
+    const toHandAddedAccount = principalsByEmail.get(row.email)?.source === 'manual';
+    const handAddedWarning = (what: string) =>
+      `Row ${row.rowNumber} (${label}): ${row.email} belongs to an account added by hand, so ${what}. ` +
+      'Change the email in Klubfunder, or make that account a Klubfunder one.';
+
     if (!existingM) {
+      if (toHandAddedAccount) {
+        warnings.push(handAddedWarning('they are not added'));
+        continue;
+      }
       plan.members.add.push({
         label,
         klubfunderMemberId: row.klubfunderMemberId,
@@ -557,7 +570,9 @@ export function computePlan(
 
     const oldPrincipalEmail = emailOf(existingM.principal_id) ?? '<unknown>';
 
-    if (oldPrincipalEmail !== row.email) {
+    if (oldPrincipalEmail !== row.email && toHandAddedAccount) {
+      warnings.push(handAddedWarning(`they stay on ${oldPrincipalEmail}`));
+    } else if (oldPrincipalEmail !== row.email) {
       plan.members.move.push({
         id: existingM.id,
         label,

@@ -722,6 +722,13 @@ works and says so in the warnings, on the old fragile terms.
 
 The script always uses `source='klubfunder'` for the rows it creates and **never touches** rows tagged `source='manual'` (admin-added principals/members are immune from lapsing).
 
+That includes adding a member to a hand-added account or moving one there.
+When a row's email belongs to one, the dry run warns and skips it: change
+the email in Klubfunder, or make that account a Klubfunder one (its
+`principals.source` and its login's `source`), as was done for the
+superuser's own account on 29 November 2026. Before this, the plan listed
+the move and the apply failed on it.
+
 No emails are sent: auth users are created with `email_confirm: true`, which skips Supabase's confirmation-email step.
 
 **An interrupted Add recovers on the next run.** Adding a principal takes two

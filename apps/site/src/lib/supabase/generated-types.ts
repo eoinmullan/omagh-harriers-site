@@ -484,6 +484,74 @@ export type Database = {
           },
         ]
       }
+      membership_seasons: {
+        Row: {
+          grace_ends_on: string
+          season: number
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          grace_ends_on: string
+          season: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          grace_ends_on?: string
+          season?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "membership_seasons_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "logins"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      memberships: {
+        Row: {
+          member_id: string
+          recorded_at: string
+          recorded_by: string | null
+          season: number
+          source: string
+        }
+        Insert: {
+          member_id: string
+          recorded_at?: string
+          recorded_by?: string | null
+          season: number
+          source: string
+        }
+        Update: {
+          member_id?: string
+          recorded_at?: string
+          recorded_by?: string | null
+          season?: number
+          source?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "memberships_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "memberships_recorded_by_fkey"
+            columns: ["recorded_by"]
+            isOneToOne: false
+            referencedRelation: "logins"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       principals: {
         Row: {
           created_at: string
@@ -640,12 +708,20 @@ export type Database = {
       }
     }
     Functions: {
+      account_in_good_standing: {
+        Args: { p_principal_id: string }
+        Returns: boolean
+      }
       can_run_a_session: { Args: never; Returns: boolean }
       current_app_role: { Args: never; Returns: string }
       current_household_id: { Args: never; Returns: string }
       current_login_id: { Args: never; Returns: string }
       custom_access_token_hook: { Args: { event: Json }; Returns: Json }
       is_club_admin: { Args: never; Returns: boolean }
+      member_in_good_standing: {
+        Args: { p_member_id: string }
+        Returns: boolean
+      }
       members_with_no_safeguarding_form: {
         Args: { p_questions_version: number }
         Returns: string[]
@@ -676,6 +752,7 @@ export type Database = {
         Args: {
           p_attendance_id?: string
           p_member_id: string
+          p_paid_cash?: boolean
           p_session_id: string
         }
         Returns: string

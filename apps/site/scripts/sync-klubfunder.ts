@@ -29,6 +29,13 @@ import {
   planEmergencyContacts,
 } from '../src/lib/sync/emergency-contacts';
 import { applyOwnLoginPlan, describeOwnLoginPlan, planOwnLogins } from '../src/lib/sync/own-logins';
+import {
+  applyMembershipPlan,
+  describeMembershipPlan,
+  loadHeldSeasons,
+  planMemberships,
+} from '../src/lib/sync/memberships';
+import { seasonOnSale } from '../src/lib/membership/seasons';
 
 interface CliArgs {
   csvPath: string;
@@ -113,8 +120,16 @@ async function main() {
   console.log(describeOwnLoginPlan(linksBefore));
   if (!planIsEmpty(plan)) console.log('  (plus any household added above that is named after one of its members)');
 
+  // "Paid" in the export means the season on sale, stated in
+  // lib/membership/seasons.ts. Moving it to a new season moves this too.
+  const season = seasonOnSale();
+  const membershipsBefore = planMemberships(rows, existing.members, await loadHeldSeasons(supabase), season);
+  console.log('');
+  console.log(describeMembershipPlan(membershipsBefore));
+  if (!planIsEmpty(plan)) console.log('  (plus any members added above who have paid)');
+
   const contactsChange = contactsBefore.set.length > 0 || contactsBefore.clear.length > 0;
-  if (planIsEmpty(plan) && !contactsChange && linksBefore.length === 0) {
+  if (planIsEmpty(plan) && !contactsChange && linksBefore.length === 0 && membershipsBefore.record.length === 0) {
     console.log('');
     console.log('Plan is empty — nothing to apply.');
     return;
@@ -141,13 +156,19 @@ async function main() {
   console.log(describeAppliedEmergencyContacts(contacts));
   for (const error of contactErrors) console.log(`  ✗ ${error}`);
 
+  const memberships = planMemberships(rows, stateNow.members, await loadHeldSeasons(supabase), season);
+  const membershipErrors = await applyMembershipPlan(memberships, supabase);
+  console.log('');
+  console.log(`Memberships for ${season}: recorded ${membershipErrors.length > 0 ? 0 : memberships.record.length}`);
+  for (const error of membershipErrors) console.log(`  ✗ ${error}`);
+
   const links = planOwnLogins(stateNow);
   const linkErrors = await applyOwnLoginPlan(links, supabase);
   console.log('');
   console.log(`Own logins: linked ${links.length - linkErrors.length}`);
   for (const error of linkErrors) console.log(`  ✗ ${error}`);
 
-  if ((result && result.errors.length > 0) || contactErrors.length > 0 || linkErrors.length > 0) {
+  if ((result && result.errors.length > 0) || contactErrors.length > 0 || linkErrors.length > 0 || membershipErrors.length > 0) {
     process.exit(1);
   }
 }

@@ -78,7 +78,6 @@ export interface MemberChanges {
   dateOfBirth?: string;
   gender?: string | null;
   athleticAssociationNumber?: string | null;
-  status?: MemberStatus;
   klubfunderMemberId?: string;
 }
 
@@ -91,7 +90,6 @@ export interface MemberAddAction {
   dateOfBirth: string;
   gender: string | null;
   athleticAssociationNumber: string | null;
-  status: MemberStatus;
 }
 
 export interface MemberMoveAction {
@@ -260,10 +258,12 @@ export function parseKlubfunderCSV(csv: string): ParseResult {
     } else if (statusRaw === 'lapsed') {
       status = 'lapsed';
     } else {
+      // Paid records a membership, which is never taken back, so a status
+      // nobody recognises records nothing.
       warnings.push(
-        `Row ${rowNumber} (${label}): unknown status "${raw.Status}", treating as 'paid'`,
+        `Row ${rowNumber} (${label}): unknown status "${raw.Status}", treating as 'lapsed'`,
       );
-      status = 'paid';
+      status = 'lapsed';
     }
 
     rows.push({
@@ -371,7 +371,6 @@ function memberChanges(existing: MemberRow, row: KlubfunderRow): MemberChanges {
   if (existing.athletic_association_number !== row.athleticAssociationNumber) {
     changes.athleticAssociationNumber = row.athleticAssociationNumber;
   }
-  if (existing.status !== row.status) changes.status = row.status;
   if (
     row.klubfunderMemberId &&
     existing.klubfunder_member_id !== row.klubfunderMemberId
@@ -390,7 +389,6 @@ function memberUpdateFromChanges(changes: MemberChanges): MemberUpdate {
   if ('athleticAssociationNumber' in changes) {
     updates.athletic_association_number = changes.athleticAssociationNumber;
   }
-  if ('status' in changes) updates.status = changes.status;
   if ('klubfunderMemberId' in changes) {
     updates.klubfunder_member_id = changes.klubfunderMemberId;
   }
@@ -546,7 +544,6 @@ export function computePlan(
         dateOfBirth: row.dateOfBirth,
         gender: row.gender,
         athleticAssociationNumber: row.athleticAssociationNumber,
-        status: row.status,
       });
       continue;
     }
@@ -911,7 +908,6 @@ export async function applyPlan(
         date_of_birth: action.dateOfBirth,
         gender: action.gender,
         athletic_association_number: action.athleticAssociationNumber,
-        status: action.status,
         source: 'klubfunder',
         last_seen_in_klubfunder_at: now,
       });

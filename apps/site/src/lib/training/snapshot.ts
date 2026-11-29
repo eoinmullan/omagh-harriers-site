@@ -33,6 +33,7 @@ export interface SessionParts {
   here: Map<string, string>;
   guestsHere: Map<string, string>;
   guestPayments: (number | null)[];
+  memberCash: Map<string, number>;
   cash: CashRow[];
 }
 
@@ -53,6 +54,7 @@ export function newSessionParts(
     here: new Map(),
     guestsHere: new Map(),
     guestPayments: [],
+    memberCash: new Map(),
     cash: [],
   };
 }

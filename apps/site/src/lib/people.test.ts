@@ -38,7 +38,6 @@ describe('planMember', () => {
         gender: 'Male',
         athletic_association_number: 'ANI123',
         source: 'manual',
-        status: 'paid',
       },
     });
   });
@@ -88,9 +87,9 @@ describe('planMember', () => {
 });
 
 describe('planMemberEdit', () => {
-  const edit = { ...child, status: 'lapsed' };
+  const edit = child;
 
-  it('turns the form into an update, status included', () => {
+  it('turns the form into an update', () => {
     const plan = planMemberEdit(edit, TODAY);
 
     expect(plan).toEqual({
@@ -100,15 +99,8 @@ describe('planMemberEdit', () => {
         date_of_birth: '2014-03-09',
         gender: 'Male',
         athletic_association_number: 'ANI123',
-        status: 'lapsed',
       },
     });
-  });
-
-  it('refuses a status that is not paid or lapsed', () => {
-    expect(problemOf(planMemberEdit({ ...edit, status: 'gold' }, TODAY))).toBe(
-      'Choose whether the membership is paid or lapsed.',
-    );
   });
 
   it('checks the date of birth the same way as adding does', () => {

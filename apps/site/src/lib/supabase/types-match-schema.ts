@@ -60,6 +60,8 @@ export const tables: TableMatches = {
   logins: true,
   member_groups: true,
   members: true,
+  membership_seasons: true,
+  memberships: true,
   principals: true,
   safeguarding_forms: true,
   training_sessions: true,

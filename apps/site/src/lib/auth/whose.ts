@@ -1,4 +1,5 @@
 import type { LoginInsert } from '../supabase/types';
+import { normaliseForSearch } from '../training/names';
 
 // Whose a login is (Phase 12, migration 0028). A household has one login from
 // Klubfunder, and more if the superuser adds them. A login is one person's
@@ -123,4 +124,25 @@ export function planNewLogin(request: {
   if ('problem' in whose) return whose;
 
   return { insert: { principal_id: request.householdId, email, source: 'manual', ...whose } };
+}
+
+/**
+ * The account holder to offer as an associate (Phase 13): an account whose
+ * Klubfunder login is shared and whose name isn't one of its members, which
+ * is a parent's. Naming the login after them is what makes them an
+ * associate, who can then be given access. Undefined when there's nothing to
+ * offer.
+ */
+export function associateToOffer(
+  accountName: string,
+  logins: readonly { id: string; source: string; is_active: boolean; member_id: string | null; person_name: string | null }[],
+  members: readonly { first_name: string; surname: string; is_active: boolean }[],
+): { loginId: string; name: string } | undefined {
+  const login = logins.find((candidate) => candidate.source === 'klubfunder' && candidate.is_active && !isOnePersons(candidate));
+  if (!login) return undefined;
+  const named = normaliseForSearch(accountName);
+  if (members.some((member) => member.is_active && normaliseForSearch(`${member.first_name} ${member.surname}`) === named)) {
+    return undefined;
+  }
+  return { loginId: login.id, name: accountName.trim() };
 }

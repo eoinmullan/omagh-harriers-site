@@ -25,6 +25,15 @@ export interface RosterMember {
    * reads as nothing to remind anybody of.
    */
   hasNoSafeguardingForm?: boolean;
+  /**
+   * Not a member any more, after the grace period (Phase 13). Listed under
+   * Guests, not Usuals or Everyone, and pays from the account's credit while
+   * it covers the session, then in cash. Optional, like the fields above: a
+   * snapshot without it reads as a member.
+   */
+  lapsed?: boolean;
+  /** Still a member only because of the grace period, so their membership is due. */
+  membershipDue?: boolean;
 }
 
 /**
@@ -33,7 +42,16 @@ export interface RosterMember {
  * this, matching what `sign_in_member` will charge.
  */
 export function priceFor(member: RosterMember, sessionPricePence: number): number {
-  return member.trainsFree ? 0 : sessionPricePence;
+  return member.trainsFree && !member.lapsed ? 0 : sessionPricePence;
+}
+
+/**
+ * A lapsed member pays from credit while it covers the session, and in cash
+ * once it doesn't: their account can't be topped up, so it mustn't be left
+ * owing. `sign_in_member` refuses the credit if the screen got this wrong.
+ */
+export function paysInCash(member: RosterMember, balancePence: number, sessionPricePence: number): boolean {
+  return Boolean(member.lapsed) && sessionPricePence > 0 && balancePence < sessionPricePence;
 }
 
 /**
@@ -46,7 +64,7 @@ export function priceFor(member: RosterMember, sessionPricePence: number): numbe
  * frequency would scatter siblings, and siblings arrive together — the next
  * person the registrar needs is usually the one underneath.
  */
-export function bySurname(a: RosterMember, b: RosterMember): number {
+export function bySurname(a: { firstName: string; surname: string }, b: { firstName: string; surname: string }): number {
   return a.surname.localeCompare(b.surname) || a.firstName.localeCompare(b.firstName);
 }
 
@@ -106,6 +124,7 @@ export function rosterToShow(options: {
   const present = options.present ?? new Set<string>();
   const paidHouseholds = options.paidHouseholds ?? new Set<string>();
 
+  // A lapsed member is under Guests, whichever view is showing.
   const belongs: Record<NightView, (member: RosterMember) => boolean> = {
     usuals: (member) => (term ? matchesName(member, term) : options.usuals.has(member.id)),
     everyone: (member) => !term || matchesName(member, term),
@@ -114,7 +133,17 @@ export function rosterToShow(options: {
     guests: () => false,
   };
 
-  return options.members.filter(belongs[options.view]).sort(bySurname);
+  return options.members.filter((member) => !member.lapsed && belongs[options.view](member)).sort(bySurname);
+}
+
+/**
+ * Lapsed members a search on Usuals or Everyone finds, each drawn as a pointer
+ * to Guests, so a name typed on the wrong tab doesn't look like it's missing.
+ */
+export function lapsedMatches(members: RosterMember[], term: string): RosterMember[] {
+  const needle = term.trim();
+  if (!needle) return [];
+  return members.filter((member) => member.lapsed && matchesName(member, needle)).sort(bySurname);
 }
 
 export interface PaidHousehold {

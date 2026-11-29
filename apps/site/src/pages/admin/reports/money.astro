@@ -50,12 +50,12 @@ if ('range' in request) {
         .order('id')
         .range(from, to),
     ),
-    // What guests paid on the night, which lives on their attendance row.
+    // What guests, and lapsed members paying like them, paid on the night,
+    // which lives on their attendance row.
     everyRow((from, to) =>
       adminClient
         .from('attendance')
-        .select('id, amount_paid_pence, guest:guest_id(first_name, surname), recorder:logins!recorded_by(person_name, member:member_id(first_name, surname), household:principal_id(display_name)), session:session_id!inner(starts_at, group:group_id(name))')
-        .not('guest_id', 'is', null)
+        .select('id, amount_paid_pence, guest:guest_id(first_name, surname), member:member_id(first_name, surname), recorder:logins!recorded_by(person_name, member:member_id(first_name, surname), household:principal_id(display_name)), session:session_id!inner(starts_at, group:group_id(name))')
         .not('amount_paid_pence', 'is', null)
         .gte('session.starts_at', fromInstant)
         .lt('session.starts_at', untilInstant)
@@ -78,6 +78,7 @@ if ('range' in request) {
     id: string;
     amount_paid_pence: number | null;
     guest: { first_name: string; surname: string } | null;
+    member: { first_name: string; surname: string } | null;
     recorder: RecorderLogin | null;
     session: { starts_at: string; group: { name: string } | null };
   };
@@ -102,7 +103,11 @@ if ('range' in request) {
       amountPence: row.amount_paid_pence ?? 0,
       recordedBy: (row.recorder ? loginName(row.recorder) : null),
       on: row.session.starts_at,
-      household: row.guest ? `${row.guest.first_name} ${row.guest.surname} (guest)` : 'Guest',
+      household: row.guest
+        ? `${row.guest.first_name} ${row.guest.surname} (guest)`
+        : row.member
+          ? `${row.member.first_name} ${row.member.surname} (lapsed member)`
+          : 'Guest',
       session: sessionLabel(row.session),
     })),
   ].sort((a, b) => a.on.localeCompare(b.on));

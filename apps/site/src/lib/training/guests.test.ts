@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { guestsToShow, likelyAlready, planNewGuest, type Guest } from './guests';
+import { guestsTab, guestsToShow, likelyAlready, planNewGuest, type Guest } from './guests';
 
 const kelly: Guest = { id: 'g1', firstName: 'Jack', surname: 'Kelly' };
 const okane: Guest = { id: 'g2', firstName: 'Orla', surname: "O'Kane" };
@@ -76,5 +76,48 @@ describe('likelyAlready', () => {
 
   it('offers nobody when the name is genuinely new', () => {
     expect(likelyAlready([kelly, burns], 'Mary', 'Devlin')).toEqual([]);
+  });
+});
+
+describe('guestsTab', () => {
+  const lapsedAoife = { id: 'm-aoife', firstName: 'Aoife', surname: 'Burns', principalId: 'p-burns', lapsed: true };
+  const lapsedPat = { id: 'm-pat', firstName: 'Pat', surname: 'Doyle', principalId: 'p-doyle', lapsed: true };
+  const member = { id: 'm-cian', firstName: 'Cian', surname: 'Kelly', principalId: 'p-kelly' };
+  const base = {
+    guests: everyone,
+    members: [lapsedAoife, lapsedPat, member],
+    guestsHere: new Set<string>(),
+    membersHere: new Set<string>(),
+    usuals: new Set(['m-aoife', 'm-cian']),
+    recentGuests: new Set(['g1']),
+  };
+
+  it("puts tonight's guests and lapsed members first, by surname", () => {
+    const tab = guestsTab({ ...base, guestsHere: new Set(['g2']), membersHere: new Set(['m-aoife', 'm-cian']) });
+
+    expect(tab.tonight).toEqual([
+      { kind: 'member', member: lapsedAoife },
+      { kind: 'guest', guest: okane },
+    ]);
+  });
+
+  it("keeps the list short without a search: this squad's lapsed members and recent guests", () => {
+    const tab = guestsTab(base);
+
+    expect(tab.lapsed).toEqual([lapsedAoife]);
+    expect(tab.previous).toEqual([kelly]);
+  });
+
+  it('searches every guest and lapsed member', () => {
+    const tab = guestsTab({ ...base, term: 'doyle' });
+
+    expect(tab.lapsed).toEqual([lapsedPat]);
+    expect(tab.previous).toEqual([]);
+  });
+
+  it('shows every guest when the snapshot predates recent guests', () => {
+    const tab = guestsTab({ ...base, recentGuests: undefined });
+
+    expect(tab.previous.map((guest) => guest.id)).toEqual(['g3', 'g1', 'g2']);
   });
 });

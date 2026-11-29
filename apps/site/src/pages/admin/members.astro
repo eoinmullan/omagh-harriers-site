@@ -22,6 +22,10 @@ import AccessPills from '../../components/admin/AccessPills.astro';
 import { accessOf, holdsOf } from '../../lib/auth/roles';
 import { peopleWhoAreNotMembers } from '../../lib/auth/not-members';
 import { childrenWithNoForm } from '../../lib/safeguarding/forms';
+import { standingsOf, NEVER_A_MEMBER } from '../../lib/membership/read';
+import { memberPill } from '../../lib/membership/prompts';
+import { planSeasonRecord } from '../../lib/membership/record';
+import { SEASONS, seasonOnSale } from '../../lib/membership/seasons';
 
 const { login: actingLogin } = whoIsSignedIn(Astro.locals);
 
@@ -56,12 +60,20 @@ if (Astro.request.method === 'POST') {
     } else {
       // Inserted under the id the form was drawn with, ignoring a conflict, so
       // a double click or a resubmitted form adds the child once.
-      const id = submittedFormId(formData.get('form_id'));
-      const { error: e } = await adminClient
-        .from('members')
-        .upsert({ ...(id ? { id } : {}), ...plan.row }, { onConflict: 'id', ignoreDuplicates: true });
-      if (e) error = e.message;
-      else success = `${plan.row.first_name} ${plan.row.surname} added.`;
+      const id = submittedFormId(formData.get('form_id')) ?? crypto.randomUUID();
+      // Adding somebody records no season unless one is chosen (Phase 13).
+      const season = field('season') ? planSeasonRecord({ memberId: id, season: field('season'), held: [], recordedBy: actingLogin.id }) : undefined;
+      if (season && 'problem' in season) {
+        error = season.problem;
+      } else {
+        const { error: e } = await adminClient
+          .from('members')
+          .upsert({ id, ...plan.row }, { onConflict: 'id', ignoreDuplicates: true });
+        const { error: seasonError } =
+          e || !season ? { error: null } : await adminClient.from('memberships').upsert(season.row, { onConflict: 'member_id,season', ignoreDuplicates: true });
+        if (e || seasonError) error = (e ?? seasonError)!.message;
+        else success = `${plan.row.first_name} ${plan.row.surname} added.`;
+      }
     }
   }
 }
@@ -77,7 +89,7 @@ success = takeFlash(Astro.cookies);
 
 const members = orThrow(await adminClient
   .from('members')
-  .select('id, first_name, surname, date_of_birth, status, is_active, principal_id, trains_free')
+  .select('id, first_name, surname, date_of_birth, is_active, principal_id, trains_free')
   .order('surname'));
 
 const principals = orThrow(await adminClient
@@ -164,6 +176,12 @@ const inNoSquad = membersInNoSquad({
   runningGroupIds,
 });
 const juniors = active.filter((m) => isJunior(m.date_of_birth, today));
+
+// Membership by season (Phase 13).
+const standings = await standingsOf(adminClient, 'everybody', now);
+const standingOfMember = (id: string) => standings.get(id) ?? NEVER_A_MEMBER;
+const onSale = seasonOnSale();
+const unpaid = active.filter((m) => standingOfMember(m.id).kind !== 'member');
 const recentlyActive = active.filter((m) => trainedRecently.has(m.id));
 
 const safeguardingForms = await everyRow((from, to) =>
@@ -183,6 +201,7 @@ function tagsOf(m: { id: string; date_of_birth: string; is_active: boolean }): s
     inNoSquad.has(m.id) && 'no-squad',
     trainedRecently.has(m.id) && 'trained-recently',
     withNoForm.has(m.id) && 'no-safeguarding-form',
+    standingOfMember(m.id).kind !== 'member' && 'unpaid',
     ...(login ? accessOf(holdsOf(login)) : []),
   ]
     .filter(Boolean)
@@ -193,16 +212,23 @@ function tagsOf(m: { id: string; date_of_birth: string; is_active: boolean }): s
 <AdminLayout section="members" title="Members">
   <PageHeader
     title="Members"
-    subtitle={`${members?.length ?? 0} members · the people who train, each on an account${notMembers.length > 0 ? ` · and ${notMembers.length} ${notMembers.length === 1 ? "volunteer who isn't a paid-up member" : "volunteers who aren't paid-up members"}` : ''}`}
+    subtitle={`${members?.length ?? 0} members · the people who train, each on an account${notMembers.length > 0 ? ` · and ${notMembers.length} ${notMembers.length === 1 ? 'associate' : 'associates'}` : ''}`}
     primary={isSuperuser ? { label: 'Add member', dialog: 'new-member' } : undefined}
   />
 
   <Flash success={success} />
 
   <!-- The first tile shows the whole list again; each of the others narrows it. -->
-  <StatTiles columns={5}>
+  <StatTiles columns={6}>
     <StatTile label="Active members" value={active.length} hint={`show everyone · ${(members?.length ?? 0) - active.length} inactive`} reset list="members" />
-    <StatTile label="Juniors" value={juniors.length} hint={`under 18, of ${active.length} active`} filter="junior" list="members" />
+    <StatTile
+      label={`${onSale} not yet paid`}
+      value={unpaid.length}
+      hint={`of ${active.length} active`}
+      filter="unpaid"
+      list="members"
+    />
+    <StatTile label="Juniors" value={juniors.length} hint={`under 18, of ${active.length} active`} filter="junior" list="members" onPhone={false} />
     <StatTile label="In no squad" value={inNoSquad.size} hint="no registrar expects them" filter="no-squad" list="members" onPhone={false} />
     <StatTile
       label="Trained recently"
@@ -222,6 +248,8 @@ function tagsOf(m: { id: string; date_of_birth: string; is_active: boolean }): s
     />
   </StatTiles>
 
+  <p class="-mt-2 mb-4 text-sm"><a href="/admin/membership" class="underline hover:text-gray-600">Membership seasons and grace periods</a></p>
+
   <ListToolbar list="members" placeholder="Search by name or account…" label="Search members by name, account or email">
     <label for="members-access" class="sr-only">What they can open</label>
     <select id="members-access" data-list-select="members" class="field sm:w-auto">
@@ -239,7 +267,7 @@ function tagsOf(m: { id: string; date_of_birth: string; is_active: boolean }): s
         <th>Date of birth</th>
         <th>Account</th>
         <th>Squads</th>
-        <th>Status</th>
+        <th>Membership</th>
         <th><span class="sr-only">Open</span></th>
       </tr>
     </thead>
@@ -265,7 +293,7 @@ function tagsOf(m: { id: string; date_of_birth: string; is_active: boolean }): s
               Age {ageOn(m.date_of_birth, today)}{p && ` · ${p.display_name}`}{squads.length > 0 && ` · ${squads.join(', ')}`}
             </td>
             <td class="mobile-only cell-trailing">
-              {m.status !== 'paid' && <Pill tone="gray">Lapsed</Pill>}
+              {standingOfMember(m.id).kind !== 'member' && <Pill tone={memberPill(standingOfMember(m.id)).tone}>{memberPill(standingOfMember(m.id)).label}</Pill>}
             </td>
             <td class="text-gray-600 whitespace-nowrap">
               {formatDob(m.date_of_birth)}
@@ -273,7 +301,7 @@ function tagsOf(m: { id: string; date_of_birth: string; is_active: boolean }): s
             </td>
             <td class="text-gray-600">{p ? p.display_name : <span class="text-gray-400">—</span>}</td>
             <td class="text-gray-600">{squads.length > 0 ? squads.join(', ') : <span class="text-gray-400">—</span>}</td>
-            <td>{m.status === 'paid' ? <Pill tone="green">Active</Pill> : <Pill tone="gray">Lapsed</Pill>}</td>
+            <td><Pill tone={memberPill(standingOfMember(m.id)).tone}>{memberPill(standingOfMember(m.id)).label}</Pill></td>
             <td class="row-chevron" aria-hidden="true"></td>
           </tr>
         );
@@ -282,7 +310,7 @@ function tagsOf(m: { id: string; date_of_birth: string; is_active: boolean }): s
     {notMembers.length > 0 && (
       <tbody>
         <tr id="not-members-heading" class="list-heading">
-          <th colspan="6" scope="colgroup">Not paid-up members</th>
+          <th colspan="6" scope="colgroup">Associates</th>
         </tr>
         {notMembers.map((person) => (
           <tr
@@ -297,9 +325,9 @@ function tagsOf(m: { id: string; date_of_birth: string; is_active: boolean }): s
                 <AccessPills holds={person.holds} viewer={actingLogin.role} />
               </span>
             </td>
-            <td class="mobile-only cell-secondary">Not a paid-up member{person.householdName && ` · ${person.householdName}`}</td>
+            <td class="mobile-only cell-secondary">Associate{person.householdName && ` · ${person.householdName}`}</td>
             <td class="mobile-only cell-trailing"></td>
-            <td class="text-gray-500">Not a paid-up member</td>
+            <td class="text-gray-500">Associate</td>
             <td class="text-gray-600">{person.householdName ?? <span class="text-gray-400">—</span>}</td>
             <td class="text-gray-400">—</td>
             <td></td>
@@ -349,13 +377,20 @@ function tagsOf(m: { id: string; date_of_birth: string; is_active: boolean }): s
           <label class="field-label" for="member-ani">Athletics NI number <span class="text-gray-400 font-normal">(optional)</span></label>
           <input id="member-ani" type="text" name="athletic_association_number" class="field" />
         </div>
+        <div>
+          <label class="field-label" for="member-season">Membership</label>
+          <select id="member-season" name="season" class="field">
+            <option value="">None yet</option>
+            {[...SEASONS].reverse().map((season) => <option value={season}>Paid for {season}</option>)}
+          </select>
+        </div>
       </div>
     </FormDialog>
   )}
 </AdminLayout>
 
 <script>
-  // The Not paid-up members heading goes when the search or a filter has hidden
+  // The Associates heading goes when the search or a filter has hidden
   // everybody under it. It isn't a row the list counts.
   const heading = document.getElementById('not-members-heading');
   const table = document.getElementById('members');

@@ -73,13 +73,22 @@ describe('summariseSessionCash', () => {
     expect(cash.totalPence).toBe(0);
   });
 
-  it('does not count a member twice — their £2 is already in the ledger', () => {
+  it('leaves out a member paying from credit, which is no money into the tin', () => {
     const cash = summariseSessionCash({
       ledger: [ledgerRow({ type: 'session', amountPence: -200 })],
-      attendance: [memberRow({ amountPaidPence: 200 })],
+      attendance: [memberRow({ amountPaidPence: null })],
     });
 
     expect(cash.totalPence).toBe(0);
+  });
+
+  it('counts the cash a lapsed member paid like a guest', () => {
+    const cash = summariseSessionCash({
+      ledger: [],
+      attendance: [memberRow({ amountPaidPence: 200 })],
+    });
+
+    expect(cash.totalPence).toBe(200);
   });
 
   it('splits the total by whoever recorded it, biggest first', () => {

@@ -37,6 +37,11 @@ export interface SignIn {
   sessionId: string;
   /** Minted at tick time, so the untick has something to name. */
   attendanceId: string;
+  /**
+   * A lapsed member paid the session price in cash, as a guest does, because
+   * their credit didn't cover it (Phase 13). Absent from writes queued before.
+   */
+  paidCash?: boolean;
 }
 
 export interface UndoSignIn {

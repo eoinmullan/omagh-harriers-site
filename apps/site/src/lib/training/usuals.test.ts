@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { balanceTone, bySurname, priceFor, rosterToShow, toneWords, usualsFor, type RosterMember,
+import { balanceTone, bySurname, lapsedMatches, paysInCash, priceFor, rosterToShow, toneWords, usualsFor, type RosterMember,
   householdNameToShow,
   householdsThatPaid,
   safeguardingWords,
@@ -269,5 +269,34 @@ describe('priceFor', () => {
     const price = priceFor(runner, 200);
 
     expect(price).toBe(200);
+  });
+});
+
+describe('lapsed members', () => {
+  const lapsedMary = member({ id: 'mary', firstName: 'Máire', surname: 'Ashby', lapsed: true });
+
+  it('keeps a lapsed member off every member view, ticked or not', () => {
+    const shown = (view: 'usuals' | 'everyone' | 'here') =>
+      rosterToShow({ members: [jack, lapsedMary], usuals: new Set(['jack', 'mary']), view, present: new Set(['mary']) });
+
+    expect(shown('usuals').map((m) => m.id)).toEqual(['jack']);
+    expect(shown('everyone').map((m) => m.id)).toEqual(['jack']);
+    expect(shown('here').map((m) => m.id)).toEqual([]);
+  });
+
+  it('points a search on the wrong tab at them', () => {
+    expect(lapsedMatches([jack, lapsedMary], 'maire')).toEqual([lapsedMary]);
+    expect(lapsedMatches([jack, lapsedMary], '')).toEqual([]);
+  });
+
+  it('charges a lapsed member who trains free, since they no longer train as a member', () => {
+    expect(priceFor({ ...lapsedMary, trainsFree: true }, 200)).toBe(200);
+  });
+
+  it('takes cash once the credit no longer covers the session', () => {
+    expect(paysInCash(lapsedMary, 200, 200)).toBe(false);
+    expect(paysInCash(lapsedMary, 150, 200)).toBe(true);
+    expect(paysInCash(lapsedMary, 0, 0)).toBe(false);
+    expect(paysInCash(jack, -400, 200)).toBe(false);
   });
 });

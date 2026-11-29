@@ -28,6 +28,10 @@ import DangerZone from '../../../components/admin/DangerZone.astro';
 import DangerAction from '../../../components/admin/DangerAction.astro';
 import AccessPills from '../../../components/admin/AccessPills.astro';
 import AccessSection from '../../../components/admin/AccessSection.astro';
+import { standingsOf, NEVER_A_MEMBER } from '../../../lib/membership/read';
+import { memberPill } from '../../../lib/membership/prompts';
+import { standingLabel } from '../../../lib/membership/standing';
+import { planSeasonRecord, seasonsToOffer, whyNotRemoveSeason } from '../../../lib/membership/record';
 
 const { id } = Astro.params;
 if (!id) return Astro.redirect('/admin/members');
@@ -42,6 +46,9 @@ const isSuperuser = actingLogin.role === 'superuser';
 // Their own login, if they have one (Phase 12). Access is written to it, and
 // its email is theirs, so it's one of their details. A household's shared
 // email isn't, and stays on the household's page.
+const loadSeasons = async () =>
+  orThrow(await adminClient.from('memberships').select('season, source, recorded_at').eq('member_id', id).order('season')) ?? [];
+
 const loadOwnLogin = async () =>
   orThrow(await adminClient.from('logins').select(`${ACCESS_LOGIN_COLUMNS}, email`).eq('member_id', id).maybeSingle()) ??
   undefined;
@@ -88,7 +95,6 @@ if (Astro.request.method === 'POST') {
         dateOfBirth: field('date_of_birth'),
         gender: field('gender'),
         associationNumber: field('athletic_association_number'),
-        status: field('status'),
       },
       new Date().toISOString().slice(0, 10),
     );
@@ -100,17 +106,41 @@ if (Astro.request.method === 'POST') {
       if (e) error = e.message;
       else success = 'Member updated.';
     }
+  } else if (action === 'record_season') {
+    const plan = planSeasonRecord({
+      memberId: id,
+      season: field('season'),
+      held: (await loadSeasons()).map((membership) => membership.season),
+      recordedBy: actingLogin.id,
+    });
+    if ('problem' in plan) {
+      error = plan.problem;
+    } else {
+      const { error: e } = await adminClient.from('memberships').insert(plan.row);
+      if (e) error = e.message;
+      else success = `${plan.row.season} recorded.`;
+    }
+  } else if (action === 'remove_season') {
+    const season = Number(field('season'));
+    const why = whyNotRemoveSeason((await loadSeasons()).find((membership) => membership.season === season));
+    if (why) {
+      error = why;
+    } else {
+      const { error: e } = await adminClient.from('memberships').delete().eq('member_id', id).eq('season', season).eq('source', 'manual');
+      if (e) error = e.message;
+      else success = `${season} taken away.`;
+    }
   } else if (action === 'deactivate') {
     const { error: e } = await adminClient
       .from('members')
-      .update({ is_active: false, status: 'lapsed' })
+      .update({ is_active: false })
       .eq('id', id);
     if (e) error = e.message;
     else success = 'Member deactivated.';
   } else if (action === 'reactivate') {
     const { error: e } = await adminClient
       .from('members')
-      .update({ is_active: true, status: 'paid' })
+      .update({ is_active: true })
       .eq('id', id);
     if (e) error = e.message;
     else success = 'Member reactivated.';
@@ -135,7 +165,7 @@ const member = orThrow(await adminClient
 
 if (!member) return Astro.redirect('/admin/members');
 
-const [principal, ownLogin, householdMembers, balance, storedContacts, safeguardingForm] = await Promise.all([
+const [principal, ownLogin, householdMembers, balance, storedContacts, safeguardingForm, seasons, standings] = await Promise.all([
   adminClient.from('principals').select('id, display_name').eq('id', member.principal_id).maybeSingle().then(orThrow),
   loadOwnLogin(),
   adminClient
@@ -148,7 +178,12 @@ const [principal, ownLogin, householdMembers, balance, storedContacts, safeguard
   adminClient.from('principal_balances').select('balance_pence').eq('principal_id', member.principal_id).maybeSingle().then(orThrow),
   adminClient.from('emergency_contacts').select('source, questions_version').eq('member_id', id).then(orThrow),
   adminClient.from('safeguarding_forms').select('questions_version, updated_at').eq('member_id', id).maybeSingle().then(orThrow),
+  loadSeasons(),
+  standingsOf(adminClient, [id]),
 ]);
+const standing = standings.get(member.id) ?? NEVER_A_MEMBER;
+const standingPill = memberPill(standing);
+const toOffer = seasonsToOffer(seasons.map((membership) => membership.season));
 
 const others = (householdMembers ?? []).filter((other) => other.id !== member.id).map((other) => other.first_name);
 const balancePence = balance?.balance_pence ?? 0;
@@ -204,7 +239,7 @@ const freeTrainingForm = typedFreeTraining ?? {
 };
 
 // A refused form opens its dialog again rather than showing the error above.
-const DIALOG_ACTIONS = ['update', 'free_training', 'set_registration', 'set_emergency', 'set_role'];
+const DIALOG_ACTIONS = ['update', 'free_training', 'set_registration', 'set_emergency', 'set_role', 'record_season', 'remove_season'];
 
 const history = recentAttendance(
   (attendanceRows satisfies AttendanceWithSession[]).flatMap((row) =>
@@ -225,7 +260,7 @@ const history = recentAttendance(
 
   <RecordHeader title={`${member.first_name} ${member.surname}`}>
     <Fragment slot="pills">
-      {member.status === 'paid' ? <Pill tone="green">Active</Pill> : <Pill tone="gray">Lapsed</Pill>}
+      <Pill tone={standingPill.tone}>{standingPill.label}</Pill>
       {!member.is_active && <Pill tone="gray">Inactive</Pill>}
       {member.trains_free && <Pill tone="amber">Trains free</Pill>}
       {ownLogin?.is_active && <AccessPills holds={holdsOf(ownLogin)} viewer={actingLogin.role} />}
@@ -290,9 +325,21 @@ const history = recentAttendance(
           )}
         </SummaryRow>
       )}
+      <SummaryRow label="Membership">
+        {standingLabel(standing)}
+        {seasons.length > 0 && (
+          <span class="text-gray-500">
+            {' · '}
+            {seasons.map((membership) => `${membership.season}${membership.source === 'manual' ? ' (by hand)' : ''}`).join(', ')}
+          </span>
+        )}
+        {isSuperuser && (
+          <button slot="action" type="button" data-open-dialog="membership" class="btn-link text-sm">Change</button>
+        )}
+      </SummaryRow>
       <SummaryRow label="Source">{member.source}</SummaryRow>
       <SummaryRow label="Status">
-        {member.is_active ? (member.status === 'paid' ? 'Active (paid)' : 'Lapsed') : 'Inactive'}
+        {member.is_active ? 'Active' : 'Inactive'}
         {isSuperuser && !member.is_active && (
           <form slot="action" method="POST">
             <input type="hidden" name="action" value="reactivate" />
@@ -450,14 +497,63 @@ const history = recentAttendance(
           <label class="field-label" for="edit-ani">Athletics NI number</label>
           <input id="edit-ani" type="text" name="athletic_association_number" value={member.athletic_association_number ?? ''} class="field" />
         </div>
-        <div>
-          <label class="field-label" for="edit-status">Status</label>
-          <select id="edit-status" name="status" class="field">
-            <option value="paid" selected={member.status === 'paid'}>Active (paid)</option>
-            <option value="lapsed" selected={member.status === 'lapsed'}>Lapsed</option>
-          </select>
-        </div>
       </div>
     </FormDialog>
   )}
+
+  {isSuperuser && (
+    <FormDialog
+      id="membership"
+      title="Membership"
+      submitLabel="Record season"
+      error={error}
+      reopen={failedAction === 'record_season' || failedAction === 'remove_season'}
+    >
+      <input type="hidden" name="action" value="record_season" />
+      <p class="text-sm text-gray-600">
+        The Klubfunder sync records a season for whoever has paid. Record one here for somebody Klubfunder doesn't
+        list, or who paid another way.
+      </p>
+      {seasons.length > 0 && (
+        <ul class="divide-y divide-gray-200 border-y border-gray-200">
+          {seasons.map((membership) => (
+            <li class="flex items-center justify-between gap-3 min-h-11 py-1">
+              <span>
+                {membership.season}
+                <span class="text-sm text-gray-500"> · {membership.source === 'manual' ? 'recorded by hand' : 'from Klubfunder'}</span>
+              </span>
+              {membership.source === 'manual' && (
+                <button
+                  type="submit"
+                  form={`remove-season-${membership.season}`}
+                  class="btn-link text-sm text-red-700"
+                >
+                  Take away
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {toOffer.length > 0 ? (
+        <div>
+          <label class="field-label" for="record-season">Season to record</label>
+          <select id="record-season" name="season" class="field">
+            {toOffer.map((season) => <option value={season}>{season}</option>)}
+          </select>
+        </div>
+      ) : (
+        <p class="text-sm text-gray-500">Every season the club has sold is recorded.</p>
+      )}
+    </FormDialog>
+  )}
+  {isSuperuser &&
+    seasons
+      .filter((membership) => membership.source === 'manual')
+      .map((membership) => (
+        <form id={`remove-season-${membership.season}`} method="POST" hidden>
+          <input type="hidden" name="action" value="remove_season" />
+          <input type="hidden" name="season" value={membership.season} />
+        </form>
+      ))}
 </AdminLayout>

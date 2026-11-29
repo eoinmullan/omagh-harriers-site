@@ -1237,6 +1237,92 @@ built: the word made it unnecessary, and the money question broke without it.
 - [x] `CLAUDE.md`, `OPERATIONS.md` and the roadmap say account; the reviews in `reviews/` keep the word they were written with
 - [ ] The privacy notice and terms, in the committee's next revision (see Phase 8's *Ts&Cs and privacy notice*)
 
+## Phase 13 — Membership by season
+
+**Status: built 29 Nov 2026**, migration `0033` applied: 312 members hold
+2026, and 2027's grace ends 31 January. Still to do: an end-to-end check of
+the lapsed path with ZZ data, a sync against an export taken now, and
+dropping `members.status`. Before the next Klubfunder sync, which would
+otherwise have turned nearly every member to lapsed.
+
+A member's `status` is one value, paid or lapsed, that every sync
+overwrites from Klubfunder's `Status` column. That column means "paid for
+the season Klubfunder is selling now". By the end of November every 2026
+membership shows as lapsed, and the few people who have renewed show as
+paid, for a 2027 season that hasn't started yet. The export carries no
+dates or season, so the app can't tell these apart by itself.
+
+**A membership belongs to a season, and is never taken away.** Somebody
+who was a member in 2026 stays a 2026 member. A sync adds memberships and
+never removes one.
+
+### Decisions (29 Nov 2026)
+
+- **The season on sale is stated, not worked out from the date.** When it
+  changes depends on when the secretary opens registration, not on the
+  calendar. `lib/membership/seasons.ts` lists the seasons, and the last one
+  is the one on sale. The home page's and About page's "2027 Member
+  Registration" button and the sync both read it, so one commit moves both
+- **The grace period is the superuser's to set**, per season, on an admin
+  screen. For 2027 it ends on 31 January 2027
+- **Standing on a day** (`lib/membership/standing.ts`): a member is in good
+  standing if they hold this calendar year's season, or have already paid
+  for the season on sale, or hold last year's season and the grace period
+  hasn't ended
+- **After grace, a lapsed member can't train as a member and can't add
+  credit.** They can still sign in and see their history, with a link to
+  renew. If their account holds credit and nobody on it is in good
+  standing, they're told it still pays for sessions until it runs out, or
+  to contact a member of the committee to arrange a refund
+- **A lapsed member trains as a guest, on their own record.** After grace
+  they're listed under Guests, not Usuals or Everyone, and ticking one
+  writes an attendance row on their member record. They pay from their
+  account's credit while it covers the session, so money they paid in is
+  never stranded, and in cash at the session price once it doesn't. Their
+  account is never taken below zero, since it can't be topped up. During
+  grace they stay where they are, with the due mark
+- **The registrar's Guests tab is reworked** to hold them:
+  - a search box at the top, like Everyone's, across guests and lapsed
+    members
+  - three sections: **Tonight** (everybody under Guests signed in, which
+    the header's guest count and Paid add up), **Lapsed members** (marked
+    "lapsed 2026") and **Previous guests**
+  - without a search the list stays short: lapsed members who were this
+    squad's Usuals, and guests seen in the last eight weeks. A search
+    reaches everybody
+  - "Not on the list? Add a guest" at the foot, keeping `likelyAlready`
+  - searching Everyone for a lapsed member shows a row saying they're under
+    Guests, and tapping it opens Guests with the name searched
+- **Associates, not "Not paid-up members".** Somebody who signs in but
+  doesn't train as a member, such as a parent who coaches or registers, or a
+  paid coach, is an **associate**. Phase 12's login with a person's name on
+  an account, renamed on the screens: the Members heading, their page, "Add
+  an account" and `CLAUDE.md`. "Volunteer" was considered and dropped, since
+  some are paid
+- **A member missing from the export is still made inactive.** Klubfunder
+  keeps listing lapsed members, so missing means removed, not unpaid
+- **The registrar app marks a member whose membership is due**, as it
+  marks a child with no safeguarding form
+
+### Work
+
+- [x] Migration: `memberships` (member, season, how it was recorded, when, by whom), unique per member and season; every member who is paid and active today gets a 2026 row. Registrars read it through RLS: it holds a member id and a year, nothing else
+- [x] Migration: grace periods per season (`membership_seasons`: season, grace ends), 2027 seeded with 31 January 2027
+- [x] `lib/membership/seasons.ts`, with tests for its invariants: years in order, no gaps, the last one on sale
+- [x] `lib/membership/standing.ts`: in good standing, renewal due, lapsed; with tests across the year end and the grace boundary
+- [x] The sync: a paid row records a membership for the season on sale; a lapsed row changes nothing; `status` is no longer written. The dry run says how many memberships it would record, for which season, and lists any it would record for somebody who has none for the season before
+- [x] The home page's and About page's registration button read the season on sale and the membership link from `seasons.ts`
+- [x] Members' area: from the moment a season goes on sale until its grace ends, Home says "Aoife's 2027 membership is due", with the link to Klubfunder. After grace, the member's card says the membership has lapsed, and the refund sentence shows when it applies
+- [x] Registrar app: a "membership due" mark during grace, attendance's `aria-describedby` pattern. After grace, lapsed members leave Usuals and Everyone for Guests; the cash cell is gone for an account with nobody in good standing
+- [x] Registrar app: the reworked Guests tab, with its rules in `lib/training/guests.ts` (what shows without a search, the three sections, how a lapsed member pays) and tested
+- [x] Migration: a lapsed member's attendance may carry `amount_paid_pence`, as a guest's does. `sign_in_member` charges a lapsed member's credit while it covers the session and records cash otherwise, refuses to take an account below zero for a lapsed member, and the cash top-up refuses an account with nobody in good standing, so a bug or a stale phone can't record what the UI wouldn't offer. Its sentence is what the registrar's lost-write message shows. Money collected and `session-cash.ts` count a lapsed member's cash like a guest's
+- [x] Associates: rename "Not paid-up members" on every screen and in `CLAUDE.md`
+- [x] Associates: on an account whose Klubfunder login is shared and whose name isn't one of its members (a parent's account), the superuser gets **Make Mary Kelly an associate**: one tap, with a confirm, that names the login after the account holder. The confirm says it's only for an email that's theirs alone, since access given to it reaches whoever reads that email. The login dialog's name box is filled with the account's name too. Today the same takes opening the login, choosing "Somebody who isn't a member" and typing the name
+- [x] Admin: Members shows each member's standing in place of the stored status, with a "2027 not yet paid" tile; a member's page lists their seasons; the superuser records a season by hand for a member added by hand, in place of the old paid/lapsed control, and adding one records no season unless they choose one. An associate stays what Phase 12 made them: a login with their name on an account, never a member row; the grace period's screen
+- [ ] Check end to end with ZZ data, at phone and desktop sizes, and with a dry run of the sync against the current export before applying it
+- [ ] Migration: drop `members.status` once nothing reads it
+- [x] `CLAUDE.md`: a section on membership by season. `OPERATIONS.md`: the yearly steps, in order: add the new season to `seasons.ts` and push (the button changes with it), set its grace period, then run the sync
+
 ---
 
 ## Phase summary
@@ -1256,3 +1342,4 @@ built: the word made it unnecessary, and the money question broke without it.
 | 10 | One club app, "Harriers", for everyone: Home, Registration and Admin sections, a switcher, a launch page that works offline, install guide (built; device checks to come) | Phase 9 |
 | 11 | Members who train free: a member setting with a reason; sign-ins recorded, nothing charged, ∞ in the registrar app (built) | — |
 | 12 | Logins of their own: an account (a household until 28 Nov 2026) can have several, access only on one person's, club admin and site admin split; who pays is called an account (built) | Before go-live and before Phase 8's flag is given |
+| 13 | Membership by season: memberships recorded per season and never removed, the season on sale stated in code, a grace period set by the superuser, renewal prompts, and lapsed members kept from training as members (built) | Before the next Klubfunder sync |

@@ -1,4 +1,4 @@
-import type { MemberInsert, MemberStatus } from './supabase/types';
+import type { MemberInsert } from './supabase/types';
 
 // The rules for the screens that edit people: adding a household, adding a
 // member, editing a member, renaming a household.
@@ -34,21 +34,16 @@ export function planMember(
   const person = personColumns(request, today);
   if ('problem' in person) return person;
 
-  return { row: { principal_id: request.principalId, ...person.columns, source: 'manual', status: 'paid' } };
+  return { row: { principal_id: request.principalId, ...person.columns, source: 'manual' } };
 }
 
-export function planMemberEdit(
-  request: PersonFields & { status: string },
-  today: string,
-): Plan<'update', PersonColumns & { status: MemberStatus }> {
+// Whether they're a member is the seasons they hold (Phase 13), recorded on
+// their page, not a field here.
+export function planMemberEdit(request: PersonFields, today: string): Plan<'update', PersonColumns> {
   const person = personColumns(request, today);
   if ('problem' in person) return person;
 
-  if (request.status !== 'paid' && request.status !== 'lapsed') {
-    return { problem: 'Choose whether the membership is paid or lapsed.' };
-  }
-
-  return { update: { ...person.columns, status: request.status } };
+  return { update: person.columns };
 }
 
 // A household added by hand, for somebody Klubfunder doesn't list: usually a

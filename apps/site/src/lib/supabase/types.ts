@@ -360,6 +360,41 @@ export type SafeguardingFormInsert = {
   updated_at?: string;
 };
 
+// Migration 0033. One per member per season they paid for, never removed by
+// the sync. Standing is worked out from these (lib/membership/standing.ts).
+export type MembershipSource = 'klubfunder' | 'manual';
+
+export type MembershipRow = {
+  member_id: string;
+  season: number;
+  source: MembershipSource;
+  recorded_at: string;
+  recorded_by: string | null;
+};
+
+export type MembershipInsert = {
+  member_id: string;
+  season: number;
+  source: MembershipSource;
+  recorded_at?: string;
+  recorded_by?: string | null;
+};
+
+// Migration 0033. Each season's grace period, set by the superuser.
+export type MembershipSeasonRow = {
+  season: number;
+  grace_ends_on: string;
+  updated_at: string;
+  updated_by: string | null;
+};
+
+export type MembershipSeasonInsert = {
+  season: number;
+  grace_ends_on: string;
+  updated_at?: string;
+  updated_by?: string | null;
+};
+
 export type PrincipalBalanceRow = {
   principal_id: string;
   balance_pence: number;
@@ -564,6 +599,38 @@ export type Database = {
           },
         ];
       };
+      memberships: {
+        Row: MembershipRow;
+        Insert: MembershipInsert;
+        Update: Partial<MembershipInsert>;
+        Relationships: [
+          {
+            foreignKeyName: 'memberships_member_id_fkey';
+            columns: ['member_id'];
+            referencedRelation: 'members';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'memberships_recorded_by_fkey';
+            columns: ['recorded_by'];
+            referencedRelation: 'logins';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      membership_seasons: {
+        Row: MembershipSeasonRow;
+        Insert: MembershipSeasonInsert;
+        Update: Partial<MembershipSeasonInsert>;
+        Relationships: [
+          {
+            foreignKeyName: 'membership_seasons_updated_by_fkey';
+            columns: ['updated_by'];
+            referencedRelation: 'logins';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       emergency_contact_openings: {
         Row: EmergencyContactOpeningRow;
         Insert: EmergencyContactOpeningInsert;
@@ -635,8 +702,21 @@ export type Database = {
           // Optional, for the offline queue: a phone that fixes the row's
           // identity at tick time can retry the same call for hours.
           p_attendance_id?: string;
+          // Migration 0033: the runner paid the session price in cash, as a
+          // lapsed member whose credit doesn't cover it does.
+          p_paid_cash?: boolean;
         };
         Returns: string;
+      };
+      // Migration 0033. Whether a member, or anybody on an account, is a
+      // member today. The same rule as standingOf.
+      member_in_good_standing: {
+        Args: { p_member_id: string };
+        Returns: boolean;
+      };
+      account_in_good_standing: {
+        Args: { p_principal_id: string };
+        Returns: boolean;
       };
       undo_member_sign_in: {
         Args: { p_attendance_id: string };

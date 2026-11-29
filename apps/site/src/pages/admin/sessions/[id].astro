@@ -377,11 +377,11 @@ const hasStarted = session.starts_at <= new Date().toISOString();
               </td>
               <td class="text-gray-600">{line.household ?? '—'}</td>
               <td class="num cell-trailing text-sm">
-                {line.isGuest
-                  ? line.paidPence
-                    ? `${formatPounds(line.paidPence)} cash`
-                    : '—'
-                  : line.chargedPence
+                {line.paidPence
+                  ? `${formatPounds(line.paidPence)} cash`
+                  : line.isGuest
+                    ? '—'
+                    : line.chargedPence
                     ? `${formatPounds(line.chargedPence)} credit`
                     : 'not charged'}
               </td>

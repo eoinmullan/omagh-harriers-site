@@ -252,9 +252,9 @@ neutrals for everything else.
 - **The header figures carry a ▾**, because they are filters and nothing else
   would say so
 
-- **The search box appears only on the full list**, and hides while either
-  header filter is on. The Usuals are short enough to read, and a filter has
-  already narrowed the night to an answer. Switching tab or turning a filter on
+- **The search box appears only on Everyone and Guests**, and hides while
+  either header filter is on. The Usuals are short enough to read, and a filter
+  has already narrowed the night to an answer. Switching tab or turning a filter on
   clears the term, so a search can never go on filtering a list that no longer
   shows the box
 
@@ -337,6 +337,23 @@ session in advance; this does not copy that.
 
 **Guests are a third list, not a third filter.** `lib/training/guests.ts` holds
 the rules; `components/registrar/{GuestRow,AddGuest}.tsx` draw them.
+
+- **Guests has three sections** (`guestsTab`): **Tonight**, **Lapsed
+  members** and **Recent guests**. Without a search it stays short: lapsed
+  members who were this squad's Usuals, and guests seen in the last eight
+  weeks. A search reaches every guest and lapsed member. The header's Guests
+  figure counts lapsed members signed in too
+- **A lapsed member trains as a guest, on their own record** (Phase 13,
+  `LapsedMemberRow.tsx`). After grace they leave Usuals, Everyone and Signed
+  in for Guests. A search on Everyone that finds one shows a row saying
+  they're under Guests, and tapping it opens Guests with the name still
+  searched. They pay from the account's credit while it covers the session,
+  and in cash once it doesn't (`paysInCash` in `usuals.ts`); the line under
+  the name says which before the tick. Cash goes on their attendance row, as
+  a guest's does, with `p_paid_cash` on `sign_in_member`, which refuses a
+  credit charge that would leave a lapsed account owing
+- **An account nobody on is a member of loses the cash cell**, since it can't
+  take credit. A trigger on `credit_transactions` refuses its top-ups too
 
 - **A guest's row carries no money control.** Ticking them in takes the session
   price and that is the whole transaction — they hold no credit to add to. The
@@ -681,8 +698,18 @@ Run the dry run first and review the plan. The plan is grouped by action:
 | **Add** member | Name+DOB not seen before → insert |
 | **Move** member | Same name+DOB now under a different contact email → re-point `principal_id` |
 | **Reactivate** member | Was lapsed, now back in the export |
-| **Update** member | `status`, `gender`, or `athletic_association_number` changed |
-| **Lapse** member | Klubfunder-sourced member absent from the current export → `is_active=false`, `status='lapsed'` |
+| **Update** member | name, `gender`, or `athletic_association_number` changed |
+| **Lapse** member | Klubfunder-sourced member absent from the current export → `is_active=false` |
+
+**Paid records a membership; nothing removes one** (Phase 13). After the plan
+above, the sync records a season for every member whose row says Paid: the
+season on sale in `lib/membership/seasons.ts` (`lib/sync/memberships.ts`).
+Lapsed records nothing. The dry run lists who it would record, marks anybody
+with no membership the season before, and warns when most of last season's
+members renew at once, which usually means an export taken before the new
+season went on sale, whose "paid" meant last season. Don't apply that one.
+The sync no longer writes `members.status`, which is left for a later
+migration to drop.
 
 ### Member identity
 
@@ -710,6 +737,49 @@ deletes a login when its own insert fails must only delete one it created: a
 found login belongs to an earlier attempt, or to an account that already
 exists. That's why the admin page refuses an email that already belongs to a
 account before it touches logins at all.
+
+## Membership by season
+
+**A membership belongs to a season and is never taken away** (Phase 13,
+migration `0033`). `memberships` has a row per member per season they paid
+for, written by the sync or by the superuser on a member's page. A 2026
+member stays a 2026 member. `members.status` is no longer read or written.
+
+- **The season on sale is stated, not worked out from the date.** It's the
+  last of `SEASONS` in `lib/membership/seasons.ts`, because a season goes on
+  sale when the secretary opens registration, not on a set day. The home and
+  About pages' registration button and the sync both read it, so one commit
+  moves both. The yearly steps are in `OPERATIONS.md`
+- **Standing is worked out, not stored** (`standingOf` in `standing.ts`): in
+  good standing if they hold this calendar year's season or a later one, or
+  last year's while this year's grace period lasts. `due` is in good standing
+  without the season on sale, `inGrace` once only the grace period keeps
+  them. The same rule is `member_in_good_standing` in SQL, and the two must
+  agree, like `isJunior`
+- **The grace period is the superuser's**, per season, on
+  `/admin/membership` (`membership_seasons`). No row means no grace: last
+  season's members lapse on 1 January
+- **After grace a lapsed member trains as a guest and their account can't
+  take credit.** They still sign in and see their history. See *Guests are a
+  third list* for the registrar app. Home says whose season is due, with the
+  date grace ends, and that a membership has lapsed, each linking to
+  Klubfunder (`lib/membership/prompts.ts`). An account with credit and nobody
+  in good standing is told it still pays for sessions, or the committee
+  refunds it
+- **The registrar app marks a member in grace with Due**, beside the name,
+  as it marks a child with no safeguarding form
+- **Admin shows standing, not status**: a Membership column and a "2027 not
+  yet paid" tile on Members, the seasons on a member's page, where the
+  superuser records one by hand or takes away one recorded by hand. One from
+  Klubfunder stays. Adding a member by hand records no season unless one is
+  chosen
+- **Associates** are people who sign in but aren't members: a parent who
+  coaches or registers, a paid coach. Phase 12's login with a person's name
+  on an account, listed after the members on Members. "Volunteer" was
+  dropped because some are paid. On a parent's account (a shared Klubfunder
+  login, an account name that isn't one of its members) the superuser gets
+  **Make Mary Kelly an associate** (`associateToOffer` in `whose.ts`), which
+  warns that it's only for an email that's theirs alone
 
 ## Training credits
 
@@ -1188,7 +1258,7 @@ page, for a volunteer who shares a family email, or a second parent.
 - **"My account" is the login's** (`current_household_id()`), for every RLS
   policy that reads a member's own rows
 - **People who aren't members** are listed after the members on Members,
-  under *Not paid-up members*, never counted as members (`peopleWhoAreNotMembers`)
+  under *Associates*, never counted as members (`peopleWhoAreNotMembers`)
 - **The sync** lapses every login with its account, moves a member's own
   hand-added login with them, and lapses it when they leave. Reactivating a
   account opens only its Klubfunder login

@@ -1,0 +1,137 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { createSupabaseAdminClientFromLocals } from '../../lib/supabase/admin';
+import { nudgeTheRegistrarApp } from '../../lib/training/admin-nudge';
+import { redirectAfterPost, takeFlash } from '../../lib/http/after-post';
+import { orThrow } from '../../lib/supabase/or-throw';
+import { whoIsSignedIn } from '../../lib/auth/signed-in';
+import { everyRow } from '../../lib/supabase/every-row';
+import { SEASONS, seasonOnSale } from '../../lib/membership/seasons';
+import { planGracePeriod } from '../../lib/membership/record';
+import Flash from '../../components/admin/Flash.astro';
+import Section from '../../components/admin/Section.astro';
+import SummaryList from '../../components/admin/SummaryList.astro';
+import SummaryRow from '../../components/admin/SummaryRow.astro';
+import FormDialog from '../../components/admin/FormDialog.astro';
+import Pill from '../../components/admin/Pill.astro';
+import PageHeader from '../../components/admin/PageHeader.astro';
+
+// Membership seasons (Phase 13): which season is on sale, how many members
+// hold each, and each season's grace period, which the superuser sets. The
+// season on sale is lib/membership/seasons.ts, changed by a commit, because
+// it moves the registration button and the sync together.
+
+const { login: actingLogin } = whoIsSignedIn(Astro.locals);
+const isSuperuser = actingLogin.role === 'superuser';
+const adminClient = createSupabaseAdminClientFromLocals(Astro.locals);
+
+let error: string | null = null;
+let failedSeason: number | null = null;
+let success: string | null = null;
+
+if (Astro.request.method === 'POST') {
+  const formData = await Astro.request.formData();
+  const field = (name: string) => ((formData.get(name) as string) ?? '').toString();
+  if (!isSuperuser) {
+    error = 'Only a superuser can change a grace period.';
+  } else {
+    const plan = planGracePeriod({ season: field('season'), endsOn: field('grace_ends_on'), updatedBy: actingLogin.id, now: new Date() });
+    if ('problem' in plan) {
+      error = plan.problem;
+      failedSeason = Number(field('season'));
+    } else {
+      const { error: e } = await adminClient.from('membership_seasons').upsert(plan.row, { onConflict: 'season' });
+      if (e) error = e.message;
+      else success = `${plan.row.season}'s grace period saved.`;
+    }
+  }
+}
+
+if (success) {
+  // Standing decides what the registrar app shows.
+  await nudgeTheRegistrarApp(adminClient);
+  return redirectAfterPost(Astro, success);
+}
+success = takeFlash(Astro.cookies);
+
+const [grace, memberships] = await Promise.all([
+  adminClient.from('membership_seasons').select('season, grace_ends_on').then(orThrow),
+  everyRow((from, to) => adminClient.from('memberships').select('member_id, season').order('member_id').order('season').range(from, to)),
+]);
+const graceBySeason = new Map((grace ?? []).map((row) => [row.season, row.grace_ends_on]));
+const holders = new Map<number, number>();
+for (const row of memberships) holders.set(row.season, (holders.get(row.season) ?? 0) + 1);
+const onSale = seasonOnSale();
+
+function formatDay(isoDate: string): string {
+  return new Date(`${isoDate}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+}
+---
+
+<AdminLayout
+  section="members"
+  title="Membership seasons"
+  breadcrumb={[{ label: 'Members', href: '/admin/members' }, { label: 'Membership seasons' }]}
+>
+  <Flash success={success} error={failedSeason ? null : error} />
+
+  <PageHeader
+    title="Membership seasons"
+    subtitle="A member stays a member of every season they paid for. Last season's members stay members into the new year until its grace period ends, and are then lapsed: they train as guests and their account can't take credit."
+  />
+
+  {[...SEASONS].reverse().map((season, index) => (
+    <Section title={String(season)}>
+      <SummaryList>
+        <SummaryRow label="Members">
+          {holders.get(season) ?? 0}
+          {season === onSale && <> <Pill tone="green">On sale</Pill></>}
+        </SummaryRow>
+        {index < SEASONS.length - 1 && (
+          <SummaryRow label="Grace period">
+            {graceBySeason.has(season) ? (
+              `${season - 1}'s members stay members until ${formatDay(graceBySeason.get(season)!)}`
+            ) : (
+              <span class="text-amber-800">None set: {season - 1}'s members lapse on 1 January {season}</span>
+            )}
+            {isSuperuser && (
+              <button slot="action" type="button" data-open-dialog={`grace-${season}`} class="btn-link text-sm">Change</button>
+            )}
+          </SummaryRow>
+        )}
+      </SummaryList>
+    </Section>
+  ))}
+
+  <p class="text-sm text-gray-500 max-w-2xl">
+    The season on sale is set in the site's code, so the registration button and the Klubfunder sync move to the next
+    season together. Add next year's season there when the secretary opens registration, then set its grace period
+    here.
+  </p>
+
+  {isSuperuser &&
+    SEASONS.slice(1).map((season) => (
+      <FormDialog
+        id={`grace-${season}`}
+        title={`Grace period for ${season}`}
+        submitLabel="Save"
+        error={error}
+        reopen={failedSeason === season}
+      >
+        <input type="hidden" name="season" value={season} />
+        <div>
+          <label class="field-label" for={`grace-ends-${season}`}>{season - 1}'s members stay members until</label>
+          <input
+            id={`grace-ends-${season}`}
+            type="date"
+            name="grace_ends_on"
+            value={graceBySeason.get(season) ?? `${season}-01-31`}
+            min={`${season}-01-01`}
+            max={`${season}-12-31`}
+            required
+            class="field"
+          />
+        </div>
+      </FormDialog>
+    ))}
+</AdminLayout>

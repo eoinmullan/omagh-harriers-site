@@ -30,6 +30,7 @@ export async function send(
         p_member_id: write.memberId,
         p_session_id: write.sessionId,
         p_attendance_id: write.attendanceId,
+        ...(write.paidCash ? { p_paid_cash: true } : {}),
       });
       return failureFrom(response);
     }

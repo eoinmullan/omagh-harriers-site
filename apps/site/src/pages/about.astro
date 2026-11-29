@@ -4,6 +4,7 @@ import TrainingCard from '../components/TrainingCard.astro';
 import TrainingTimesNote from '../components/TrainingTimesNote.astro';
 import { juniorAgeRequirement, trainingSchedule } from '../data/training-schedule';
 import { resolveToday, selectTraining } from '../lib/training/schedule';
+import { MEMBERSHIP_URL, seasonOnSale } from '../lib/membership/seasons';
 
 Astro.response.headers.set('Cache-Control', 'public, max-age=300');
 
@@ -115,10 +116,10 @@ const juniorEntries =
         </p>
         <div class="flex flex-col sm:flex-row gap-4 justify-center">
           <a
-            href="https://hub.klubfunder.com/OmaghHarriersAC/membership/membership-payment"
+            href={MEMBERSHIP_URL}
             class="inline-block bg-amber text-black px-8 py-3 rounded-lg font-bold hover:bg-yellow-400 transition-colors"
           >
-            Register for 2027
+            Register for {seasonOnSale()}
           </a>
           <a
             href="mailto:info@omaghharriers.com"

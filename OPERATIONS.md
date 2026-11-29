@@ -152,6 +152,25 @@ migrations, before they were run live.
 
 ---
 
+## Membership seasons, once a year
+
+A membership belongs to a season (`CLAUDE.md`, *Membership by season*). When
+the secretary opens next year's registration on Klubfunder:
+
+1. Add the new season to `SEASONS` in `apps/site/src/lib/membership/seasons.ts`
+   and push. The registration button on the home and About pages moves to it,
+   and from then on the sync records Paid rows for it.
+2. On `/admin/membership`, set its grace period: the last day last season's
+   members stay members.
+3. Export from Klubfunder **after** step 1 and run the sync, dry run first. An
+   export taken before the new season went on sale says Paid for last season,
+   and the dry run warns when it looks like one.
+
+Members who haven't renewed see the new season as due on Home until grace
+ends, and are lapsed the day after.
+
+---
+
 ## Microsoft sign-in
 
 Azure caps an OAuth client secret at 24 months. The date it expires is

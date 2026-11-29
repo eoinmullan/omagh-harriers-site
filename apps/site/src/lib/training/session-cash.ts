@@ -58,10 +58,11 @@ export function summariseSessionCash(input: {
     if (MONEY_TYPES.includes(row.type)) add(row.recordedBy, row.amountPence);
   }
 
-  // Only a guest's row carries money: a member's £2 came out of the household
-  // pot, so it is already in the ledger and must not be counted twice.
+  // Cash on an attendance row is a guest's, or a lapsed member's who paid
+  // like one (Phase 13). A member paying from credit has no figure here: their
+  // £2 came out of the account's pot, which isn't money into the tin.
   for (const row of input.attendance) {
-    if (row.guestId && row.amountPaidPence) add(row.recordedBy, row.amountPaidPence);
+    if (row.amountPaidPence) add(row.recordedBy, row.amountPaidPence);
   }
 
   return {

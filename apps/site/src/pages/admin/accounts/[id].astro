@@ -7,7 +7,7 @@ import { createSupabaseAdminClientFromLocals } from '../../../lib/supabase/admin
 import { planDisplayName } from '../../../lib/people';
 import { redirectAfterPost, takeFlash } from '../../../lib/http/after-post';
 import { holdsOf } from '../../../lib/auth/roles';
-import { isOnePersons, planNewLogin, planWhose, whoseLogin } from '../../../lib/auth/whose';
+import { associateToOffer, isOnePersons, planNewLogin, planWhose, whoseLogin } from '../../../lib/auth/whose';
 import { loginFor } from '../../../lib/auth/logins';
 import { contactEmailOf } from '../../../lib/people';
 import { formatBalance, formatPounds } from '../../../lib/credits/money';
@@ -34,6 +34,8 @@ import ResourceTable from '../../../components/admin/ResourceTable.astro';
 import FormDialog from '../../../components/admin/FormDialog.astro';
 import DangerZone from '../../../components/admin/DangerZone.astro';
 import DangerAction from '../../../components/admin/DangerAction.astro';
+import { standingsOf, NEVER_A_MEMBER } from '../../../lib/membership/read';
+import { memberPill } from '../../../lib/membership/prompts';
 
 // One page per account, because an account is one thing an admin holds in
 // their head: a name, the people it pays for and a balance. It used to be two, and
@@ -106,7 +108,7 @@ async function loadLedgerHousehold(principalId: string) {
 async function loadMembers(principalId: string) {
   const data = orThrow(await adminClient
     .from('members')
-    .select('id, first_name, surname, date_of_birth, status, is_active, gender, trains_free')
+    .select('id, first_name, surname, date_of_birth, is_active, gender, trains_free')
     .eq('principal_id', principalId)
     .order('surname')
     .order('first_name'));
@@ -324,10 +326,14 @@ if (!principal) return Astro.redirect('/admin/accounts');
 
 const balancePence = await loadBalancePence(householdId);
 const members = await loadMembers(householdId);
+const standings = await standingsOf(adminClient, members.map((m) => m.id));
+const pillOf = (memberId: string) => memberPill(standings.get(memberId) ?? NEVER_A_MEMBER);
 const logins = await loadLogins(householdId);
 const contactEmail = contactEmailOf(principal, logins);
 const loginOfMember = new Map(logins.flatMap((login) => (login.member_id && login.is_active ? [[login.member_id, login] as const] : [])));
 const activeMembers = members.filter((m) => m.is_active);
+// A parent's account: one tap makes the account holder an associate (Phase 13).
+const associate = isSuperuser ? associateToOffer(principal.display_name, logins, members) : undefined;
 // A member has one login of their own at most, stopped or not.
 const loginIdOfMember = new Map(logins.flatMap((login) => (login.member_id ? [[login.member_id, login.id] as const] : [])));
 const memberName = (memberId: string) => {
@@ -337,7 +343,7 @@ const memberName = (memberId: string) => {
 function describeWhose(login: (typeof logins)[number]): string {
   const whose = whoseLogin(login);
   if (whose.kind === 'member') return memberName(whose.memberId);
-  if (whose.kind === 'person') return `${whose.name}, not a member`;
+  if (whose.kind === 'person') return `${whose.name}, associate`;
   return 'Shared';
 }
 const addLoginFormId = newFormId();
@@ -468,7 +474,7 @@ const reopenDialog = error ? DIALOG_FOR_ACTION[postedAction] : undefined;
             <th>Name</th>
             <th>Date of birth</th>
             <th>Gender</th>
-            <th>Status</th>
+            <th>Membership</th>
             <th><span class="sr-only">Open</span></th>
           </tr>
         </thead>
@@ -483,10 +489,10 @@ const reopenDialog = error ? DIALOG_FOR_ACTION[postedAction] : undefined;
                 </span>
               </td>
               <td class="mobile-only cell-secondary">{formatDob(m.date_of_birth)}{m.gender && ` · ${m.gender}`}</td>
-              <td class="mobile-only cell-trailing">{m.status !== 'paid' && <Pill tone="gray">Lapsed</Pill>}</td>
+              <td class="mobile-only cell-trailing">{pillOf(m.id).tone !== 'green' && <Pill tone={pillOf(m.id).tone}>{pillOf(m.id).label}</Pill>}</td>
               <td class="text-gray-600">{formatDob(m.date_of_birth)}</td>
               <td class="text-gray-600">{m.gender ?? '—'}</td>
-              <td>{m.status === 'paid' ? <Pill tone="green">Active</Pill> : <Pill tone="gray">Lapsed</Pill>}</td>
+              <td><Pill tone={pillOf(m.id).tone}>{pillOf(m.id).label}</Pill></td>
               <td class="row-chevron" aria-hidden="true"></td>
             </tr>
           ))}
@@ -526,6 +532,17 @@ const reopenDialog = error ? DIALOG_FOR_ACTION[postedAction] : undefined;
   {isSuperuser && (
     <Section title="Logins" count={logins.length} description="Each email that signs in to this account. Only you see this.">
       <button slot="actions" type="button" data-open-dialog="add-login" class="btn btn-secondary btn-sm">Add a login</button>
+      {associate && (
+        <div class="flex flex-wrap items-center justify-between gap-3 border border-gray-200 rounded-lg bg-white px-4 py-3 mb-3">
+          <p class="text-sm text-gray-600 min-w-0">
+            Does {associate.name} coach or help at sessions? As an associate they can be given Registration or Emergency
+            contacts.
+          </p>
+          <button type="button" data-open-dialog="make-associate" class="btn btn-secondary btn-sm">
+            Make {associate.name} an associate
+          </button>
+        </div>
+      )}
       <ResourceTable>
         <thead>
           <tr>
@@ -676,15 +693,32 @@ const reopenDialog = error ? DIALOG_FOR_ACTION[postedAction] : undefined;
         ))}
         <label class={radioClass}>
           <input type="radio" name="whose" value="person" class="mt-1" required />
-          <span class="block font-medium">Somebody who isn’t a member</span>
+          <span class="block font-medium">An associate</span>
+          <span class="block text-sm text-gray-500">Somebody who isn’t a member, such as a parent who coaches</span>
         </label>
       </fieldset>
       <div>
-        <label class="field-label" for="add-login-name">Their name, if they aren’t a member</label>
+        <label class="field-label" for="add-login-name">Their name, if they’re an associate</label>
         <input id="add-login-name" type="text" name="person_name" class="field" />
       </div>
       <p class="text-xs text-gray-500">
         They sign in to this account: the same balance, statement and members. No email is sent.
+      </p>
+    </FormDialog>
+  )}
+
+  {associate && (
+    <FormDialog id="make-associate" title={`Make ${associate.name} an associate`} submitLabel="Make them an associate">
+      <input type="hidden" name="action" value="login_whose" />
+      <input type="hidden" name="login_id" value={associate.loginId} />
+      <input type="hidden" name="whose" value="person" />
+      <input type="hidden" name="person_name" value={associate.name} />
+      <p class="text-sm text-gray-600">
+        This account’s Klubfunder email becomes {associate.name}’s own, so it can be given access.
+      </p>
+      <p class="text-sm text-gray-600">
+        Only if the email is theirs alone. Access given to it reaches whoever reads that email, so a family email
+        should stay shared.
       </p>
     </FormDialog>
   )}
@@ -710,12 +744,19 @@ const reopenDialog = error ? DIALOG_FOR_ACTION[postedAction] : undefined;
         ))}
         <label class={radioClass}>
           <input type="radio" name="whose" value="person" checked={Boolean(login.person_name)} class="mt-1" />
-          <span class="block font-medium">Somebody who isn’t a member</span>
+          <span class="block font-medium">An associate</span>
+          <span class="block text-sm text-gray-500">Somebody who isn’t a member, such as a parent who coaches</span>
         </label>
       </fieldset>
       <div>
-        <label class="field-label" for={`login-name-${login.id}`}>Their name, if they aren’t a member</label>
-        <input id={`login-name-${login.id}`} type="text" name="person_name" value={login.person_name ?? ''} class="field" />
+        <label class="field-label" for={`login-name-${login.id}`}>Their name, if they’re an associate</label>
+        <input
+          id={`login-name-${login.id}`}
+          type="text"
+          name="person_name"
+          value={login.person_name ?? (login.member_id ? '' : principal.display_name)}
+          class="field"
+        />
       </div>
       <div class="pt-3 border-t border-gray-200 text-sm">
         {login.id === actingLogin.id ? (

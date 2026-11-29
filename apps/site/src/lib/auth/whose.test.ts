@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  associateToOffer,
   askTheSuperusers,
   isOnePersons,
   loginName,
@@ -168,5 +169,30 @@ describe('planNewLogin', () => {
     expect(planNewLogin(newLoginRequest({ membersWithALogin: [AOIFE] }))).toEqual({
       problem: 'That member already has a login of their own.',
     });
+  });
+});
+
+describe('associateToOffer', () => {
+  const shared = { id: 'l-kelly', source: 'klubfunder', is_active: true, member_id: null, person_name: null };
+  const children = [
+    { first_name: 'Ciara', surname: 'Kelly', is_active: true },
+    { first_name: 'Sean', surname: 'Kelly', is_active: true },
+  ];
+
+  it("offers the holder of a parent's account", () => {
+    expect(associateToOffer('Mary Kelly', [shared], children)).toEqual({ loginId: 'l-kelly', name: 'Mary Kelly' });
+  });
+
+  it('offers nobody when the account is named after one of its members', () => {
+    expect(associateToOffer('Ciara Kelly', [shared], children)).toBeUndefined();
+  });
+
+  it('offers nobody once the login is one person’s, or stopped', () => {
+    expect(associateToOffer('Mary Kelly', [{ ...shared, person_name: 'Mary Kelly' }], children)).toBeUndefined();
+    expect(associateToOffer('Mary Kelly', [{ ...shared, is_active: false }], children)).toBeUndefined();
+  });
+
+  it('only names the Klubfunder login, not one the superuser added', () => {
+    expect(associateToOffer('Mary Kelly', [{ ...shared, source: 'manual' }], children)).toBeUndefined();
   });
 });

@@ -18,7 +18,7 @@ import SummaryRow from '../../../components/admin/SummaryRow.astro';
 
 // Somebody who signs in and isn't a member (Phase 12): a volunteer the
 // superuser added, or a parent whose Klubfunder email is theirs alone. Listed
-// after the members, under Not paid-up members, with a page of their own that holds
+// after the members, under Associates, with a page of their own that holds
 // only what applies to them: their email, since the login is theirs, and
 // what they can open. No squads, sessions or balance, because those belong to
 // members and households.
@@ -84,17 +84,17 @@ const signsInForAFamily = (membersOfHousehold ?? []).length > 0;
 
   <RecordHeader title={name}>
     <Fragment slot="pills">
-      <Pill tone="gray">Not a member</Pill>
+      <Pill tone="gray">Associate</Pill>
       {!login.is_active && <Pill tone="gray">Inactive</Pill>}
       <AccessPills holds={holdsOf(login)} viewer={actingLogin.role} />
     </Fragment>
     {signsInForAFamily && household ? (
       <p>
-        Not a paid-up member. Signs in to
+        An associate, not a member. Signs in to
         <a href={`/admin/accounts/${household.id}`} class="underline hover:text-gray-700">{household.display_name}</a>.
       </p>
     ) : (
-      <p>Not a paid-up member. Added as a volunteer.</p>
+      <p>An associate, not a member. Added by hand.</p>
     )}
   </RecordHeader>
 

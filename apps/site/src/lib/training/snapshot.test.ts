@@ -13,6 +13,7 @@ describe('newSessionParts', () => {
       here: new Map(),
       guestsHere: new Map(),
       guestPayments: [],
+      memberCash: new Map(),
       cash: [],
     });
   });

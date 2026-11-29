@@ -20,6 +20,7 @@ export function RunnerRow({
   pricePence,
   cashPence,
   isHere,
+  canTakeCash = true,
   onToggle,
   onCash,
 }: {
@@ -28,6 +29,8 @@ export function RunnerRow({
   pricePence: number;
   cashPence: number;
   isHere: boolean;
+  /** False for an account nobody on is a member of, which can't take credit (Phase 13). */
+  canTakeCash?: boolean;
   onToggle: () => void;
   onCash: () => void;
 }) {
@@ -39,7 +42,8 @@ export function RunnerRow({
   const balanceId = useId();
   const noFormWords = safeguardingWords(member);
   const noFormId = useId();
-  const describedBy = [household && balanceId, noFormWords && noFormId].filter(Boolean).join(' ');
+  const dueId = useId();
+  const describedBy = [household && balanceId, noFormWords && noFormId, member.membershipDue && dueId].filter(Boolean).join(' ');
 
   // Colour carries the warning, not the wording. A line whose words change with
   // the number is a line the registrar has to read rather than glance at.
@@ -99,6 +103,13 @@ export function RunnerRow({
                 <span className="sr-only">{noFormWords}</span>
               </span>
             )}
+            {/* A member only because of the grace period, so the registrar can
+                remind them to renew before it ends. */}
+            {member.membershipDue && (
+              <span id={dueId} className="shrink-0 rounded border border-amber px-1 text-[11px] font-semibold tracking-wider text-amber uppercase">
+                Due<span className="sr-only">: membership due</span>
+              </span>
+            )}
           </span>
           {household && (
             <span id={balanceId} className={`block truncate text-sm ${tones[tone]}`}>
@@ -117,7 +128,7 @@ export function RunnerRow({
         </span>
       </button>
 
-      {member.trainsFree ? (
+      {member.trainsFree || !canTakeCash ? (
         <span aria-hidden="true" className="w-[72px] shrink-0 border-l border-neutral-800" />
       ) : (
         <button

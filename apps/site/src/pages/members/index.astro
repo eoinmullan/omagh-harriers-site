@@ -11,6 +11,10 @@ import { clubDayWindow } from '../../lib/training/tonight';
 import { everyRow } from '../../lib/supabase/every-row';
 import { isShownContact } from '../../lib/emergency/copy';
 import { childrenWithNoForm, needsAForm, reminderLine, type FormOnFile } from '../../lib/safeguarding/forms';
+import { standingsOf, NEVER_A_MEMBER } from '../../lib/membership/read';
+import { accountCanAddCredit } from '../../lib/membership/standing';
+import { creditLine, memberPill, renewalPrompts } from '../../lib/membership/prompts';
+import { MEMBERSHIP_URL } from '../../lib/membership/seasons';
 
 // Middleware guarantees auth + an active login + terms accepted before we get here.
 // Defensive fallback only.
@@ -48,7 +52,7 @@ const balancePence = balance?.balance_pence ?? 0;
 // session above. The same pattern /members/credits uses for the ledger.
 const members = orThrow(await createSupabaseAdminClientFromLocals(Astro.locals)
   .from('members')
-  .select('id, first_name, surname, date_of_birth, status, gender')
+  .select('id, first_name, surname, date_of_birth, gender')
   .eq('principal_id', household.id)
   .eq('is_active', true)
   .order('first_name'));
@@ -62,6 +66,13 @@ const forms: FormOnFile[] = children.length === 0 ? [] : orThrow(await createSup
   .select('member_id, questions_version, updated_at')
   .in('member_id', children.map((child) => child.id))) ?? [];
 const stillToDo = childrenWithNoForm(children, new Map(forms.map((form) => [form.member_id, form])), today);
+
+// Membership by season (Phase 13): who on the account is due to renew or has
+// lapsed, and whether the account can still take credit.
+const standings = await standingsOf(createSupabaseAdminClientFromLocals(Astro.locals), (members ?? []).map((member) => member.id));
+const standingOfMember = (id: string) => standings.get(id) ?? NEVER_A_MEMBER;
+const prompts = renewalPrompts((members ?? []).map((member) => ({ firstName: member.first_name, standing: standingOfMember(member.id) })));
+const lapsedCredit = creditLine(balancePence, accountCanAddCredit((members ?? []).map((member) => standingOfMember(member.id))));
 
 // Each tool's card carries a line worth reading. Registrars read sessions
 // through RLS; the overdrawn count is the admin pages' own read.
@@ -148,6 +159,21 @@ if (holdsAdmin) {
       </a>
     )}
 
+    {prompts.map((prompt) => (
+      <a
+        href={MEMBERSHIP_URL}
+        class="flex items-center justify-between gap-4 bg-amber-50 border border-amber-300 rounded-lg px-5 py-4 mb-4 hover:border-amber-500 active:bg-amber-100 transition-colors"
+      >
+        <span class="min-w-0">
+          <span class="block font-semibold text-amber-950">{prompt.heading}</span>
+          <span class="block text-sm text-amber-900 mt-0.5">{prompt.detail}</span>
+        </span>
+        <span class="shrink-0 inline-flex items-center gap-1 text-sm font-medium text-amber-950 min-h-11">
+          Renew <span aria-hidden="true" class="text-xl">›</span>
+        </span>
+      </a>
+    ))}
+
     {/* The balance is what most people come here for, so it leads, and the
         whole card is the way to the statement. A Top up button joins it with
         card payments (Phase 4). */}
@@ -167,6 +193,7 @@ if (holdsAdmin) {
       {balancePence < 0 && (
         <p class="text-sm text-red-700 bg-red-50 rounded-md px-3 py-2 mt-2">Your balance is below zero. Please top up at the next session.</p>
       )}
+      {lapsedCredit && <p class="text-sm text-gray-700 bg-gray-50 rounded-md px-3 py-2 mt-2">{lapsedCredit}</p>}
     </a>
 
     <section>
@@ -176,7 +203,9 @@ if (holdsAdmin) {
 
       {members && members.length > 0 ? (
         <ul class="-mx-4 sm:mx-0 border-y border-gray-200 sm:border sm:rounded-lg divide-y divide-gray-200 bg-white">
-          {members.map((member) => (
+          {members.map((member) => {
+            const pill = memberPill(standingOfMember(member.id));
+            return (
             <li class="flex items-center justify-between gap-4 px-4 py-3 min-h-15">
               <div class="min-w-0">
                 <p class="font-medium">{member.first_name} {member.surname}</p>
@@ -186,14 +215,18 @@ if (holdsAdmin) {
                 </p>
               </div>
               <span
-                class={`shrink-0 text-xs font-medium px-2 py-0.5 rounded-full ${
-                  member.status === 'paid' ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-600'
-                }`}
+                class:list={[
+                  'shrink-0 text-xs font-medium px-2 py-0.5 rounded-full whitespace-nowrap',
+                  pill.tone === 'green' && 'bg-green-100 text-green-800',
+                  pill.tone === 'amber' && 'bg-amber-100 text-amber-900',
+                  pill.tone === 'gray' && 'bg-gray-100 text-gray-600',
+                ]}
               >
-                {member.status === 'paid' ? 'Active' : 'Lapsed'}
+                {pill.label}
               </span>
             </li>
-          ))}
+            );
+          })}
         </ul>
       ) : (
         <p class="text-gray-500 text-sm">

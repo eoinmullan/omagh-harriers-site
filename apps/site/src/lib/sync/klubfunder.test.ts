@@ -174,11 +174,11 @@ describe('parseKlubfunderCSV', () => {
     expect(result.warnings[0]).toMatch(/date of birth/);
   });
 
-  it('handles unknown status values by warning and defaulting to paid', () => {
+  it('handles unknown status values by warning and recording no membership', () => {
     const result = parseKlubfunderCSV(
       csv('A,B,2010-01-01,Male,,,,,,,,,a@b.com,,,,Pending'),
     );
-    expect(result.rows[0].status).toBe('paid');
+    expect(result.rows[0].status).toBe('lapsed');
     expect(result.warnings[0]).toMatch(/unknown status/);
   });
 
@@ -472,12 +472,11 @@ describe('computePlan', () => {
     expect(plan.members.lapse).toHaveLength(1);
   });
 
-  it('updates a member when status, gender, or AAN changes', () => {
+  it('updates a member when gender or AAN changes', () => {
     const existing = state({
       principals: [principal()],
       members: [
         member({
-          status: 'paid',
           gender: 'Female',
           athletic_association_number: 'OLD123',
         }),
@@ -486,7 +485,6 @@ describe('computePlan', () => {
     const plan = computePlan(
       [
         row({
-          status: 'lapsed',
           gender: 'Female',
           athleticAssociationNumber: 'NEW456',
         }),
@@ -495,9 +493,17 @@ describe('computePlan', () => {
     );
     expect(plan.members.update).toHaveLength(1);
     expect(plan.members.update[0].changes).toEqual({
-      status: 'lapsed',
       athleticAssociationNumber: 'NEW456',
     });
+  });
+
+  it("leaves a member alone when Klubfunder says lapsed: membership is by season", () => {
+    const existing = state({ principals: [principal()], members: [member({ status: 'paid' })] });
+
+    const plan = computePlan([row({ status: 'lapsed' })], existing);
+
+    expect(plan.members.update).toEqual([]);
+    expect(plan.members.lapse).toEqual([]);
   });
 
   it('warns on duplicate (firstName+surname+DOB) within a single CSV', () => {

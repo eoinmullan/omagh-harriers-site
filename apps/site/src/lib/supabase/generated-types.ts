@@ -425,7 +425,6 @@ export type Database = {
           last_seen_in_klubfunder_at: string | null
           principal_id: string
           source: string
-          status: string
           surname: string
           trains_free: boolean
           trains_free_reason: string | null
@@ -443,7 +442,6 @@ export type Database = {
           last_seen_in_klubfunder_at?: string | null
           principal_id: string
           source?: string
-          status?: string
           surname: string
           trains_free?: boolean
           trains_free_reason?: string | null
@@ -461,7 +459,6 @@ export type Database = {
           last_seen_in_klubfunder_at?: string | null
           principal_id?: string
           source?: string
-          status?: string
           surname?: string
           trains_free?: boolean
           trains_free_reason?: string | null

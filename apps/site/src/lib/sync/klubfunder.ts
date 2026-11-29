@@ -3,7 +3,6 @@ import Papa from 'papaparse';
 import type {
   LoginRow,
   MemberRow,
-  MemberStatus,
   MemberUpdate,
   PrincipalRow,
 } from '../supabase/types';
@@ -24,9 +23,16 @@ export interface KlubfunderRow {
   /** The emergency contact's number (lib/sync/emergency-contacts.ts). */
   parentOrGuardianPhone: string | null;
   email: string; // lowercased + trimmed
-  status: MemberStatus;
+  status: KlubfunderStatus;
   rowNumber: number; // 1-based, including header
 }
+
+/**
+ * Klubfunder's Status column: whether the row has paid for the season it's
+ * selling. A paid row records a membership for the season on sale
+ * (lib/sync/memberships.ts); it's never stored on the member.
+ */
+export type KlubfunderStatus = 'paid' | 'lapsed';
 
 export interface ExistingState {
   principals: PrincipalRow[];
@@ -252,7 +258,7 @@ export function parseKlubfunderCSV(csv: string): ParseResult {
       return;
     }
 
-    let status: MemberStatus;
+    let status: KlubfunderStatus;
     if (statusRaw === 'paid') {
       status = 'paid';
     } else if (statusRaw === 'lapsed') {
@@ -1019,10 +1025,7 @@ export async function applyPlan(
     try {
       const { error } = await supabase
         .from('members')
-        .update({
-          is_active: false,
-          status: 'lapsed',
-        })
+        .update({ is_active: false })
         .eq('id', action.id);
       if (error) throw new Error(error.message);
       await lapseLogins(supabase, action.ownLogins);

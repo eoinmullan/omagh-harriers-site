@@ -1239,11 +1239,10 @@ built: the word made it unnecessary, and the money question broke without it.
 
 ## Phase 13 — Membership by season
 
-**Status: built 29 Nov 2026**, migration `0033` applied: 312 members hold
-2026, and 2027's grace ends 31 January. Still to do: an end-to-end check of
-the lapsed path with ZZ data, a sync against an export taken now, and
-dropping `members.status`. Before the next Klubfunder sync, which would
-otherwise have turned nearly every member to lapsed.
+**Status: built 29 Nov 2026**, migrations `0033` and `0034` applied: 312
+members hold 2026, 2027's grace ends 31 January, and `members.status` is
+gone. The sync has run against the 29 November export. Still to do: an
+end-to-end check of the lapsed path with ZZ data.
 
 A member's `status` is one value, paid or lapsed, that every sync
 overwrites from Klubfunder's `Status` column. That column means "paid for
@@ -1320,7 +1319,7 @@ never removes one.
 - [x] Associates: on an account whose Klubfunder login is shared and whose name isn't one of its members (a parent's account), the superuser gets **Make Mary Kelly an associate**: one tap, with a confirm, that names the login after the account holder. The confirm says it's only for an email that's theirs alone, since access given to it reaches whoever reads that email. The login dialog's name box is filled with the account's name too. Today the same takes opening the login, choosing "Somebody who isn't a member" and typing the name
 - [x] Admin: Members shows each member's standing in place of the stored status, with a "2027 not yet paid" tile; a member's page lists their seasons; the superuser records a season by hand for a member added by hand, in place of the old paid/lapsed control, and adding one records no season unless they choose one. An associate stays what Phase 12 made them: a login with their name on an account, never a member row; the grace period's screen
 - [ ] Check end to end with ZZ data, at phone and desktop sizes, and with a dry run of the sync against the current export before applying it
-- [ ] Migration: drop `members.status` once nothing reads it
+- [x] Migration `0034`: drop `members.status` once nothing reads it
 - [x] `CLAUDE.md`: a section on membership by season. `OPERATIONS.md`: the yearly steps, in order: add the new season to `seasons.ts` and push (the button changes with it), set its grace period, then run the sync
 
 ---

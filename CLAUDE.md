@@ -708,8 +708,8 @@ Lapsed records nothing. The dry run lists who it would record, marks anybody
 with no membership the season before, and warns when most of last season's
 members renew at once, which usually means an export taken before the new
 season went on sale, whose "paid" meant last season. Don't apply that one.
-The sync no longer writes `members.status`, which is left for a later
-migration to drop.
+Members have no `status` column any more (migration `0034`). The export's
+Status lives only on the parsed row, as `KlubfunderStatus`.
 
 ### Member identity
 
@@ -750,7 +750,8 @@ account before it touches logins at all.
 **A membership belongs to a season and is never taken away** (Phase 13,
 migration `0033`). `memberships` has a row per member per season they paid
 for, written by the sync or by the superuser on a member's page. A 2026
-member stays a 2026 member. `members.status` is no longer read or written.
+member stays a 2026 member. `members.status`, which every sync used to
+overwrite, was dropped in `0034`.
 
 - **The season on sale is stated, not worked out from the date.** It's the
   last of `SEASONS` in `lib/membership/seasons.ts`, because a season goes on

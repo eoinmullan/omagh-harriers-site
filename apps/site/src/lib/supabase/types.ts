@@ -10,7 +10,6 @@
 /** A login's role (migration 0028). Registrar is a flag beside it, `registers_runners`. */
 export type LoginRole = 'member' | 'admin' | 'superuser';
 export type RecordSource = 'klubfunder' | 'manual';
-export type MemberStatus = 'paid' | 'lapsed';
 
 // A household: who pays. Everything about signing in is on `logins` (0028).
 export type PrincipalRow = {
@@ -85,7 +84,6 @@ export type MemberRow = {
   date_of_birth: string;
   gender: string | null;
   athletic_association_number: string | null;
-  status: MemberStatus;
   is_active: boolean;
   source: RecordSource;
   last_seen_in_klubfunder_at: string | null;
@@ -104,7 +102,6 @@ export type MemberInsert = {
   date_of_birth: string;
   gender?: string | null;
   athletic_association_number?: string | null;
-  status?: MemberStatus;
   is_active?: boolean;
   source?: RecordSource;
   last_seen_in_klubfunder_at?: string | null;
@@ -123,7 +120,6 @@ export type MemberUpdate = {
   date_of_birth?: string;
   gender?: string | null;
   athletic_association_number?: string | null;
-  status?: MemberStatus;
   is_active?: boolean;
   source?: RecordSource;
   last_seen_in_klubfunder_at?: string | null;

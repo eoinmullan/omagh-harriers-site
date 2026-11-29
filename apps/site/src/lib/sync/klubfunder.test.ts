@@ -94,7 +94,6 @@ function member(overrides: Partial<MemberRow> = {}): MemberRow {
     date_of_birth: '2013-12-07',
     gender: 'Female',
     athletic_association_number: null,
-    status: 'paid',
     is_active: true,
     source: 'klubfunder',
     last_seen_in_klubfunder_at: null,
@@ -528,7 +527,7 @@ describe('computePlan', () => {
   });
 
   it("leaves a member alone when Klubfunder says lapsed: membership is by season", () => {
-    const existing = state({ principals: [principal()], members: [member({ status: 'paid' })] });
+    const existing = state({ principals: [principal()], members: [member()] });
 
     const plan = computePlan([row({ status: 'lapsed' })], existing);
 

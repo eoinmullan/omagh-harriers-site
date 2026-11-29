@@ -858,6 +858,30 @@ member's 20 most recent sessions on `/admin/members/[id]`
 signed-in principal. That is deliberate: a line names the admin who recorded it,
 and RLS rightly hides every principal row but the member's own.
 
+### Card top-ups
+
+Phase 4: `/members/topup` opens Stripe Checkout for £10, £20 or £40, and
+`/api/stripe/webhook` writes the `top_up_stripe` row. Rules in
+`lib/credits/top-up.ts`, the signature check in `lib/stripe/signature.ts`.
+Dashboard steps are under *Card top-ups* in `OPERATIONS.md`.
+
+- **No Stripe SDK.** One `fetch` to create a Checkout session and an HMAC with
+  SubtleCrypto for the signature, both of which a Worker has. The SDK would be
+  a dependency to keep running on Workers for very little
+- **The webhook is the only writer.** The success page reads the row, and says
+  it's on its way if the webhook hasn't landed yet. Scoped to the signed-in
+  account, so another account's session id finds nothing
+- **Keyed on the Checkout session** (`stripe:cs_…`), not the event: one
+  payment can arrive as more than one event, and a resent event is the same
+  payment. A unique violation answers 200; any other failure answers 500 so
+  Stripe retries
+- **A paid Checkout is always recorded**, even for an account that lapsed
+  while it was open, because the money has been taken. The page refuses to
+  open Checkout for an account nobody on is a member of; the ledger trigger
+  refuses only cash (migration `0035`)
+- **The Home button carries `data-wip`** until card payments go live, and
+  without `STRIPE_SECRET_KEY` the page says they aren't switched on
+
 ## Training sessions and attendance
 
 **A session has no name and no location — it is a squad and a time.** Both

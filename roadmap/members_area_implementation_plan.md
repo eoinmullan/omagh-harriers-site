@@ -156,28 +156,36 @@ Session balance tracking, top-up history, and admin tools for cash payments and 
 
 Parked on 17 Nov 2026, approved on 26 Nov 2026. Already in place from when it
 was parked: the `top_up_stripe` transaction type, its CHECK constraint, and the
-*"paid by card via Stripe"* line format with its test. Nothing in the shipped code
-yet offers card payment: there is no top-up button and no route.
+*"paid by card via Stripe"* line format with its test.
+
+**Built on 29 Nov 2026, untested against Stripe.** The page, the success page
+and the webhook are in place, with the rules in `lib/credits/top-up.ts` and the
+signature check in `lib/stripe/signature.ts`. The Home button carries
+`data-wip`, and without `STRIPE_SECRET_KEY` the page says card payments aren't
+switched on, so production is unchanged until both are dealt with.
 
 **Open questions, to settle before building:**
 
 - **Amounts.** £10 / £20 / £40 was pencilled in and never confirmed. Fixed buttons only, or a custom amount with a minimum?
 - **Who pays the fee.** The plan says the club absorbs ~1.4% + 20p. Confirm, or pass it on (and if so, how the line reads on the statement)
-- **Stripe account access.** Who holds the club's Stripe login, and whether a restricted key is enough rather than the full secret key
+- **Stripe account access.** Partly settled (29 Nov 2026): the club already has a Stripe **Standard** account, connected through Klubfunder for membership payments (`acct_1Fk5E3KoJr6vuBOT`, shown under Stripe Account in Klubfunder). Top-ups use the same account, with a restricted key rather than the full secret key. Still open: who holds its owner login, so they can add Eoin as a team member with the Developer role. Ask to be added rather than for the login
 - **Refunds.** Is unused card credit refunded to the card through Stripe, or handed back as cash like everything else? The terms (decision 7 in `committee/privacy-and-terms.md`) currently say cash or transfer only
-- **Running on Cloudflare.** The Stripe Node SDK needs its fetch HTTP client and `constructEventAsync` (SubtleCrypto) on Workers. Confirm before committing to the SDK over plain `fetch`
-- **Middleware.** The webhook route must sit outside `/members` and `/admin`, or the auth gate will refuse Stripe
+- ~~**Running on Cloudflare.**~~ Settled: plain `fetch` and SubtleCrypto, no Stripe SDK. The site makes one call and checks one signature
+- ~~**Middleware.**~~ Settled: the webhook is `/api/stripe/webhook`, outside the gate
 - **Terms and privacy notice.** Stripe becomes a processor of payment data, and card payment needs its own terms (see the Ts&Cs work in Phase 8)
 - **Registrar app.** Does the balance a registrar sees need to say a card top-up is pending? A webhook normally lands within seconds, so probably not
 
-- [ ] Retrieve API keys from existing club Stripe dashboard (Standard account)
-- [ ] Add `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` to env
-- [ ] Create `src/pages/members/topup.astro` — fixed amount buttons (£10 / £20 / £40, pending final stakeholder confirmation), creates Stripe Checkout session with `principal_id` in metadata
-- [ ] Create `src/pages/members/topup/success.astro` — post-payment confirmation page
-- [ ] Create `src/pages/api/stripe/webhook.ts` — Astro API route, verifies Stripe signature with the service-role Supabase client, writes `top_up_stripe` transaction using the Stripe event ID as `idempotency_key`
-- [ ] Register webhook endpoint in Stripe dashboard
-- [ ] Test: £10 top-up via Stripe Checkout → balance updates
-- [ ] Test: replay the same webhook event → no duplicate transaction (idempotency)
+- [ ] Get added to the club's Stripe account (the one Klubfunder uses) as a Developer, and create a restricted key with write access to Checkout Sessions
+- [ ] Add `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` to env (`.env.example` lists them; test keys from any Stripe account for dev)
+- [x] Create `src/pages/members/topup.astro` — fixed amount buttons (£10 / £20 / £40, pending final stakeholder confirmation), creates Stripe Checkout session with `principal_id` and `login_id` in metadata. Refuses an account nobody on is a member of
+- [x] Create `src/pages/members/topup/success.astro` — post-payment confirmation page, showing the amount once the webhook has recorded it
+- [~] **Not as written: keyed on the Checkout session, not the event.** `src/pages/api/stripe/webhook.ts` verifies Stripe's signature and writes `top_up_stripe` with the service-role client, keyed `stripe:<checkout session id>`. One payment can arrive as more than one event (completed, then async payment succeeded), each with its own id
+- [x] A paid Checkout is recorded even if the account lapsed while it was open: the money has been taken. Migration `0035` drops 0033's reference to a `top_up_card` type that never existed, so the trigger names only cash
+- [ ] Apply migration `0035`
+- [ ] Register webhook endpoint in Stripe dashboard (`checkout.session.completed`, `checkout.session.async_payment_succeeded`)
+- [ ] Test: £10 top-up via Stripe Checkout → balance updates (test mode, card 4242 4242 4242 4242, `stripe listen` for the webhook)
+- [ ] Test: replay the same webhook event → no duplicate transaction (`stripe events resend`)
+- [ ] Remove `data-wip` from Home's Top up by card button
 
 ### Admin tools
 - [x] Create `src/pages/admin/credits.astro` — club float plus every household's balance, filterable, each linking to `/admin/credits/[id]` where the cash payment or adjustment is recorded. Two pages rather than one, mirroring `/admin/households`: the household you are recording against is the household you are looking at

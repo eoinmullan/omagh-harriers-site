@@ -1,0 +1,53 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+import PageContainer from '../../../components/PageContainer.astro';
+import { createSupabaseAdminClientFromLocals } from '../../../lib/supabase/admin';
+import { orThrow } from '../../../lib/supabase/or-throw';
+import { whoIsSignedIn } from '../../../lib/auth/signed-in';
+import { formatBalance, formatPounds } from '../../../lib/credits/money';
+import { idempotencyKeyFor } from '../../../lib/credits/top-up';
+
+// Where Stripe Checkout returns after a payment. The webhook records it, and
+// usually has by the time this page loads; if not, the page says it's on its
+// way. Scoped to the signed-in account, so a session id from somebody else's
+// payment finds nothing.
+
+const { household } = whoIsSignedIn(Astro.locals);
+const checkoutSessionId = Astro.url.searchParams.get('session_id') ?? '';
+
+const recorded = /^cs_[A-Za-z0-9_]+$/.test(checkoutSessionId)
+  ? orThrow(await createSupabaseAdminClientFromLocals(Astro.locals)
+      .from('credit_transactions')
+      .select('amount_pence')
+      .eq('principal_id', household.id)
+      .eq('idempotency_key', idempotencyKeyFor(checkoutSessionId))
+      .maybeSingle())
+  : null;
+
+const balance = orThrow(await Astro.locals.supabase
+  .from('principal_balances')
+  .select('balance_pence')
+  .eq('principal_id', household.id)
+  .maybeSingle());
+---
+
+<Layout title="Thank you — Omagh Harriers AC">
+  <PageContainer>
+    <h1 class="text-2xl sm:text-3xl font-bold mb-2">Thank you</h1>
+    {recorded ? (
+      <p class="text-gray-700 mb-6 max-w-xl">
+        {formatPounds(recorded.amount_pence)} has been added to your training credit. Your balance is now
+        <strong class="tabular-nums">{formatBalance(balance?.balance_pence ?? 0)}</strong>.
+      </p>
+    ) : (
+      <p class="text-gray-700 mb-6 max-w-xl">
+        Your payment has gone through. It usually shows on your balance within a minute.
+        <a href={Astro.url.pathname + Astro.url.search} class="underline">Check again</a>
+      </p>
+    )}
+    <div class="flex flex-wrap gap-3">
+      <a href="/members" class="btn btn-primary">Back to your account</a>
+      <a href="/members/credits" class="btn btn-secondary">Sessions and payments</a>
+    </div>
+  </PageContainer>
+</Layout>

@@ -72,7 +72,8 @@ const stillToDo = childrenWithNoForm(children, new Map(forms.map((form) => [form
 const standings = await standingsOf(createSupabaseAdminClientFromLocals(Astro.locals), (members ?? []).map((member) => member.id));
 const standingOfMember = (id: string) => standings.get(id) ?? NEVER_A_MEMBER;
 const prompts = renewalPrompts((members ?? []).map((member) => ({ firstName: member.first_name, standing: standingOfMember(member.id) })));
-const lapsedCredit = creditLine(balancePence, accountCanAddCredit((members ?? []).map((member) => standingOfMember(member.id))));
+const canAddCredit = accountCanAddCredit((members ?? []).map((member) => standingOfMember(member.id)));
+const lapsedCredit = creditLine(balancePence, canAddCredit);
 
 // Each tool's card carries a line worth reading. Registrars read sessions
 // through RLS; the overdrawn count is the admin pages' own read.
@@ -175,11 +176,12 @@ if (holdsAdmin) {
     ))}
 
     {/* The balance is what most people come here for, so it leads, and the
-        whole card is the way to the statement. A Top up button joins it with
-        card payments (Phase 4). */}
+        whole card is the way to the statement. Top up by card sits under it
+        (Phase 4), behind the WIP flag until card payments go live. */}
+    <div class="mb-8 sm:mb-10">
     <a
       href="/members/credits"
-      class="block bg-white border border-gray-200 rounded-lg px-5 py-4 mb-8 sm:mb-10 shadow-[inset_0_4px_0_var(--color-amber)] hover:border-gray-400 active:bg-gray-50 transition-colors"
+      class="block bg-white border border-gray-200 rounded-lg px-5 py-4 shadow-[inset_0_4px_0_var(--color-amber)] hover:border-gray-400 active:bg-gray-50 transition-colors"
     >
       <p class="text-sm text-gray-500">Training credit</p>
       <div class="flex items-end justify-between gap-4">
@@ -195,6 +197,10 @@ if (holdsAdmin) {
       )}
       {lapsedCredit && <p class="text-sm text-gray-700 bg-gray-50 rounded-md px-3 py-2 mt-2">{lapsedCredit}</p>}
     </a>
+    {canAddCredit && (
+      <a data-wip href="/members/topup" class="btn btn-primary mt-3 w-full sm:w-auto">Top up by card</a>
+    )}
+    </div>
 
     <section>
       <h2 class="text-lg sm:text-xl font-semibold mb-3">

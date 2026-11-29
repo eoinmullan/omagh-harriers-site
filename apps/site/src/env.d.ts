@@ -6,6 +6,8 @@ interface ImportMetaEnv {
   readonly SUPABASE_SECRET_KEY: string;
   readonly PUBLIC_TURNSTILE_SITE_KEY: string | undefined;
   readonly TURNSTILE_SECRET_KEY: string | undefined;
+  readonly STRIPE_SECRET_KEY: string | undefined;
+  readonly STRIPE_WEBHOOK_SECRET: string | undefined;
 }
 
 interface ImportMeta {
@@ -23,6 +25,8 @@ declare namespace App {
       env?: {
         SUPABASE_SECRET_KEY?: string;
         TURNSTILE_SECRET_KEY?: string;
+        STRIPE_SECRET_KEY?: string;
+        STRIPE_WEBHOOK_SECRET?: string;
         [key: string]: string | undefined;
       };
     };

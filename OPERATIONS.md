@@ -93,7 +93,7 @@ weight, so don't lengthen the lifetime or raise that limit.
 | **Production branch** | `main`. Every push to `main` deploys. |
 | **Build command** | `pnpm build:deploy`. It runs the typecheck and the tests before the build, the same checks as CI, so a failing check fails the Pages build and the previous deployment stays live (OR4). The steps are in `apps/site/package.json`, so changing them is a commit, not a dashboard edit. |
 | **Root directory** | `apps/site`. The build command runs there, so the script has to live in the site's `package.json`, not the workspace root's. |
-| **Environment variables** | `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`. The secret key is the service role's. If it's ever rotated in Supabase, update it here and redeploy. **`TURNSTILE_SECRET_KEY` must be set as an encrypted variable for Production.** Since the Phase 9 security review (S9-1) sign-in refuses every request without it: *"Sign-in can't run its security check right now"*, and `[signin] TURNSTILE_SECRET_KEY is not set` in the Pages function logs. Before that fix the live site had been skipping the check. |
+| **Environment variables** | `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` (see *Card top-ups*). The secret key is the service role's. If it's ever rotated in Supabase, update it here and redeploy. **`TURNSTILE_SECRET_KEY` must be set as an encrypted variable for Production.** Since the Phase 9 security review (S9-1) sign-in refuses every request without it: *"Sign-in can't run its security check right now"*, and `[signin] TURNSTILE_SECRET_KEY is not set` in the Pages function logs. Before that fix the live site had been skipping the check. |
 
 **Rollback:** Deployments → a previous deployment → *Rollback to this
 deployment*. Every deployment is kept, so it's immediate. Use it before
@@ -106,6 +106,45 @@ deploy reaches every phone that's online straight away. A rollback reaches
 them the same way.
 
 ---
+
+## Card top-ups (Stripe)
+
+Members top up training credit by card on `/members/topup`, through Stripe
+Checkout. The site only asks Stripe for a Checkout page and listens for its
+webhook; the card details never reach it.
+
+- **The account is shared with Klubfunder.** The club's Stripe account is the
+  Standard account Klubfunder takes membership payments through
+  (`acct_1Fk5E3KoJr6vuBOT`, under Stripe Account in Klubfunder). Top-ups and
+  membership fees land in one balance and one payout; the treasurer tells them
+  apart by the top-up's metadata (`principal_id`). **Never change or remove
+  Klubfunder's keys, webhooks or connection**, or membership payments break.
+  Only add our own
+- **Access.** Each person gets their own login: the owner or an administrator
+  adds them under Settings → Team and security. Developer is enough to manage
+  the key and the webhook. Never share a login
+- **Keys.** `STRIPE_SECRET_KEY` (a restricted key with write access to
+  Checkout Sessions, not the full secret key, since the account holds
+  membership money too) and `STRIPE_WEBHOOK_SECRET`, both as
+  encrypted Production variables in Pages. Without the first the page says card
+  payments aren't switched on. Without the second the webhook answers 500 and
+  Stripe keeps retrying for three days, so setting it late loses nothing
+- **Webhook.** Stripe dashboard → Developers → Webhooks: endpoint
+  `https://<site>/api/stripe/webhook`, events `checkout.session.completed` and
+  `checkout.session.async_payment_succeeded`. Its signing secret is
+  `STRIPE_WEBHOOK_SECRET`
+- **A payment that isn't on somebody's balance.** Find it in Stripe → Payments;
+  its metadata names the account (`principal_id`). Then Developers → Webhooks →
+  the endpoint's failed deliveries: resend it. A resend can't record a payment
+  twice (the ledger key is the Checkout session). A payment with no account in
+  its metadata wasn't made on the site (a Klubfunder membership, or one made in
+  the dashboard) and is ignored: the webhook answers `Ignored: no account in
+  metadata`
+- **Testing.** Any Stripe account's test keys work in `apps/site/.env`. Run
+  `stripe listen --forward-to localhost:4321/api/stripe/webhook` and use the
+  `whsec_` it prints. Card `4242 4242 4242 4242`, any future date and CVC.
+  Test-mode top-ups land in whichever database `.env` points at, so use a ZZ
+  test account
 
 ## Applying a migration
 

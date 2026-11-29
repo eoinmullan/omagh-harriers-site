@@ -1,0 +1,115 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import PageContainer from '../../components/PageContainer.astro';
+import { createSupabaseAdminClientFromLocals } from '../../lib/supabase/admin';
+import { orThrow } from '../../lib/supabase/or-throw';
+import { whoIsSignedIn } from '../../lib/auth/signed-in';
+import { formatBalance } from '../../lib/credits/money';
+import { cashLabel } from '../../lib/credits/cash-label';
+import { checkoutForm, planTopUp, TOP_UP_AMOUNTS_PENCE } from '../../lib/credits/top-up';
+import { createCheckoutSession, stripeKeys } from '../../lib/stripe/api';
+import { newFormId, submittedFormId } from '../../lib/http/form-id';
+import { standingsOf } from '../../lib/membership/read';
+import { accountCanAddCredit } from '../../lib/membership/standing';
+import { creditLine } from '../../lib/membership/prompts';
+
+// Topping up training credit by card (Phase 4). Choosing an amount opens
+// Stripe Checkout; the webhook (api/stripe/webhook.ts) records the payment
+// when Stripe says it's paid, which is the only place a card top-up is
+// written. The rules are in lib/credits/top-up.ts.
+
+const { user, login, household } = whoIsSignedIn(Astro.locals);
+const { secretKey } = stripeKeys(Astro.locals);
+
+const members = orThrow(await Astro.locals.supabase
+  .from('members')
+  .select('id')
+  .eq('principal_id', household.id)
+  .eq('is_active', true));
+const standings = await standingsOf(createSupabaseAdminClientFromLocals(Astro.locals), (members ?? []).map((member) => member.id));
+const canAddCredit = accountCanAddCredit([...standings.values()]);
+
+let problem: string | null = null;
+
+if (Astro.request.method === 'POST' && secretKey) {
+  const formData = await Astro.request.formData();
+  const plan = planTopUp({ amount: String(formData.get('amount') ?? ''), canAddCredit });
+  if ('problem' in plan) {
+    problem = plan.problem;
+  } else {
+    const formId = submittedFormId(formData.get('form_id')) ?? newFormId();
+    const checkout = await createCheckoutSession(
+      secretKey,
+      checkoutForm({ amountPence: plan.amountPence, accountId: household.id, loginId: login.id, email: user.email, origin: Astro.url.origin }),
+      `topup:${formId}:${plan.amountPence}`,
+    );
+    if ('url' in checkout) return Astro.redirect(checkout.url, 303);
+    console.error('Stripe Checkout refused', checkout.failure);
+    problem = "Card payments couldn't be started just now. Nothing has been charged. Try again in a minute.";
+  }
+}
+
+const balance = orThrow(await Astro.locals.supabase
+  .from('principal_balances')
+  .select('balance_pence')
+  .eq('principal_id', household.id)
+  .maybeSingle());
+const balancePence = balance?.balance_pence ?? 0;
+const cancelled = Astro.url.searchParams.get('cancelled') === 'yes';
+const formId = newFormId();
+---
+
+<Layout title="Top up — Omagh Harriers AC">
+  <PageContainer>
+    <a href="/members" class="sm:hidden -mt-4 mb-2 -ml-1 inline-flex items-center gap-1 min-h-11 pr-3 text-sm font-medium text-gray-600">
+      <span aria-hidden="true" class="text-2xl leading-none">‹</span> Members' area
+    </a>
+    <p class="hidden sm:block text-sm text-gray-500 mb-6">
+      <a href="/members" class="hover:underline">Members' area</a> / Top up
+    </p>
+
+    <h1 class="text-2xl sm:text-3xl font-bold mb-1 sm:mb-2">Top up by card</h1>
+    <p class="text-gray-600 mb-5 sm:mb-8 max-w-2xl">
+      Credit pays for every session a member on your account is signed in at. You can still pay cash at training.
+    </p>
+
+    <p class="text-sm text-gray-500">Current balance</p>
+    <p class:list={['text-3xl font-bold tabular-nums mb-6', balancePence < 0 ? 'text-red-600' : 'text-gray-900']}>
+      {formatBalance(balancePence)}
+    </p>
+
+    {cancelled && !problem && (
+      <p role="status" class="text-sm text-gray-700 bg-gray-50 border border-gray-200 rounded-md px-3 py-2 mb-5 max-w-md">
+        Payment cancelled. Nothing was charged.
+      </p>
+    )}
+    {problem && (
+      <p role="alert" class="text-sm text-red-700 bg-red-50 border border-red-200 rounded-md px-3 py-2 mb-5 max-w-md">{problem}</p>
+    )}
+
+    {!secretKey ? (
+      <p class="text-gray-700 bg-gray-50 border border-gray-200 rounded-md px-4 py-3 max-w-md">
+        Card payments aren't switched on yet. Please pay cash at training for now.
+      </p>
+    ) : !canAddCredit ? (
+      <p class="text-gray-700 bg-gray-50 border border-gray-200 rounded-md px-4 py-3 max-w-md">
+        {creditLine(balancePence, false) ?? "Nobody on your account is a member at the moment, so it can't take more credit."}
+      </p>
+    ) : (
+      <form method="POST" class="max-w-md">
+        <input type="hidden" name="form_id" value={formId} />
+        <p class="font-medium mb-3">How much would you like to add?</p>
+        <div class="grid grid-cols-3 gap-3">
+          {TOP_UP_AMOUNTS_PENCE.map((amount) => (
+            <button type="submit" name="amount" value={amount} class="btn btn-primary min-h-14 text-lg tabular-nums">
+              {cashLabel(amount)}
+            </button>
+          ))}
+        </div>
+        <p class="text-sm text-gray-500 mt-4">
+          You'll pay on Stripe's secure page, then come back here. The club doesn't see or keep your card details.
+        </p>
+      </form>
+    )}
+  </PageContainer>
+</Layout>

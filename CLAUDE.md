@@ -566,8 +566,20 @@ Members tile carry `data-wip`.
   real form
 - **No login reads the table.** The members' pages and admin read and write
   it with the service role, scoped to the account (`whyNotThisChild`) or an
-  admin's request. The registrar's warning icon will want a grant on
-  `member_id` and `questions_version` only, never the answers
+  admin's request
+- **The registrar app marks a child with no form**: a shield in amber beside
+  the name, and *"no safeguarding form"* for a screen reader, attached as
+  the row's `aria-describedby` like the balance tone words. Registrars are
+  told what it means, as they are for "£10 added". It asks
+  `members_with_no_safeguarding_form(version)` (migration `0032`), which
+  returns ids and nothing else. It's SECURITY DEFINER because the caller
+  can't read a date of birth or a form, and it asks `can_run_a_session()`
+  rather than restating who may. A column grant on the forms was the plan,
+  but without a date of birth it can't tell a child with no form from an
+  adult who needs none. Under 18 is worked out in SQL there and in
+  `isJunior`, and the two must agree. A failed answer leaves the night
+  without warnings rather than failing it. Work in progress: the island asks
+  only when `wipIsShownHere()` (`lib/wip.ts`, the same rule as `data-wip`)
 - **The form names its emergency contact** (`EMERGENCY_CONTACT` in
   `questions.ts`), which Emergency contacts shows first. See *Emergency
   contacts*

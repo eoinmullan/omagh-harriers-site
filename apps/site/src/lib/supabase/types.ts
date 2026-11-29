@@ -607,6 +607,12 @@ export type Database = {
       };
     };
     Functions: {
+      // Migration 0032. The ids of under-18s with no form answering the
+      // given questions, for the registrar app's warning icon.
+      members_with_no_safeguarding_form: {
+        Args: { p_questions_version: number };
+        Returns: string[];
+      };
       // Migration 0031. A form and the contact it gives, in one transaction.
       // The service role's alone; a null phone removes the form's contact.
       save_safeguarding_form: {

@@ -18,6 +18,13 @@ export interface RosterMember {
    * paying, which is what everybody was then.
    */
   trainsFree?: boolean;
+  /**
+   * Under 18 with no safeguarding form on file (Phase 8), as the database
+   * answers it: `members_with_no_safeguarding_form`, migration 0032. Optional
+   * because a snapshot taken before it existed has no such field, and that
+   * reads as nothing to remind anybody of.
+   */
+  hasNoSafeguardingForm?: boolean;
 }
 
 /**
@@ -195,4 +202,12 @@ export function toneWords(tone: BalanceTone): string | undefined {
   if (tone === 'overdrawn') return 'overdrawn';
   if (tone === 'low') return "won't cover tonight";
   return undefined;
+}
+
+/**
+ * What a screen reader hears for the safeguarding warning, which on screen is
+ * an icon and nothing more.
+ */
+export function safeguardingWords(member: RosterMember): string | undefined {
+  return member.hasNoSafeguardingForm ? 'no safeguarding form' : undefined;
 }

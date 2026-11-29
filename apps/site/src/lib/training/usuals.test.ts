@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { balanceTone, bySurname, priceFor, rosterToShow, toneWords, usualsFor, type RosterMember,
   householdNameToShow,
   householdsThatPaid,
+  safeguardingWords,
 } from './usuals';
 
 function member(overrides: Partial<RosterMember> & { id: string }): RosterMember {
@@ -170,6 +171,17 @@ describe('toneWords', () => {
   it('puts the warning colour into words for a screen reader', () => {
     expect(toneWords('low')).toBe("won't cover tonight");
     expect(toneWords('overdrawn')).toBe('overdrawn');
+  });
+});
+
+describe('safeguardingWords', () => {
+  it('says the icon in words for a child with no form', () => {
+    expect(safeguardingWords(member({ id: 'cian', hasNoSafeguardingForm: true }))).toBe('no safeguarding form');
+  });
+
+  it('says nothing for anybody else, or a snapshot from before the warning existed', () => {
+    expect(safeguardingWords(member({ id: 'aoife', hasNoSafeguardingForm: false }))).toBeUndefined();
+    expect(safeguardingWords(jack)).toBeUndefined();
   });
 });
 

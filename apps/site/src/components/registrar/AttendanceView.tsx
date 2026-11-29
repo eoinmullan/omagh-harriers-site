@@ -18,6 +18,8 @@ import {
 } from '../../lib/training/usuals';
 import { describeLostWrite, type Names } from '../../lib/training/lost-write';
 import { createSupabaseBrowserClient } from '../../lib/supabase/browser';
+import { QUESTIONS_VERSION } from '../../lib/safeguarding/questions';
+import { wipIsShownHere } from '../../lib/wip';
 import { moneyCaveat, syncStatus } from '../../lib/training/queue';
 import { safeToRefresh, WATCH_INTERVAL_MS } from '../../lib/training/watching';
 import { sessionChannel } from '../../lib/training/nudge';
@@ -123,7 +125,7 @@ export function AttendanceView({
     try {
       const supabase = createSupabaseBrowserClient();
 
-      const [members, balances, groupRows, attendanceRows, historyRows, cashRows, guestRows] =
+      const [members, balances, groupRows, attendanceRows, historyRows, cashRows, guestRows, noFormRows] =
         await within(
           LOAD_DEADLINE_MS,
           Promise.all([
@@ -151,6 +153,12 @@ export function AttendanceView({
               .select('principal_id, type, amount_pence')
               .eq('session_id', session.id),
             supabase.from('guests').select('id, first_name, surname'),
+            // Which children have no safeguarding form, as ids and nothing
+            // else (migration 0032). Work in progress until the real
+            // questions are settled, so production doesn't ask.
+            wipIsShownHere()
+              ? supabase.rpc('members_with_no_safeguarding_form', { p_questions_version: QUESTIONS_VERSION })
+              : Promise.resolve({ data: [] as string[], error: null }),
           ]),
         );
 
@@ -191,6 +199,10 @@ export function AttendanceView({
         balanceOf.set(row.principal_id, row.balance_pence);
       }
 
+      // A failed answer here isn't a reason to fail the night: the list
+      // goes on without its warnings rather than falling back to a snapshot.
+      const withNoForm = new Set(noFormRows.error ? [] : (noFormRows.data ?? []));
+
       const roster: RosterMember[] = [];
       for (const row of (members.data ?? []) satisfies MemberRow[]) {
         roster.push({
@@ -199,6 +211,7 @@ export function AttendanceView({
           surname: row.surname,
           principalId: row.principal_id,
           trainsFree: row.trains_free,
+          hasNoSafeguardingForm: withNoForm.has(row.id),
         });
         if (!households.has(row.principal_id)) {
           households.set(row.principal_id, {

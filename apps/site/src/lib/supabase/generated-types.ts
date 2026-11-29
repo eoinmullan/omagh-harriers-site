@@ -646,6 +646,10 @@ export type Database = {
       current_login_id: { Args: never; Returns: string }
       custom_access_token_hook: { Args: { event: Json }; Returns: Json }
       is_club_admin: { Args: never; Returns: boolean }
+      members_with_no_safeguarding_form: {
+        Args: { p_questions_version: number }
+        Returns: string[]
+      }
       opens_emergency_contacts: { Args: never; Returns: boolean }
       own_household_member_ids: { Args: never; Returns: string[] }
       registers_runners: { Args: never; Returns: boolean }

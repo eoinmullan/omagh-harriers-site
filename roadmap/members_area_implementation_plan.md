@@ -832,13 +832,13 @@ open questions below are still to be settled.
 - [x] Rules in `lib/safeguarding/` (a form in, a row or one sentence out), unit tested like everything else
 - [x] Guardians can view and update what they've submitted
 - [x] Emergency contacts shows the form's contact first, then Klubfunder's if it's a different number (`0031`, 28 Nov 2026). The form and its contact are saved in one transaction; a contact from older questions is left out
-- [ ] The real questions, in `lib/safeguarding/questions.ts`: replace the placeholders, raise `QUESTIONS_VERSION`, set `QUESTIONS_ARE_PLACEHOLDERS` to false, point `EMERGENCY_CONTACT` at the real name and number questions, and take the WIP flag off the banner, the admin row and the Members tile
+- [ ] The real questions, in `lib/safeguarding/questions.ts`: replace the placeholders, raise `QUESTIONS_VERSION`, set `QUESTIONS_ARE_PLACEHOLDERS` to false, point `EMERGENCY_CONTACT` at the real name and number questions, and take the WIP flag off the banner, the admin row, the Members tile and the registrar's warning icon (`wipIsShownHere` in `AttendanceView.tsx`)
 
 ### Storage and access
 
 - [x] Migration: a safeguarding table (or tables) keyed by `member_id`, with RLS. `0030`: one row per member, the answers as JSON with the version of the questions they answer, so new questions are a code change. No grant to any login yet
 - [x] The emergency contacts flag (decision below): built on `principals` in `0026`, moved to `logins` in Phase 12 (`0028`), and given on a member's page, one person at a time
-- [ ] Column grants so registrars can tell *whether* a child has a form, and nothing else (see *A login reads columns, not rows*)
+- [x] Registrars can tell *whether* a child has a form, and nothing else. Not a column grant: without a date of birth that can't tell a child from an adult. `0032`'s `members_with_no_safeguarding_form` returns the ids of under-18s with no current form, and refuses anybody who can't run a session (29 Nov 2026)
 - [ ] Admin/officer screen to see a child's record and which children have none. Which children have none is built: *Safeguarding form* on a member's page, and a *No safeguarding form* filter on Members. Seeing the answers waits on who may
 
 ### Emergency contacts section (trackside incidents)
@@ -982,8 +982,8 @@ with test data at phone sizes, against the live database.
 
 ### Registrar app: missing form warning
 
-- [ ] A warning icon on the row of any child with no safeguarding form, so the registrar can remind the child or their parent
-- [ ] Hidden visually-only text for screen readers, like the balance tone words
+- [x] A warning icon on the row of any child with no safeguarding form, so the registrar can remind the child or their parent: an amber shield beside the name, on every list (29 Nov 2026). Behind the WIP flag until the real questions land
+- [x] Hidden visually-only text for screen readers, like the balance tone words: *"no safeguarding form"*, in the row's description
 
 ### Ts&Cs and privacy notice
 

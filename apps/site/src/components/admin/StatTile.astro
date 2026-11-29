@@ -26,14 +26,18 @@ interface Props {
   href?: string;
   /** Hidden in production by the WIP flag. */
   wip?: boolean;
+  /** Shown on a phone too. A phone has room for three tiles at most. */
+  onPhone?: boolean;
 }
 
-const { label, value, hint, tone = 'default', filter, list, view, href, reset = false, wip = false } = Astro.props;
+const { label, value, hint, tone = 'default', filter, list, view, href, reset = false, wip = false, onPhone = true } = Astro.props;
 const wipFlag = wip || undefined;
 
 const valueClass = ['block text-lg sm:text-xl font-bold mt-0.5 tabular-nums', tone === 'danger' && Number(value) !== 0 && 'text-red-600'];
-const tileClass =
-  'block w-full min-w-0 text-left bg-white border border-gray-200 rounded-lg px-3 py-2.5 sm:px-4 sm:py-3 shadow-[inset_0_3px_0_var(--color-amber)]';
+const tileClass = [
+  !onPhone && 'hidden sm:block',
+  'block w-full min-w-0 text-left bg-white border border-gray-200 rounded-lg px-3 py-2.5 sm:px-4 sm:py-3 shadow-[inset_0_3px_0_var(--color-amber)]',
+];
 const interactive = 'hover:border-gray-400 active:bg-gray-50 transition-colors';
 ---
 
@@ -82,7 +86,7 @@ const interactive = 'hover:border-gray-400 active:bg-gray-50 transition-colors';
     {hint && <span class="hidden sm:block text-xs text-gray-400 mt-0.5">{hint}</span>}
   </a>
 ) : (
-  <div data-wip={wipFlag} class={tileClass}>
+  <div data-wip={wipFlag} class:list={tileClass}>
     <span class="block text-xs leading-tight font-medium text-gray-500">{label}</span>
     <span class:list={valueClass}>{value}</span>
     {hint && <span class="hidden sm:block text-xs text-gray-400 mt-0.5">{hint}</span>}

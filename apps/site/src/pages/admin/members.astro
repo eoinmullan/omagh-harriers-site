@@ -193,7 +193,7 @@ function tagsOf(m: { id: string; date_of_birth: string; is_active: boolean }): s
 <AdminLayout section="members" title="Members">
   <PageHeader
     title="Members"
-    subtitle={`${members?.length ?? 0} members · the people who train, each on an account${notMembers.length > 0 ? ` · and ${notMembers.length} ${notMembers.length === 1 ? "volunteer who isn't a member" : "volunteers who aren't members"}` : ''}`}
+    subtitle={`${members?.length ?? 0} members · the people who train, each on an account${notMembers.length > 0 ? ` · and ${notMembers.length} ${notMembers.length === 1 ? "volunteer who isn't a paid-up member" : "volunteers who aren't paid-up members"}` : ''}`}
     primary={isSuperuser ? { label: 'Add member', dialog: 'new-member' } : undefined}
   />
 
@@ -203,13 +203,14 @@ function tagsOf(m: { id: string; date_of_birth: string; is_active: boolean }): s
   <StatTiles columns={5}>
     <StatTile label="Active members" value={active.length} hint={`show everyone · ${(members?.length ?? 0) - active.length} inactive`} reset list="members" />
     <StatTile label="Juniors" value={juniors.length} hint={`under 18, of ${active.length} active`} filter="junior" list="members" />
-    <StatTile label="In no squad" value={inNoSquad.size} hint="no registrar expects them" filter="no-squad" list="members" />
+    <StatTile label="In no squad" value={inNoSquad.size} hint="no registrar expects them" filter="no-squad" list="members" onPhone={false} />
     <StatTile
       label="Trained recently"
       value={recentlyActive.length}
       hint={`signed in, last ${RECENT_TRAINING_DAYS / 7} weeks`}
       filter="trained-recently"
       list="members"
+      onPhone={false}
     />
     <StatTile
       label="No safeguarding form"
@@ -281,7 +282,7 @@ function tagsOf(m: { id: string; date_of_birth: string; is_active: boolean }): s
     {notMembers.length > 0 && (
       <tbody>
         <tr id="not-members-heading" class="list-heading">
-          <th colspan="6" scope="colgroup">Not members</th>
+          <th colspan="6" scope="colgroup">Not paid-up members</th>
         </tr>
         {notMembers.map((person) => (
           <tr
@@ -354,7 +355,7 @@ function tagsOf(m: { id: string; date_of_birth: string; is_active: boolean }): s
 </AdminLayout>
 
 <script>
-  // The Not members heading goes when the search or a filter has hidden
+  // The Not paid-up members heading goes when the search or a filter has hidden
   // everybody under it. It isn't a row the list counts.
   const heading = document.getElementById('not-members-heading');
   const table = document.getElementById('members');

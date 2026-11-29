@@ -20,7 +20,8 @@ if (Astro.request.method === 'POST') {
   const formData = await Astro.request.formData();
   if (formData.get('action') === 'signout') {
     await Astro.locals.supabase.auth.signOut();
-    return Astro.redirect('/');
+    // Inside the app there's no website to go back to, only the sign-in screen.
+    return Astro.redirect(formData.get('in_app') === 'yes' ? '/signin' : '/');
   }
 }
 
@@ -123,8 +124,9 @@ if (holdsAdmin) {
         <p class="text-gray-500 mt-1">Welcome back, {login.name}</p>
         <p class="text-gray-400 text-sm mt-0.5 [overflow-wrap:anywhere]">Signed in as {user.email}</p>
       </div>
-      <form method="POST" class="hidden sm:block">
+      <form method="POST" data-signout class="hidden sm:block">
         <input type="hidden" name="action" value="signout" />
+        <input type="hidden" name="in_app" value="no" />
         <button type="submit" class="text-sm text-gray-500 hover:text-gray-800 underline transition-colors">Sign out</button>
       </form>
     </div>
@@ -261,12 +263,20 @@ if (holdsAdmin) {
       </section>
     )}
 
-    <form method="POST" class="sm:hidden mt-10">
+    {/* Nobody needs to sign out often, so it's quiet. */}
+    <form method="POST" data-signout class="sm:hidden mt-10 text-center">
       <input type="hidden" name="action" value="signout" />
-      <button type="submit" class="btn btn-secondary w-full">Sign out</button>
+      <input type="hidden" name="in_app" value="no" />
+      <button type="submit" class="min-h-11 px-4 text-sm text-gray-500 underline">Sign out</button>
     </form>
   </PageContainer>
 </Layout>
+
+<script>
+  for (const field of document.querySelectorAll<HTMLInputElement>('[data-signout] input[name="in_app"]')) {
+    field.value = document.documentElement.classList.contains('in-app') ? 'yes' : 'no';
+  }
+</script>
 
 <script>
   import { INSTALL_GUIDE_DISMISSED_KEY, installGuide } from '../../lib/app/install';

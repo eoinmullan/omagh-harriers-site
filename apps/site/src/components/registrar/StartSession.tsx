@@ -13,11 +13,14 @@ import { useHistoryLayer } from './useHistoryLayer';
 
 export function StartSession({
   groups,
+  groupsUnseen,
   tonight,
   onStart,
   onOpenExisting,
 }: {
   groups: SessionGroup[];
+  /** No signal, and this phone has never seen the squads. */
+  groupsUnseen: boolean;
   tonight: SelectableSession[];
   onStart: (group: SessionGroup) => void;
   onOpenExisting: (session: SelectableSession) => void;
@@ -27,6 +30,10 @@ export function StartSession({
   // session, which takes over the layer's history entry (onALayer in
   // SessionPicker), so back from that session goes straight to today's list.
   const closePicker = useHistoryLayer('registrarPicking', picking, () => setPicking(false));
+
+  if (groupsUnseen) {
+    return <Note>A session can be started once this phone has had a signal and seen the squads.</Note>;
+  }
 
   if (groups.length === 0) {
     return (

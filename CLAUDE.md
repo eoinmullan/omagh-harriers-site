@@ -315,6 +315,13 @@ session in advance; this does not copy that.
   queue is strictly FIFO, which matters here more than anywhere:
   `attendance.session_id` is a RESTRICT reference, so an attendance row that
   reached Postgres before its session would be refused
+- **It can be started with no signal from the squads the phone last saw.**
+  The squads and the login's id are kept on the phone. A session the phone
+  has never opened starts from the last night it saw for that squad, or for
+  any squad, with nobody here and no money taken (`newSessionParts` in
+  `snapshot.ts`): the names, balances and guests are the club's, not the
+  session's. Offline with nothing saved for today, the list says it hasn't
+  seen today's sessions and to check with the other registrar first
 - **It is named after the group and starts now.** A registrar cannot rename or
   re-price a session afterwards, so offering a text box would be offering
   something the app cannot keep
@@ -394,6 +401,8 @@ the rules; `components/registrar/{GuestRow,AddGuest}.tsx` draw them.
   `queue.ts`). It's the Google Docs pattern. Writes go out on nearly every
   tap, and the line that used to say "2 changes still sending" came and went
   with them and moved the whole list. A screen reader hears the full sentence
+- **Today's list shows the same indicator**, beside its title, since the
+  outbox is the phone's, not the session's
 - **Offline, Money collected still gets an amber line** under the header,
   because the indicator's one word can't say that another phone's takings may
   be missing. That changes rarely, not on every tap
@@ -482,9 +491,14 @@ two minutes later must see the screen they left. The queue replays the writes
 separately and every one is idempotent, so a write already reflected in the
 snapshot lands harmlessly.
 
-A screen restored from a snapshot says so in amber, naming the time it was
-taken rather than an age — "4 minutes ago" goes stale while it is being read.
+A screen restored from a snapshot doesn't say so: the header's *Offline* and
+the amber Money collected line already do, and a third notice was clutter.
 Coming back online reloads rather than leaving the registrar on a stale screen.
+
+**With no network at all, the app doesn't ask.** When `navigator.onLine` is
+false the picker and the night go straight to the phone's copy, and nudges
+aren't listened for. It still can't be trusted the other way: online by that
+measure may be a captive portal, which is why the loads keep their deadline.
 
 A sign-in link tapped in Mail opens Safari rather than the installed iOS app,
 so **a lapsed session is recovered inside the app, with the code from the
@@ -1174,7 +1188,7 @@ page, for a volunteer who shares a family email, or a second parent.
 - **"My account" is the login's** (`current_household_id()`), for every RLS
   policy that reads a member's own rows
 - **People who aren't members** are listed after the members on Members,
-  under *Not members*, never counted as members (`peopleWhoAreNotMembers`)
+  under *Not paid-up members*, never counted as members (`peopleWhoAreNotMembers`)
 - **The sync** lapses every login with its account, moves a member's own
   hand-added login with them, and lapses it when they leave. Reactivating a
   account opens only its Klubfunder login

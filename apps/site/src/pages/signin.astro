@@ -377,10 +377,13 @@ const siteKey = import.meta.env.DEV ? undefined : import.meta.env.PUBLIC_TURNSTI
     // look for the session the link left in the cookies and move on.
     // Switching tabs fires visibilitychange; switching between two windows
     // side by side only fires focus.
+    // Asks Supabase rather than trusting the cookies: getSession hands back
+    // whatever session is stored, an expired or signed-out one included, and
+    // moving on with that bounced the person back here mid-code.
     async function moveOnIfSignedInElsewhere() {
       if (document.visibilityState !== 'visible') return;
-      const { data } = await createSupabaseBrowserClient().auth.getSession();
-      if (data.session) window.location.assign('/members');
+      const { data } = await createSupabaseBrowserClient().auth.getUser();
+      if (data.user) window.location.assign('/members');
     }
     if (codeForm) {
       document.addEventListener('visibilitychange', moveOnIfSignedInElsewhere);

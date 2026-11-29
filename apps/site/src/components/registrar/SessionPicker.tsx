@@ -14,6 +14,8 @@ import { WATCH_INTERVAL_MS } from '../../lib/training/watching';
 import { dayChannel } from '../../lib/training/nudge';
 import { listenForNudges } from './nudges';
 import { loadSnapshot, saveSnapshot } from '../../lib/training/snapshot';
+import { syncStatus } from '../../lib/training/queue';
+import { SyncStatus } from './SyncStatus';
 import { planTrackSession, type SessionGroup } from '../../lib/training/track-session';
 import { AttendanceView } from './AttendanceView';
 import { StartSession } from './StartSession';
@@ -30,14 +32,30 @@ import { BigButton, Note, Problem, Screen } from './ui';
 
 type Load =
   | { state: 'loading' }
-  | { state: 'loaded'; tonight: TonightsSessions }
+  /** `unseen`: no signal, and this phone hasn't seen today's sessions. */
+  | { state: 'loaded'; tonight: TonightsSessions; unseen?: boolean }
   | { state: 'failed'; problem: string };
+
+// Kept on the phone so a session can be started with no signal.
+const SQUADS_KEY = 'squads';
+function actorKey(authUserId: string): string {
+  return `actor:${authUserId}`;
+}
 
 export function SessionPicker({ authUserId, outbox }: { authUserId: string; outbox: Outbox }) {
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [chosen, setChosen] = useState<SelectableSession | undefined>();
-  const [groups, setGroups] = useState<SessionGroup[]>([]);
+  const [groups, setGroups] = useState<SessionGroup[] | undefined>();
   const [actorId, setActorId] = useState('');
+
+  useEffect(() => {
+    void loadSnapshot<SessionGroup[]>(SQUADS_KEY).then((stored) => {
+      if (stored) setGroups((current) => current ?? stored.data);
+    });
+    void loadSnapshot<string>(actorKey(authUserId)).then((stored) => {
+      if (stored) setActorId((current) => current || stored.data);
+    });
+  }, [authUserId]);
   const [startedHere, setStartedHere] = useState<SelectableSession[]>([]);
   // Looking back over the last fortnight to put a night right.
   const [browsingPast, setBrowsingPast] = useState(false);
@@ -70,8 +88,23 @@ export function SessionPicker({ authUserId, outbox }: { authUserId: string; outb
   const refresh = useCallback(async (quietly = false) => {
     if (!quietly) setLoad({ state: 'loading' });
 
+    const now = new Date();
+    // The picker fails before the attendance view is ever reached, so caching
+    // the night's data alone would never be seen. Keyed by Omagh's day, so
+    // last Monday's session is never offered as tonight's.
+    const tonightKey = `tonight:${clubDayKey(now)}`;
+    const fromThisPhone = async () => {
+      const stored = await loadSnapshot<SelectableSession[]>(tonightKey);
+      setLoad({ state: 'loaded', tonight: tonightsSessions(stored?.data ?? [], now), unseen: !stored });
+    };
+
+    // With no network at all, asking only makes the registrar wait.
+    if (!navigator.onLine) {
+      if (!quietly) await fromThisPhone();
+      return;
+    }
+
     try {
-      const now = new Date();
       const window = clubDayWindow(now);
 
       const supabase = createSupabaseBrowserClient();
@@ -81,18 +114,24 @@ export function SessionPicker({ authUserId, outbox }: { authUserId: string; outb
         .select('id, name')
         .eq('is_active', true)
         .order('name')
-        .then(({ data: rows }) => setGroups((rows ?? []) as SessionGroup[]));
+        .then(({ data: rows }) => {
+          if (!rows) return;
+          setGroups(rows);
+          void saveSnapshot(SQUADS_KEY, rows);
+        });
 
-      void supabase.auth.getSession().then(async ({ data: auth }) => {
-        const authUserId = auth.session?.user.id;
-        if (!authUserId) return;
-        const { data: login } = await supabase
-          .from('logins')
-          .select('id')
-          .eq('auth_user_id', authUserId)
-          .maybeSingle();
-        setActorId(login?.id ?? '');
-      });
+      // From the id the app was given, not the auth client, which hangs on a
+      // dead network (see AttendanceView's load).
+      void supabase
+        .from('logins')
+        .select('id')
+        .eq('auth_user_id', authUserId)
+        .maybeSingle()
+        .then(({ data: login }) => {
+          if (!login) return;
+          setActorId(login.id);
+          void saveSnapshot(actorKey(authUserId), login.id);
+        });
 
       const { data, error } = await supabase
         .from('training_sessions')
@@ -103,10 +142,7 @@ export function SessionPicker({ authUserId, outbox }: { authUserId: string; outb
 
       if (error) {
         if (quietly) return;
-        // The picker fails before the attendance view is ever reached, so caching
-        // the night's data alone would never be seen. Keyed by Omagh's day, so
-        // last Monday's session is never offered as tonight's.
-        const stored = await loadSnapshot<SelectableSession[]>(`tonight:${clubDayKey(now)}`);
+        const stored = await loadSnapshot<SelectableSession[]>(tonightKey);
         if (stored) {
           setLoad({
             state: 'loaded',
@@ -120,25 +156,16 @@ export function SessionPicker({ authUserId, outbox }: { authUserId: string; outb
       }
 
       const sessions = (data ?? []).map(asSelectable);
-      void saveSnapshot(`tonight:${clubDayKey(now)}`, sessions);
+      void saveSnapshot(tonightKey, sessions);
       setLoad({ state: 'loaded', tonight: tonightsSessions(sessions, now) });
     } catch {
       if (quietly) return;
       // A request that never left the phone throws rather than returning
       // an error, and this screen comes before the attendance view, so an
       // uncaught throw hangs the app before the cache is ever consulted.
-      const now = new Date();
-      const stored = await loadSnapshot<SelectableSession[]>(`tonight:${clubDayKey(now)}`);
-      setLoad(
-        stored
-          ? { state: 'loaded', tonight: tonightsSessions(stored.data, now) }
-          : {
-              state: 'failed',
-              problem: "No signal, and today's sessions haven't been loaded on this phone yet.",
-            },
-      );
+      await fromThisPhone();
     }
-  }, []);
+  }, [authUserId]);
 
   useEffect(() => {
     void refresh();
@@ -173,11 +200,20 @@ export function SessionPicker({ authUserId, outbox }: { authUserId: string; outb
   // midnight with the list.
   const today = clubDayKey(new Date());
   useEffect(() => {
-    if (!onTheList) return;
+    if (!onTheList || !outbox.online) return;
     return listenForNudges(createSupabaseBrowserClient(), dayChannel(today), () => {
       if (document.visibilityState === 'visible' && navigator.onLine) void refresh(true);
     });
-  }, [onTheList, today, refresh]);
+  }, [onTheList, today, refresh, outbox.online]);
+
+  // The signal's back: find out what's on, including whatever the other phone
+  // started meanwhile.
+  const wasOffline = useRef(!outbox.online);
+  useEffect(() => {
+    const cameBack = wasOffline.current && outbox.online;
+    wasOffline.current = !outbox.online;
+    if (cameBack && onTheList) void refresh(true);
+  }, [outbox.online, onTheList, refresh]);
 
   useEffect(() => {
     if (!onTheList) return;
@@ -228,9 +264,11 @@ export function SessionPicker({ authUserId, outbox }: { authUserId: string; outb
     setChosen(undefined);
   }
 
+  const status = <SyncStatus status={syncStatus({ pending: outbox.pending, online: outbox.online })} />;
+
   if (load.state === 'loading') {
     return (
-      <Screen title="Today" switcher="registration">
+      <Screen title="Today" switcher="registration" status={status}>
         <p className="text-lg text-neutral-400">Looking for today's sessions…</p>
       </Screen>
     );
@@ -238,7 +276,7 @@ export function SessionPicker({ authUserId, outbox }: { authUserId: string; outb
 
   if (load.state === 'failed') {
     return (
-      <Screen title="Today" switcher="registration">
+      <Screen title="Today" switcher="registration" status={status}>
         <Problem>Couldn't load tonight's sessions. {load.problem}</Problem>
         <BigButton onClick={() => void refresh()}>Try again</BigButton>
       </Screen>
@@ -275,8 +313,13 @@ export function SessionPicker({ authUserId, outbox }: { authUserId: string; outb
   }
 
   return (
-    <Screen title="Today" switcher="registration">
-      {available.length > 0 ? (
+    <Screen title="Today" switcher="registration" status={status}>
+      {load.unseen ? (
+        <p className="text-lg text-neutral-300">
+          No signal, and this phone hasn't seen today's sessions. Check with the other registrar
+          before starting one.
+        </p>
+      ) : available.length > 0 ? (
         <>
           <p className="text-lg text-neutral-300">Which session are you taking?</p>
           <ul className="flex flex-col gap-3">
@@ -299,12 +342,15 @@ Nothing is on today. Start a session below and sign runners in.
         </Note>
       )}
 
-      <StartSession
-        groups={groups}
-        tonight={tonightIncludingOurs}
-        onStart={startSession}
-        onOpenExisting={setChosen}
-      />
+      {(groups !== undefined || !outbox.online) && (
+        <StartSession
+          groups={groups ?? []}
+          groupsUnseen={groups === undefined}
+          tonight={tonightIncludingOurs}
+          onStart={startSession}
+          onOpenExisting={setChosen}
+        />
+      )}
 
 
       <BigButton tone="outline" onClick={() => setBrowsingPast(true)}>

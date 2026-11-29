@@ -24,7 +24,7 @@ import { moneyCaveat, syncStatus } from '../../lib/training/queue';
 import { safeToRefresh, WATCH_INTERVAL_MS } from '../../lib/training/watching';
 import { sessionChannel } from '../../lib/training/nudge';
 import { listenForNudges } from './nudges';
-import { describeSnapshotAge, loadSnapshot, saveSnapshot } from '../../lib/training/snapshot';
+import { loadSnapshot, newSessionParts, saveSnapshot } from '../../lib/training/snapshot';
 import type { Outbox } from './useWriteQueue';
 import {
   flip,
@@ -94,6 +94,15 @@ function snapshotKey(sessionId: string): string {
   return `night:${sessionId}`;
 }
 
+/**
+ * The last night this phone saw for a squad, and for any squad, which a
+ * session started with no signal starts from (newSessionParts).
+ */
+function squadSnapshotKey(groupId: string): string {
+  return `squad-night:${groupId}`;
+}
+const LATEST_NIGHT_KEY = 'latest-night';
+
 export function AttendanceView({
   authUserId,
   outbox,
@@ -119,8 +128,40 @@ export function AttendanceView({
 
   const [problem, setProblem] = useState<string | null>(null);
 
+  // What this phone last believed: the session's own snapshot, or for a
+  // session it has never opened, a new night from the last one it saw
+  // (newSessionParts).
+  const fromThisPhone = useCallback(
+    async (problem: string) => {
+      const own = await loadSnapshot<Loaded>(snapshotKey(session.id));
+      if (own) {
+        setShowingSnapshotFrom(own.savedAt);
+        setState({ phase: 'ready', data: own.data });
+        return;
+      }
+      const sameSquad = await loadSnapshot<Loaded>(squadSnapshotKey(session.groupId));
+      const last = sameSquad ?? (await loadSnapshot<Loaded>(LATEST_NIGHT_KEY));
+      if (last) {
+        setShowingSnapshotFrom(last.savedAt);
+        setState({
+          phase: 'ready',
+          data: { ...last.data, ...newSessionParts(last.data, sameSquad !== undefined) },
+        });
+        return;
+      }
+      setState({ phase: 'failed', problem });
+    },
+    [session.id, session.groupId],
+  );
+
   const load = useCallback(async () => {
     setState({ phase: 'loading' });
+
+    // With no network at all, asking only makes the registrar wait.
+    if (!navigator.onLine) {
+      await fromThisPhone('No signal, and nothing saved on this phone yet.');
+      return;
+    }
 
     try {
       const supabase = createSupabaseBrowserClient();
@@ -168,14 +209,7 @@ export function AttendanceView({
       if (failure?.error) {
         // No signal, most likely. The shell opened from the cache; put back what
         // this phone last believed rather than an error and an empty list.
-        const stored = await loadSnapshot<Loaded>(snapshotKey(session.id));
-        if (stored) {
-          setShowingSnapshotFrom(stored.savedAt);
-          setState({ phase: 'ready', data: stored.data });
-          return;
-        }
-
-        setState({ phase: 'failed', problem: failure.error.message });
+        await fromThisPhone(failure.error.message);
         return;
       }
 
@@ -290,18 +324,9 @@ export function AttendanceView({
       // leaves the phone, and an uncaught throw here leaves the screen on
       // "Getting the list…" for ever — which is precisely the
       // moment this cache exists for.
-      const stored = await loadSnapshot<Loaded>(snapshotKey(session.id));
-      if (stored) {
-        setShowingSnapshotFrom(stored.savedAt);
-        setState({ phase: 'ready', data: stored.data });
-        return;
-      }
-      setState({
-        phase: 'failed',
-        problem: 'No signal, and nothing saved for this session yet.',
-      });
+      await fromThisPhone('No signal, and nothing saved on this phone yet.');
     }
-  }, [session.id, session.groupId, authUserId]);
+  }, [session.id, session.groupId, authUserId, fromThisPhone]);
 
   useEffect(() => {
     void load();
@@ -314,9 +339,13 @@ export function AttendanceView({
     if (state.phase !== 'ready') return;
 
     const data = state.data;
-    const save = setTimeout(() => void saveSnapshot(snapshotKey(session.id), data), 400);
+    const save = setTimeout(() => {
+      void saveSnapshot(snapshotKey(session.id), data);
+      void saveSnapshot(squadSnapshotKey(session.groupId), data);
+      void saveSnapshot(LATEST_NIGHT_KEY, data);
+    }, 400);
     return () => clearTimeout(save);
-  }, [state, session.id]);
+  }, [state, session.id, session.groupId]);
 
   // Only on the edge from offline to online, never merely because we are
   // online. navigator.onLine says the phone has a network, not that requests
@@ -402,14 +431,15 @@ export function AttendanceView({
   // this phone's own writes to land.
   const owesCatchUp = useRef(false);
   const [nudges, setNudges] = useState(0);
-  useEffect(
-    () =>
-      listenForNudges(createSupabaseBrowserClient(), sessionChannel(session.id), () => {
-        owesCatchUp.current = true;
-        setNudges((count) => count + 1);
-      }),
-    [session.id],
-  );
+  // Not while offline: there's nobody to hear from, and the attempts to
+  // connect are calls the phone can't make.
+  useEffect(() => {
+    if (!outbox.online) return;
+    return listenForNudges(createSupabaseBrowserClient(), sessionChannel(session.id), () => {
+      owesCatchUp.current = true;
+      setNudges((count) => count + 1);
+    });
+  }, [session.id, outbox.online]);
 
   useEffect(() => {
     if (state.phase !== 'ready' || showingSnapshotFrom !== null) return;
@@ -835,13 +865,6 @@ export function AttendanceView({
       </header>
 
       <div className="px-4 pt-3">
-        {showingSnapshotFrom !== null && (
-          <p className="mb-3 rounded-xl bg-amber/10 px-4 py-2 text-sm text-amber" role="status">
-            {describeSnapshotAge(showingSnapshotFrom)} Ticks and cash are being kept and will send
-            when the signal is back.
-          </p>
-        )}
-
         {/* Offline only. Writes still sending online are the sync status's
             job, in its fixed place in the header. */}
         {caveat && (

@@ -2,7 +2,7 @@
 // narrow the list together. Kept out of the page script so the rule is tested.
 
 export interface ListRow {
-  /** Everything a search may match, already lower case. */
+  /** Everything a search may match. */
   search: string;
   /** What the row is, for the filters: `overdrawn`, `junior`, `role:registrar`. */
   tags: string[];
@@ -15,9 +15,19 @@ export interface ListFilters {
 }
 
 export function isShown(row: ListRow, filters: ListFilters): boolean {
-  const term = filters.term.trim().toLowerCase();
-  const matchesTerm = term === '' || term.split(/\s+/).every((word) => row.search.includes(word));
+  const words = foldForSearch(filters.term).split(/\s+/).filter(Boolean);
+  const searched = foldForSearch(row.search);
+  const matchesTerm = words.every((word) => searched.includes(word));
   return matchesTerm && filters.tags.every((tag) => row.tags.includes(tag));
+}
+
+/** Lenient, as the registrar's search is: "eabha" finds Éabha, "okane" finds O'Kane. */
+export function foldForSearch(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+    .replace(/['’]/g, '');
 }
 
 export function describeShown(shown: number, total: number): string {

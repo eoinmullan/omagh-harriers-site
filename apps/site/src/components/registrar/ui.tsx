@@ -11,11 +11,14 @@ export function Screen({
   children,
   title,
   switcher,
+  status,
   logo = '/registrar/logo.jpg',
 }: {
   children: ReactNode;
   title?: string;
   switcher?: SectionKey;
+  /** Beside the title, such as whether the phone's writes have landed. */
+  status?: ReactNode;
   /** Each offline section serves its own copy, so its worker keeps it. */
   logo?: string;
 }) {
@@ -28,7 +31,12 @@ export function Screen({
           <img src={logo} alt="Omagh Harriers" width={428} height={167} className="h-8 w-auto" />
           {switcher && <SectionSwitcher current={switcher} />}
         </div>
-        {title && <h1 className="mt-4 text-3xl font-bold text-white">{title}</h1>}
+        {title && (
+          <div className="mt-4 flex items-center justify-between gap-4">
+            <h1 className="text-3xl font-bold text-white">{title}</h1>
+            {status}
+          </div>
+        )}
       </header>
       {children}
     </main>

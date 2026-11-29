@@ -1,4 +1,4 @@
-import { formatClubTime } from './club-time';
+import type { CashRow } from './cash';
 import { read, SNAPSHOTS, write } from './idb';
 
 // What the phone last believed about a session, so it can be opened at a track
@@ -26,21 +26,33 @@ export async function loadSnapshot<T>(key: string): Promise<Snapshot<T> | undefi
   return stored;
 }
 
+/** The parts of a night that belong to its session rather than to the club. */
+export interface SessionParts {
+  inGroup: string[];
+  attendedBefore: string[];
+  here: Map<string, string>;
+  guestsHere: Map<string, string>;
+  guestPayments: (number | null)[];
+  cash: CashRow[];
+}
+
 /**
- * What to say above a screen that is not live.
- *
- * It names a time rather than an age, because "4 minutes ago" is a number that
- * goes stale while being read, and a registrar glancing at a phone wants to
- * know whether this is from before or after the last group arrived.
- *
- * Minutes old is still described as minutes, because within the first minute
- * the screen is to all intents current and saying so is reassuring rather than
- * alarming.
+ * A session started with no signal has nothing saved of its own. The club
+ * hasn't changed since the phone last opened a night: the same names, the same
+ * balances, the same guests. So the new night starts from that one, with these
+ * parts in place of its own: nobody here, no money taken, and the Usuals only
+ * if it's the same squad.
  */
-export function describeSnapshotAge(savedAt: number, now: Date = new Date()): string {
-  const secondsOld = Math.max(0, Math.round((now.getTime() - savedAt) / 1000));
-
-  if (secondsOld < 60) return 'Showing what this phone last saw, a moment ago.';
-
-  return `Showing what this phone last saw at ${formatClubTime(new Date(savedAt).toISOString())}.`;
+export function newSessionParts(
+  last: Pick<SessionParts, 'inGroup' | 'attendedBefore'>,
+  sameSquad: boolean,
+): SessionParts {
+  return {
+    inGroup: sameSquad ? last.inGroup : [],
+    attendedBefore: sameSquad ? last.attendedBefore : [],
+    here: new Map(),
+    guestsHere: new Map(),
+    guestPayments: [],
+    cash: [],
+  };
 }

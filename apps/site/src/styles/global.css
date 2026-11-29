@@ -219,7 +219,7 @@
     font-weight: 600;
   }
 
-  /* A heading inside a list, such as Not members after the members: it
+  /* A heading inside a list, such as Not paid-up members after the members: it
      names what follows and isn't a row to open or count. */
   .admin-table tr.list-heading > th {
     padding: 1.25rem 1rem 0.5rem;

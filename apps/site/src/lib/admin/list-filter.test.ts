@@ -16,6 +16,13 @@ describe('isShown', () => {
     expect(isShown(ainePrice, { term: 'price aine', tags: [] })).toBe(true);
   });
 
+  it('ignores accents and apostrophes either way round', () => {
+    const eabha = { search: "Éabha O'Kane", tags: [] };
+
+    expect(isShown(eabha, { term: 'eabha okane', tags: [] })).toBe(true);
+    expect(isShown(ainePrice, { term: 'Áine', tags: [] })).toBe(true);
+  });
+
   it('hides a row the search does not match', () => {
     expect(isShown(ainePrice, { term: 'conway', tags: [] })).toBe(false);
   });

@@ -60,6 +60,7 @@ export const prerender = true;
 <script>
   import { phoneStore, readRemembered, whereToLaunch } from '../../lib/app/launch';
   import type { AppSection } from '../../lib/app/sections';
+  import { openSection } from '../../lib/app/open-section';
 
   // navigator.onLine says true on a phone with bars and no data, so the page
   // asks the site for something small. A captive wifi page answers with a
@@ -92,6 +93,10 @@ export const prerender = true;
       ...sections.map((section) => {
         const link = document.createElement('a');
         link.href = section.href;
+        link.addEventListener('click', (event) => {
+          event.preventDefault();
+          openSection(section.href);
+        });
         link.textContent = section.label;
         link.className =
           'flex min-h-14 w-full items-center justify-center rounded-xl bg-neutral-100 px-5 text-lg font-semibold text-black active:bg-neutral-300';
@@ -108,8 +113,7 @@ export const prerender = true;
     choose.hidden = true;
     const where = whereToLaunch(readRemembered(phoneStore), await hasSignal());
     if ('goTo' in where) {
-      // Replace, so back from the section closes the app rather than landing here.
-      window.location.replace(where.goTo);
+      openSection(where.goTo);
       return;
     }
     if ('choose' in where) {

@@ -143,6 +143,12 @@ from an icon, at the same addresses: **Home** (`/members`), **Registration**
   account", and shows only in the app and only to somebody with a tool.
   `components/app/SectionSwitcher.astro` draws it for the server pages,
   `components/registrar/SectionSwitcher.tsx` on the registrar's today list
+- **Switching section replaces the page, never adds to history**
+  (`lib/app/open-section.ts`), as switching tabs does in a native app. The
+  launch page replaces itself too, so the app's history only ever holds the
+  section on show, and back from its first screen closes the app on Android.
+  A page can't clear history, so in a browser back still goes to whatever
+  came before
 - **Home's tool cards are for the browser only.** In the app the switcher
   already lists the tools, so the cards would say it twice. In a browser each
   says something (`lib/app/home-cards.ts`): today's sessions for Registration,

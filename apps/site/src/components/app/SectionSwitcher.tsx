@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { switcherIsWorthShowing, type AppSection, type SectionKey } from '../../lib/app/sections';
 import { isStandalone } from '../registrar/platform';
+import { openSection } from '../../lib/app/open-section';
 
 // The club app's section switcher, as the offline sections draw it: the
 // section's name at the top of its main screen, opening a sheet of Home and
@@ -71,6 +72,10 @@ export function SectionSwitcher({ current }: { current: SectionKey }) {
                 ) : (
                   <a
                     href={section.href}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      openSection(section.href);
+                    }}
                     aria-current={section.key === current ? 'page' : undefined}
                     className="flex min-h-14 items-center justify-between rounded-xl px-3 text-lg text-neutral-100 active:bg-neutral-900 aria-[current=page]:font-semibold"
                   >

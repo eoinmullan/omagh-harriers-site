@@ -52,11 +52,19 @@ const currentLabel = sections.find((section) => section.key === current)?.label 
 </dialog>
 
 <script>
+  import { openSection } from '../../lib/app/open-section';
+
   const switcher = document.getElementById('section-switcher') as HTMLDialogElement | null;
   document.querySelector('[data-open-switcher]')?.addEventListener('click', () => {
     if (switcher && !switcher.open) switcher.showModal();
   });
   document.querySelector('[data-close-switcher]')?.addEventListener('click', () => switcher?.close());
+  switcher?.querySelectorAll<HTMLAnchorElement>('a[href]').forEach((link) => {
+    link.addEventListener('click', (event) => {
+      event.preventDefault();
+      openSection(link.href);
+    });
+  });
   switcher?.addEventListener('click', (event) => {
     if (event.target !== switcher) return;
     const box = switcher.getBoundingClientRect();

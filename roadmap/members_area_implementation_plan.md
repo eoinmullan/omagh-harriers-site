@@ -546,7 +546,7 @@ They are **the Usuals** on screen and in the code. "Shortlist" named the mechani
 - [x] Attendance view — the Usuals described above, not the full membership. One tap of the checkbox marks attendance, through `sign_in_member` so the attendance row and the paired debit are one transaction. The tick is optimistic and taken back if the write fails — `lib/training/night.ts`
 - [x] Record cash payment — tap the runner's cash cell, pick or key in the amount, writes a `top_up_cash` row with `session_id` always set, because a session was chosen before any name appeared
 - [x] Household balance visible inline against each name, so the registrar can see who needs to pay without opening anything
-- [x] **Back and forward behave as in a native app.** A session is a history entry, so back returns to today's list and forward reopens it; the cash sheet and the squad picker close on back; a reload reopens the session; and back never leaves the app for the website it was opened from (`useHistoryLayer`, `useStayInTheApp`)
+- [x] **Back and forward behave as in a native app.** A session is a history entry, so back returns to today's list and forward reopens it; the cash sheet and the squad picker close on back; a reload reopens the session; and back from today's list goes to whatever is behind it (`useHistoryLayer`; the guard that kept back in the app, `useStayInTheApp`, was removed once Home and Admin became sections of the club app, because it left back doing nothing)
 - [x] **A save indicator in the header**, *Saved*, *Saving* or *Offline*, in a slot of fixed width, so writes going out don't move the list
 
 #### Nobody should have to book the night in advance

@@ -22,6 +22,12 @@ export interface MembershipPlan {
   record: MembershipToRecord[];
   /** How many members hold the season before, to judge whether the export is stale. */
   lastSeasonsMembers: number;
+  /**
+   * Members Klubfunder lists as lapsed who haven't paid for this season. The
+   * sync changes nothing for them, which is the point, but a dry run that
+   * didn't mention them looked as if it had missed them.
+   */
+  notYetPaid: number;
 }
 
 export function planMemberships(
@@ -33,13 +39,17 @@ export function planMemberships(
   const find = memberFinder(members);
   const record: MembershipToRecord[] = [];
   const planned = new Set<string>();
+  const notYetPaid = new Set<string>();
 
   for (const row of rows) {
-    if (row.status !== 'paid') continue;
     const member = find(row);
     if (!member || member.source !== 'klubfunder' || planned.has(member.id)) continue;
     const seasons = held.get(member.id) ?? [];
     if (seasons.includes(season)) continue;
+    if (row.status !== 'paid') {
+      notYetPaid.add(member.id);
+      continue;
+    }
     planned.add(member.id);
     record.push({
       memberId: member.id,
@@ -49,7 +59,7 @@ export function planMemberships(
   }
 
   const lastSeasonsMembers = [...held.values()].filter((seasons) => seasons.includes(season - 1)).length;
-  return { season, record, lastSeasonsMembers };
+  return { season, record, lastSeasonsMembers, notYetPaid: notYetPaid.size };
 }
 
 /**
@@ -63,8 +73,17 @@ export function looksLikeAnOldExport(plan: MembershipPlan): boolean {
 }
 
 export function describeMembershipPlan(plan: MembershipPlan): string {
-  if (plan.record.length === 0) return `Memberships for ${plan.season}: none to record.`;
-  const lines = [`Memberships for ${plan.season}: ${plan.record.length} to record`];
+  const lines = [
+    plan.record.length === 0
+      ? `Memberships for ${plan.season}: none to record.`
+      : `Memberships for ${plan.season}: ${plan.record.length} to record`,
+  ];
+  if (plan.notYetPaid > 0) {
+    lines.push(
+      `  ${plan.notYetPaid} lapsed in Klubfunder, not yet paid for ${plan.season}: nothing changes for them. ` +
+        `They keep the seasons they hold, and show as ${plan.season} due until its grace period ends.`,
+    );
+  }
   if (looksLikeAnOldExport(plan)) {
     lines.push(
       `  ! That's most of ${plan.season - 1}'s members renewing at once. If this export was taken before ` +

@@ -694,12 +694,12 @@ Run the dry run first and review the plan. The plan is grouped by action:
 | **Add** principal | New email in the export → create auth user + principals row |
 | **Reactivate** principal | Email reappears after being lapsed → unban auth user, set `is_active=true` |
 | **Update** principal | `display_name` changed (e.g. parent of record updated) |
-| **Lapse** principal | Klubfunder-sourced principal whose email is no longer in the export → ban auth user, `is_active=false` |
+| **Stop** principal | Klubfunder-sourced principal whose email is no longer in the export → ban auth user, `is_active=false` |
 | **Add** member | Name+DOB not seen before → insert |
 | **Move** member | Same name+DOB now under a different contact email → re-point `principal_id` |
 | **Reactivate** member | Was lapsed, now back in the export |
 | **Update** member | name, `gender`, or `athletic_association_number` changed |
-| **Lapse** member | Klubfunder-sourced member absent from the current export → `is_active=false` |
+| **Deactivate** member | Klubfunder-sourced member absent from the current export → `is_active=false`. Not the same as a lapsed membership |
 
 **Paid records a membership; nothing removes one** (Phase 13). After the plan
 above, the sync records a season for every member whose row says Paid: the

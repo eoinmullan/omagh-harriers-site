@@ -644,7 +644,7 @@ export function describePlan(plan: SyncPlan): string {
   for (const a of principals.update) {
     lines.push(`    ✎ ${a.email} — ${a.displayName}`);
   }
-  lines.push(`  Lapse      (${principals.lapse.length})`);
+  lines.push(`  Stop       (${principals.lapse.length}) — no longer in the export, so they can't sign in`);
   for (const a of principals.lapse) {
     lines.push(`    - ${a.email}`);
   }
@@ -669,7 +669,7 @@ export function describePlan(plan: SyncPlan): string {
   for (const a of members.update) {
     lines.push(`    ✎ ${a.label}${describeChanges(a.changes)}`);
   }
-  lines.push(`  Lapse      (${members.lapse.length})`);
+  lines.push(`  Deactivate (${members.lapse.length}) — no longer in the export; their seasons are kept`);
   for (const a of members.lapse) {
     lines.push(`    - ${a.label}`);
   }

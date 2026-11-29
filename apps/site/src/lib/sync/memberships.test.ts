@@ -50,13 +50,15 @@ describe('planMemberships', () => {
       season: 2027,
       record: [{ memberId: 'm-hannah', label: 'Hannah McCullagh', firstSeason: false }],
       lastSeasonsMembers: 1,
+      notYetPaid: 0,
     });
   });
 
-  it('records nothing for a lapsed row, and takes nothing away', () => {
+  it('records nothing for a lapsed row, and takes nothing away, but counts it', () => {
     const plan = planMemberships([row({ status: 'lapsed' })], [member()], new Map([['m-hannah', [2026]]]), 2027);
 
     expect(plan.record).toEqual([]);
+    expect(plan.notYetPaid).toBe(1);
   });
 
   it('skips a season already recorded', () => {
@@ -88,11 +90,11 @@ describe('looksLikeAnOldExport', () => {
   const renewal = { memberId: 'm-1', label: 'Hannah McCullagh', firstSeason: false };
 
   it('suspects an export where most of last season renews at once', () => {
-    expect(looksLikeAnOldExport({ season: 2027, record: [renewal, renewal], lastSeasonsMembers: 3 })).toBe(true);
+    expect(looksLikeAnOldExport({ season: 2027, record: [renewal, renewal], lastSeasonsMembers: 3, notYetPaid: 0 })).toBe(true);
   });
 
   it('takes a few renewals at face value', () => {
-    expect(looksLikeAnOldExport({ season: 2027, record: [renewal], lastSeasonsMembers: 300 })).toBe(false);
+    expect(looksLikeAnOldExport({ season: 2027, record: [renewal], lastSeasonsMembers: 300, notYetPaid: 0 })).toBe(false);
   });
 });
 
@@ -105,6 +107,7 @@ describe('describeMembershipPlan', () => {
         { memberId: 'm-2', label: 'Cian Kelly', firstSeason: true },
       ],
       lastSeasonsMembers: 300,
+      notYetPaid: 0,
     });
 
     expect(text).toBe(
@@ -113,6 +116,14 @@ describe('describeMembershipPlan', () => {
   });
 
   it('says when there is nothing to record', () => {
-    expect(describeMembershipPlan({ season: 2027, record: [], lastSeasonsMembers: 300 })).toBe('Memberships for 2027: none to record.');
+    expect(describeMembershipPlan({ season: 2027, record: [], lastSeasonsMembers: 300, notYetPaid: 0 })).toBe('Memberships for 2027: none to record.');
+  });
+
+  it('says what happens to members Klubfunder lists as lapsed: nothing', () => {
+    expect(describeMembershipPlan({ season: 2027, record: [], lastSeasonsMembers: 300, notYetPaid: 295 })).toBe(
+      'Memberships for 2027: none to record.\n' +
+        '  295 lapsed in Klubfunder, not yet paid for 2027: nothing changes for them. ' +
+        'They keep the seasons they hold, and show as 2027 due until its grace period ends.',
+    );
   });
 });

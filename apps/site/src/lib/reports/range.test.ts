@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { reportRange, singleDay, startOfMonth, weekStarting } from './range';
+import { reportRange, startOfMonth, weekStarting } from './range';
 
 const midNovember = new Date('2026-11-21T10:00:00Z');
 
@@ -28,14 +28,6 @@ describe('reportRange', () => {
     expect(reportRange({ from: '2026-11-10', to: '2026-11-01', defaultDays: 1 })).toEqual({
       problem: 'The first day has to come before the last.',
     });
-  });
-});
-
-describe('singleDay', () => {
-  it('is today on Omagh clocks when no day is asked for', () => {
-    const lateNight = new Date('2026-07-06T23:30:00Z');
-
-    expect(singleDay({ day: null, now: lateNight })).toMatchObject({ range: { fromDay: '2026-07-07' } });
   });
 });
 

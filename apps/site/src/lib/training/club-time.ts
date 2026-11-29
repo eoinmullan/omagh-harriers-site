@@ -30,12 +30,6 @@ export function parseClubDateTime(value: string): string | undefined {
   return new Date(instant).toISOString();
 }
 
-/** The reverse, for prefilling a `datetime-local` input with a stored session. */
-export function toClubDateTimeInput(iso: string): string {
-  const parts = clubParts(Date.parse(iso));
-  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
-}
-
 /** e.g. 'Mon 6 Jul 2026, 19:00'. */
 export function formatClubDateTime(iso: string): string {
   return new Date(iso).toLocaleString('en-GB', {

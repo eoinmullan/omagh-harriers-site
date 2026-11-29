@@ -40,11 +40,6 @@ export function reportRange(request: {
   };
 }
 
-export function singleDay(request: { day: string | null; now?: Date }): RangeRequest {
-  const day = request.day || clubDayKey(request.now ?? new Date());
-  return reportRange({ from: day, to: day, defaultDays: 1, now: request.now });
-}
-
 export function startOfMonth(day: string): string {
   return `${day.slice(0, 7)}-01`;
 }

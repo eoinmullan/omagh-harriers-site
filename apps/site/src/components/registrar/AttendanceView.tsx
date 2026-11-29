@@ -291,7 +291,6 @@ export function AttendanceView({
       // "Getting the list…" for ever — which is precisely the
       // moment this cache exists for.
       const stored = await loadSnapshot<Loaded>(snapshotKey(session.id));
-      console.log(stored ? 'found' : 'MISSING', snapshotKey(session.id));
       if (stored) {
         setShowingSnapshotFrom(stored.savedAt);
         setState({ phase: 'ready', data: stored.data });

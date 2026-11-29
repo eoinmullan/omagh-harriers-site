@@ -5,7 +5,6 @@ import {
   formatClubNight,
   formatClubTime,
   parseClubDateTime,
-  toClubDateTimeInput,
 } from './club-time';
 
 describe('parseClubDateTime', () => {
@@ -33,20 +32,6 @@ describe('parseClubDateTime', () => {
   });
 });
 
-describe('toClubDateTimeInput', () => {
-  it('round-trips a summer session back to what was typed', () => {
-    expect(toClubDateTimeInput('2027-07-05T18:00:00.000Z')).toBe('2027-07-05T19:00');
-  });
-
-  it('round-trips a winter session back to what was typed', () => {
-    expect(toClubDateTimeInput('2027-01-11T19:00:00.000Z')).toBe('2027-01-11T19:00');
-  });
-
-  it('survives a round trip in either direction', () => {
-    const typed = '2027-05-18T20:15';
-    expect(toClubDateTimeInput(parseClubDateTime(typed)!)).toBe(typed);
-  });
-});
 
 describe('formatClubDateTime', () => {
   it('reads as the evening the club turned up, not the UTC one', () => {

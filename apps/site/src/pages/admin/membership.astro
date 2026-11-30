@@ -128,6 +128,15 @@ function formatDay(isoDate: string): string {
   ))}
 
   <div data-wip>
+    <Section title="Safeguarding form" description="The questions parents answer for each junior, once a season.">
+      <SummaryList>
+        <SummaryRow label="This season's form">
+          {onSale}
+          <a slot="action" href="/admin/safeguarding-form" class="btn-link text-sm">Preview</a>
+        </SummaryRow>
+      </SummaryList>
+    </Section>
+
     <Section
       title="Safeguarding forms from lapsed seasons"
       description="A form counts for its season, and last season's until this year's grace period ends. After that it's deleted, with the emergency contacts it gave."

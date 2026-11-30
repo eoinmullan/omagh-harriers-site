@@ -1,0 +1,86 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import Flash from '../../components/admin/Flash.astro';
+import Section from '../../components/admin/Section.astro';
+import SummaryList from '../../components/admin/SummaryList.astro';
+import SummaryRow from '../../components/admin/SummaryRow.astro';
+import FormFields from '../../components/safeguarding/FormFields.astro';
+import WhoseForm from '../../components/safeguarding/WhoseForm.astro';
+import { clubDayKey } from '../../lib/training/club-time';
+import { seasonOnSale } from '../../lib/membership/seasons';
+import {
+  emergencyContactsFrom,
+  emergencyDetailsFrom,
+  planSafeguardingForm,
+  sectionsFor,
+  type EmergencyDetails,
+  type FormContact,
+} from '../../lib/safeguarding/forms';
+import { QUESTIONS_VERSION } from '../../lib/safeguarding/questions';
+
+// The safeguarding form as a parent sees it, for an admin checking the
+// questions (30 November 2026). Drawn by the same components as the real
+// page, for a sample child. "Check answers" runs the same rules as saving
+// and shows what Emergency contacts would get, but writes nothing: there's
+// no member, no form and no database call on this page.
+
+const SAMPLE = { firstName: 'Alex', surname: 'Example', dateOfBirth: '2015-06-15', gender: null };
+const today = clubDayKey(new Date());
+const season = seasonOnSale();
+const sections = sectionsFor({ name: SAMPLE.firstName, season });
+const questions = sections.flatMap((section) => section.questions);
+
+let typed: Record<string, string> = {};
+let problem: string | null = null;
+let accepted: { contacts: FormContact[]; details: EmergencyDetails | null } | null = null;
+
+if (Astro.request.method === 'POST') {
+  const formData = await Astro.request.formData();
+  const field = (name: string) => ((formData.get(name) as string | null) ?? '').toString();
+  typed = Object.fromEntries(questions.map((question) => [question.key, field(question.key)]));
+  const plan = planSafeguardingForm(field, questions);
+  if ('problem' in plan) problem = plan.problem;
+  else accepted = { contacts: emergencyContactsFrom(plan.answers), details: emergencyDetailsFrom(plan.answers) };
+}
+---
+
+<AdminLayout section="members" title="Safeguarding form preview" breadcrumb={[{ label: 'Members', href: '/admin/members' }, { label: 'Safeguarding form preview' }]}>
+  <h1 class="text-2xl font-bold mb-1">Safeguarding form preview</h1>
+  <p class="text-gray-600 mb-6 max-w-xl">
+    The {season} form exactly as a parent sees it (questions version {QUESTIONS_VERSION}), for a sample child. Try it:
+    Check answers applies the same rules as saving, but nothing is saved.
+  </p>
+
+  <Flash error={problem} />
+
+  {accepted && (
+    <div role="status" class="mb-8 max-w-xl">
+      <p class="mb-4 p-3 bg-green-50 border border-green-200 text-green-800 rounded-md text-sm">
+        Every answer is accepted, so a parent could save this. Nothing was saved: this is a preview.
+      </p>
+      <Section title="Emergency contacts would show">
+        <SummaryList>
+          {accepted.details?.firstAidRefused && <SummaryRow label="First aid"><span class="text-red-700 font-medium">No consent for first aid</span></SummaryRow>}
+          {accepted.contacts.map((contact, index) => (
+            <SummaryRow label={index === 0 ? 'Emergency contact' : 'Also on file'}>
+              {[contact.name, contact.relationship, contact.phone].filter(Boolean).join(' · ')}
+            </SummaryRow>
+          ))}
+          {accepted.details?.medical && <SummaryRow label="Medical conditions"><span class="whitespace-pre-line">{accepted.details.medical}</span></SummaryRow>}
+          {accepted.details?.medication && <SummaryRow label="Medication"><span class="whitespace-pre-line">{accepted.details.medication}</span></SummaryRow>}
+          {accepted.details?.support && <SummaryRow label="Other support"><span class="whitespace-pre-line">{accepted.details.support}</span></SummaryRow>}
+        </SummaryList>
+        <p class="text-sm text-gray-500 mt-2">Nothing else from the form reaches Emergency contacts.</p>
+      </Section>
+    </div>
+  )}
+
+  <div class="max-w-xl">
+    <WhoseForm firstName={SAMPLE.firstName} surname={SAMPLE.surname} dateOfBirth={SAMPLE.dateOfBirth} gender={SAMPLE.gender} today={today} />
+
+    <FormFields sections={sections} typed={typed}>
+      <a href="/admin/safeguarding-form" class="btn btn-secondary">Start again</a>
+      <button type="submit" class="btn btn-primary">Check answers</button>
+    </FormFields>
+  </div>
+</AdminLayout>

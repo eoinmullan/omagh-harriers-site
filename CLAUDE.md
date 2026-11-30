@@ -678,6 +678,12 @@ member's admin page, the Members tile and the lapsed-forms step carry
 - **The form names its emergency contacts** (`EMERGENCY_CONTACTS` in
   `questions.ts`, at most two), which Emergency contacts shows first. See *Emergency
   contacts*
+- **An admin can preview the form** at `/admin/safeguarding-form`, linked
+  from Membership seasons: the same components as the parent's page
+  (`FormFields`, `WhoseForm`) for a sample child, Alex, so the preview
+  can't drift from the real thing. **Check answers** runs
+  `planSafeguardingForm` and shows what Emergency contacts would get, and
+  writes nothing: the page makes no database call
 - **An admin can read a form, and every view is recorded** (30 November
   2026, migration `0038`). A member's page says whether a form is on file;
   **View answers** opens `/admin/members/[id]/safeguarding`, which writes to

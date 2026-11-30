@@ -211,6 +211,8 @@ Added by the decisions above, **built 30 Nov 2026** (migration `0038`):
 medical answers and a No to first aid in Emergency contacts (photos left
 out: not for an incident, and a common no would be noise), an admin view of
 a child's answers with every view logged, and the medical consent question.
+Also an admin preview of the form at `/admin/safeguarding-form`, which runs
+the rules and saves nothing, so the questions can be checked before go-live.
 
 ## Open questions for the committee
 

@@ -1,0 +1,45 @@
+---
+import QuestionField from './Question.astro';
+import { revealRules } from '../../lib/safeguarding/forms';
+import type { Section } from '../../lib/safeguarding/questions';
+
+// The safeguarding form's sections and questions, as a parent fills them in
+// and as an admin previews them: one drawing, so the preview can't drift
+// from the real thing. Follow-ups are hidden by CSS until they're needed
+// (revealRules). The page's buttons go in the slot.
+
+interface Props {
+  sections: readonly Section[];
+  typed: Record<string, string>;
+}
+
+const { sections, typed } = Astro.props;
+const formId = 'safeguarding-form';
+const hideFollowUps = revealRules(sections.flatMap((section) => section.questions), formId);
+---
+
+{hideFollowUps && <style is:inline set:html={hideFollowUps} />}
+<form id={formId} method="POST" class="space-y-10" novalidate>
+  {sections.map((section, index) => (
+    <section aria-labelledby={`section-${index}`} class="space-y-6">
+      <div>
+        <h2 id={`section-${index}`} class="text-lg font-semibold">{section.title}</h2>
+        {section.intro && <p class="text-gray-600 mt-1 whitespace-pre-line">{section.intro}</p>}
+        {section.links && (
+          <ul class="mt-2 space-y-1">
+            {section.links.map((link) => (
+              <li><a href={link.href} class="underline" target="_blank" rel="noopener">{link.text}</a></li>
+            ))}
+          </ul>
+        )}
+      </div>
+      {section.questions.map((question) => (
+        <QuestionField question={question} typed={typed[question.key]} />
+      ))}
+    </section>
+  ))}
+
+  <div class="flex flex-col-reverse sm:flex-row gap-3 pt-2">
+    <slot />
+  </div>
+</form>

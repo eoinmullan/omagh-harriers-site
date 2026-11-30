@@ -3,14 +3,14 @@ import Layout from '../../../layouts/Layout.astro';
 import PageContainer from '../../../components/PageContainer.astro';
 import Flash from '../../../components/admin/Flash.astro';
 import PlaceholderNotice from '../../../components/safeguarding/PlaceholderNotice.astro';
-import QuestionField from '../../../components/safeguarding/Question.astro';
+import FormFields from '../../../components/safeguarding/FormFields.astro';
+import WhoseForm from '../../../components/safeguarding/WhoseForm.astro';
 import { createSupabaseAdminClientFromLocals } from '../../../lib/supabase/admin';
 import { orThrow } from '../../../lib/supabase/or-throw';
 import { whoIsSignedIn } from '../../../lib/auth/signed-in';
 import { redirectAfterPost } from '../../../lib/http/after-post';
 import { submittedFormId } from '../../../lib/http/form-id';
-import { ageOn } from '../../../lib/people';
-import { emergencyContactsFrom, emergencyDetailsFrom, planSafeguardingForm, revealRules, sectionsFor, typedFrom, whyNotThisChild } from '../../../lib/safeguarding/forms';
+import { emergencyContactsFrom, emergencyDetailsFrom, planSafeguardingForm, sectionsFor, typedFrom, whyNotThisChild } from '../../../lib/safeguarding/forms';
 import { QUESTIONS_VERSION } from '../../../lib/safeguarding/questions';
 import { seasonOnSale } from '../../../lib/membership/seasons';
 
@@ -74,13 +74,9 @@ const onFile = orThrow(await adminClient
   .maybeSingle());
 
 const shown = typed ?? typedFrom(onFile);
-const formId = 'safeguarding-form';
-const hideFollowUps = revealRules(questions, formId);
-const dateOfBirth = new Date(`${member.date_of_birth}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 ---
 
 <Layout title={`${member.first_name}'s safeguarding form — Omagh Harriers AC`}>
-  {hideFollowUps && <style is:inline set:html={hideFollowUps} />}
   <PageContainer>
     <a href="/members/safeguarding" class="sm:hidden -mt-4 mb-2 -ml-1 inline-flex items-center gap-1 min-h-11 pr-3 text-sm font-medium text-gray-600">
       <span aria-hidden="true" class="text-2xl leading-none">‹</span> Safeguarding forms
@@ -96,49 +92,12 @@ const dateOfBirth = new Date(`${member.date_of_birth}T12:00:00Z`).toLocaleDateSt
     <Flash error={error} />
 
     <div class="max-w-xl">
-      <section aria-labelledby="whose-form" class="mb-8 p-4 border border-gray-200 rounded-lg bg-gray-50">
-        <h2 id="whose-form" class="text-sm font-semibold text-gray-500 uppercase tracking-wide mb-3">This form is for</h2>
-        <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
-          <dt class="text-gray-500">Name</dt>
-          <dd class="font-medium break-words">{member.first_name} {member.surname}</dd>
-          <dt class="text-gray-500">Date of birth</dt>
-          <dd class="font-medium">{dateOfBirth}</dd>
-          <dt class="text-gray-500">Age</dt>
-          <dd class="font-medium">{ageOn(member.date_of_birth, today)}</dd>
-          <dt class="text-gray-500">Gender</dt>
-          <dd class="font-medium">{member.gender ?? 'Not given'}</dd>
-        </dl>
-        <p class="text-sm text-gray-500 mt-3">
-          These come from {member.first_name}'s club membership. If anything is wrong, email
-          <a href="mailto:info@omaghharriers.com" class="underline">info@omaghharriers.com</a>.
-        </p>
-      </section>
+      <WhoseForm firstName={member.first_name} surname={member.surname} dateOfBirth={member.date_of_birth} gender={member.gender} today={today} />
 
-      <form id={formId} method="POST" class="space-y-10" novalidate>
-        {sections.map((section, index) => (
-          <section aria-labelledby={`section-${index}`} class="space-y-6">
-            <div>
-              <h2 id={`section-${index}`} class="text-lg font-semibold">{section.title}</h2>
-              {section.intro && <p class="text-gray-600 mt-1 whitespace-pre-line">{section.intro}</p>}
-              {section.links && (
-                <ul class="mt-2 space-y-1">
-                  {section.links.map((link) => (
-                    <li><a href={link.href} class="underline" target="_blank" rel="noopener">{link.text}</a></li>
-                  ))}
-                </ul>
-              )}
-            </div>
-            {section.questions.map((question) => (
-              <QuestionField question={question} typed={shown[question.key]} />
-            ))}
-          </section>
-        ))}
-
-        <div class="flex flex-col-reverse sm:flex-row gap-3 pt-2">
-          <a href="/members/safeguarding" class="btn btn-secondary">Cancel</a>
-          <button type="submit" class="btn btn-primary">Save {member.first_name}'s form</button>
-        </div>
-      </form>
+      <FormFields sections={sections} typed={shown}>
+        <a href="/members/safeguarding" class="btn btn-secondary">Cancel</a>
+        <button type="submit" class="btn btn-primary">Save {member.first_name}'s form</button>
+      </FormFields>
     </div>
   </PageContainer>
 </Layout>

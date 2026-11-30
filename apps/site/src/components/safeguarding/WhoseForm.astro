@@ -1,0 +1,35 @@
+---
+import { ageOn } from '../../lib/people';
+
+// The child a safeguarding form is for, from their membership record: shown,
+// never asked.
+
+interface Props {
+  firstName: string;
+  surname: string;
+  dateOfBirth: string;
+  gender: string | null;
+  today: string;
+}
+
+const { firstName, surname, dateOfBirth, gender, today } = Astro.props;
+const born = new Date(`${dateOfBirth}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+---
+
+<section aria-labelledby="whose-form" class="mb-8 p-4 border border-gray-200 rounded-lg bg-gray-50">
+  <h2 id="whose-form" class="text-sm font-semibold text-gray-500 uppercase tracking-wide mb-3">This form is for</h2>
+  <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
+    <dt class="text-gray-500">Name</dt>
+    <dd class="font-medium break-words">{firstName} {surname}</dd>
+    <dt class="text-gray-500">Date of birth</dt>
+    <dd class="font-medium">{born}</dd>
+    <dt class="text-gray-500">Age</dt>
+    <dd class="font-medium">{ageOn(dateOfBirth, today)}</dd>
+    <dt class="text-gray-500">Gender</dt>
+    <dd class="font-medium">{gender ?? 'Not given'}</dd>
+  </dl>
+  <p class="text-sm text-gray-500 mt-3">
+    These come from {firstName}'s club membership. If anything is wrong, email
+    <a href="mailto:info@omaghharriers.com" class="underline">info@omaghharriers.com</a>.
+  </p>
+</section>

@@ -209,7 +209,7 @@ Each step lands on its own, tested, behind the WIP flag until step 6.
    - [ ] Committee: approve the privacy notice's new section (P8-1, draft in
      `phase-8-privacy.md`), the log retention (P8-4) and who holds the
      Emergency contacts flag (P8-3); 3 logins hold it today
-   - [ ] The DPIA, drawing on the three reviews
+   - [ ] The DPIA: drafted 30 Nov 2026 in `roadmap/committee/dpia-safeguarding-form.md`, for the committee to complete and sign off
    - [ ] Publish the privacy notice change
    - [ ] Run `clear-safeguarding-test-data.sql` (D8-3), dry run first
    - [ ] Take the WIP flag off the Home banner, the admin row, the Members

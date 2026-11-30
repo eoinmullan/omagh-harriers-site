@@ -604,9 +604,12 @@ one outbox. Migration `0026`.
 ## Safeguarding form (`/members/safeguarding`)
 
 Phase 8's form, one per member under 18, filled in and changed by whoever signs
-in to their account. **The questions are placeholders** until the committee settles the
-real ones, and the banner on Home, the row on a member's admin page and the
-Members tile carry `data-wip`.
+in to their account. **The questions are the club's 2027 Junior Academy
+registration form** (`questions.ts`, version 2, 30 November 2026), with the
+decisions behind them in `roadmap/safeguarding-form.md`. Until go-live,
+after Phase 8's reviews and the DPIA, the banner on Home, the row on a
+member's admin page, the Members tile and the lapsed-forms step carry
+`data-wip`.
 
 - **The questions are data** (`lib/safeguarding/questions.ts`), and the rules
   are in `forms.ts`. The page draws whatever the list holds, and the answers
@@ -625,8 +628,9 @@ Members tile carry `data-wip`.
   one space, so `:placeholder-shown` means empty). The page sends no
   script. Keys are lower case, digits and underscores so they're safe in a
   selector, which a test checks
-- **The form says the child's name.** Titles, intros, labels, hints and
-  statements may say `{name}`, filled in by `sectionsFor`. The child's name,
+- **The form says the child's name and the season.** Titles, intros,
+  labels, hints and statements may say `{name}` and `{season}`, filled in by
+  `sectionsFor`, so the wording needs no change each year. The child's name,
   date of birth, age and gender are shown from their record at the top,
   never asked
 - **A form is for a season** (migration `0037`): the season on sale when it

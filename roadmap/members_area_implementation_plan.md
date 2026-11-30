@@ -840,7 +840,7 @@ open questions below are still to be settled.
 - [x] Rules in `lib/safeguarding/` (a form in, a row or one sentence out), unit tested like everything else
 - [x] Guardians can view and update what they've submitted
 - [x] Emergency contacts shows the form's contact first, then Klubfunder's if it's a different number (`0031`, 28 Nov 2026). The form and its contact are saved in one transaction; a contact from older questions is left out
-- [ ] The real questions, in `lib/safeguarding/questions.ts`: replace the placeholders, raise `QUESTIONS_VERSION`, set `QUESTIONS_ARE_PLACEHOLDERS` to false, point `EMERGENCY_CONTACT` at the real name and number questions, and take the WIP flag off the banner, the admin row, the Members tile and the registrar's warning icon (`wipIsShownHere` in `AttendanceView.tsx`)
+- [~] **Questions in, WIP flag still on (30 Nov 2026).** The real questions, in `lib/safeguarding/questions.ts`: replace the placeholders, raise `QUESTIONS_VERSION`, set `QUESTIONS_ARE_PLACEHOLDERS` to false, point `EMERGENCY_CONTACT` at the real name and number questions, and take the WIP flag off the banner, the admin row, the Members tile and the registrar's warning icon (`wipIsShownHere` in `AttendanceView.tsx`)
 
 ### Storage and access
 

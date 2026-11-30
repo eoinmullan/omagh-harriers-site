@@ -200,7 +200,7 @@ Each step lands on its own, tested, behind the WIP flag until step 6.
    Home reminder, admin filter, registrar shield): a form is for a season;
    last year's counts until the grace date, then the household is asked
    again, and the yearly step deletes it (see *Retention*)
-5. **The real questions** in `questions.ts`, with 2027 wording, `QUESTIONS_VERSION`
+5. **Done (30 Nov 2026).** **The real questions** in `questions.ts`, with 2027 wording, `QUESTIONS_VERSION`
    raised, `QUESTIONS_ARE_PLACEHOLDERS` false, `EMERGENCY_CONTACT` pointed at
    both adults
 6. **Go-live**, after Phase 8's privacy, security and data-integrity reviews
@@ -213,8 +213,9 @@ views logged, and the medical consent question.
 
 ## Open questions for the committee
 
-- **The medical consent wording** above, and who sees a "no photos" answer
-  beyond Emergency contacts (whoever posts to social media?)
+- ~~The medical consent wording~~ Approved 30 Nov 2026, as above
+- **Who sees a "no photos" answer** beyond Emergency contacts (whoever posts
+  to social media?)
 - **When does a year's form lapse?** 1 January, or with membership's grace
   period? When does the next year's form open (December)?
 - **Emails**: are the adults' emails used for anything, or only kept?

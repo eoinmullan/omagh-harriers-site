@@ -208,9 +208,9 @@ function givenText(answers: Answers, key: string | undefined): string | null {
   return typeof value === 'string' && value !== '' ? value : null;
 }
 
-/** The form as one child's household reads it, with {name} filled in throughout. */
-export function sectionsFor(firstName: string, sections: readonly Section[] = SECTIONS): Section[] {
-  const named = (text: string) => text.replaceAll('{name}', firstName);
+/** The form as one child's household reads it, with {name} and {season} filled in throughout. */
+export function sectionsFor(fill: { name: string; season: number }, sections: readonly Section[] = SECTIONS): Section[] {
+  const named = (text: string) => text.replaceAll('{name}', fill.name).replaceAll('{season}', String(fill.season));
   const namedIfGiven = (text: string | undefined) => (text === undefined ? undefined : named(text));
   return sections.map((section) => ({
     ...section,

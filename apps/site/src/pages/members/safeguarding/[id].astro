@@ -37,7 +37,7 @@ const member = id
 const refusal = whyNotThisChild(member, household.id, today);
 if (refusal || !member) return Astro.redirect('/members/safeguarding');
 
-const sections = sectionsFor(member.first_name);
+const sections = sectionsFor({ name: member.first_name, season: seasonOnSale() });
 const questions = sections.flatMap((section) => section.questions);
 
 let error: string | null = null;

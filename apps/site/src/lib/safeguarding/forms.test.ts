@@ -226,7 +226,7 @@ describe('sectionsFor', () => {
   const SECTIONS_WITH_NAMES: Section[] = [
     {
       title: 'About {name}',
-      intro: 'Tell us about {name}.',
+      intro: 'Tell us about {name} for {season}.',
       questions: [
         { key: 'first_aid', kind: 'yes-no', label: 'Can our coaches give {name} basic first aid?', hint: 'If {name} is hurt' },
         { key: 'training', kind: 'agreement', label: 'Taking part', statement: '{name} may train.' },
@@ -234,11 +234,11 @@ describe('sectionsFor', () => {
     },
   ];
 
-  it("puts the child's first name wherever a question asks for it", () => {
-    const [section] = sectionsFor('Aoife', SECTIONS_WITH_NAMES);
+  it("puts the child's first name and the season wherever the form asks for them", () => {
+    const [section] = sectionsFor({ name: 'Aoife', season: 2027 }, SECTIONS_WITH_NAMES);
 
     expect(section.title).toBe('About Aoife');
-    expect(section.intro).toBe('Tell us about Aoife.');
+    expect(section.intro).toBe('Tell us about Aoife for 2027.');
     expect(section.questions[0]).toMatchObject({ label: 'Can our coaches give Aoife basic first aid?', hint: 'If Aoife is hurt' });
     expect(section.questions[1]).toMatchObject({ statement: 'Aoife may train.' });
   });

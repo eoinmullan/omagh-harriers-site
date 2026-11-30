@@ -70,6 +70,13 @@ SELECT id FROM public.emergency_contact_openings
 WHERE member_id IN (SELECT id FROM zz_members)
    OR opened_by IN (SELECT id FROM zz_logins);
 
+-- Admin views of a ZZ member's safeguarding form, or by a ZZ login (0038).
+-- Like the openings, the log has no foreign keys.
+CREATE TEMP TABLE zz_form_views ON COMMIT DROP AS
+SELECT id FROM public.safeguarding_form_views
+WHERE member_id IN (SELECT id FROM zz_members)
+   OR viewed_by IN (SELECT id FROM zz_logins);
+
 -- Safeguarding forms for a ZZ member, or filled in by a ZZ login (0030). A
 -- form holds on to the login that sent it, so these go before the logins.
 CREATE TEMP TABLE zz_forms ON COMMIT DROP AS
@@ -81,7 +88,7 @@ CREATE TEMP TABLE zz_counts ON COMMIT DROP AS
 SELECT format(
   'squads %s, sessions %s, households %s, members %s, guests %s, ledger rows %s, sign-ins %s, '
   'ledger rows on real households %s, logins %s, emergency contact openings %s, '
-  'safeguarding forms %s',
+  'safeguarding forms %s, safeguarding form views %s',
   (SELECT count(*) FROM zz_groups),
   (SELECT count(*) FROM zz_sessions),
   (SELECT count(*) FROM zz_principals),
@@ -92,17 +99,20 @@ SELECT format(
   (SELECT count(*) FROM zz_ledger WHERE principal_id NOT IN (SELECT id FROM zz_principals)),
   (SELECT count(*) FROM zz_logins),
   (SELECT count(*) FROM zz_openings),
-  (SELECT count(*) FROM zz_forms)
+  (SELECT count(*) FROM zz_forms),
+  (SELECT count(*) FROM zz_form_views)
 ) AS removed;
 
 ALTER TABLE public.credit_transactions DISABLE TRIGGER credit_transactions_append_only;
 ALTER TABLE public.attendance DISABLE TRIGGER attendance_keeps_its_money;
 ALTER TABLE public.emergency_contact_openings DISABLE TRIGGER emergency_contact_openings_append_only;
+ALTER TABLE public.safeguarding_form_views DISABLE TRIGGER safeguarding_form_views_append_only;
 
 DELETE FROM public.credit_transactions WHERE id IN (SELECT id FROM zz_ledger);
 -- attendance_aliases go with their rows (ON DELETE CASCADE).
 DELETE FROM public.attendance WHERE id IN (SELECT id FROM zz_attendance);
 DELETE FROM public.emergency_contact_openings WHERE id IN (SELECT id FROM zz_openings);
+DELETE FROM public.safeguarding_form_views WHERE id IN (SELECT id FROM zz_form_views);
 DELETE FROM public.training_sessions WHERE id IN (SELECT id FROM zz_sessions);
 -- member_groups go with their member or squad (ON DELETE CASCADE).
 DELETE FROM public.groups WHERE id IN (SELECT id FROM zz_groups);
@@ -116,6 +126,7 @@ DELETE FROM auth.users WHERE id IN (SELECT auth_user_id FROM zz_logins WHERE aut
 ALTER TABLE public.credit_transactions ENABLE TRIGGER credit_transactions_append_only;
 ALTER TABLE public.attendance ENABLE TRIGGER attendance_keeps_its_money;
 ALTER TABLE public.emergency_contact_openings ENABLE TRIGGER emergency_contact_openings_append_only;
+ALTER TABLE public.safeguarding_form_views ENABLE TRIGGER safeguarding_form_views_append_only;
 
 DO $$
 DECLARE

@@ -2,11 +2,13 @@ import { describeMembers, isJunior } from '../people';
 import { standingOf, type GracePeriods } from '../membership/standing';
 import {
   EMERGENCY_CONTACTS,
+  EMERGENCY_DETAILS,
   QUESTIONS,
   QUESTIONS_VERSION,
   SECTIONS,
   TEXT_ANSWER_MAX,
   type ContactKeys,
+  type EmergencyDetailKeys,
   type Question,
   type Section,
   type Trigger,
@@ -201,6 +203,48 @@ export function emergencyContactsFrom(answers: Answers, which: readonly ContactK
     if (typeof phone !== 'string' || phone === '') return [];
     return [{ name: givenText(answers, keys.nameKey), relationship: givenText(answers, keys.relationshipKey), phone }];
   });
+}
+
+export interface EmergencyDetails {
+  medical: string | null;
+  medication: string | null;
+  support: string | null;
+  firstAidRefused: boolean;
+}
+
+/** What Emergency contacts shows beside the contacts, or null when the form says nothing to know. */
+export function emergencyDetailsFrom(answers: Answers, keys: EmergencyDetailKeys = EMERGENCY_DETAILS): EmergencyDetails | null {
+  const details = {
+    medical: givenText(answers, keys.medicalKey),
+    medication: givenText(answers, keys.medicationKey),
+    support: givenText(answers, keys.supportKey),
+    firstAidRefused: answers[keys.firstAidKey] === false,
+  };
+  const anythingToKnow = details.medical !== null || details.medication !== null || details.support !== null || details.firstAidRefused;
+  return anythingToKnow ? details : null;
+}
+
+export interface AnsweredSection {
+  title: string;
+  rows: { label: string; value: string }[];
+}
+
+/** A form's answers as an admin reads them: each under its question, sections with nothing answered left out. */
+export function answeredSections(sections: readonly Section[], answers: Answers): AnsweredSection[] {
+  return sections
+    .map((section) => ({
+      title: section.title,
+      rows: section.questions
+        .filter((question) => answers[question.key] !== undefined)
+        .map((question) => ({ label: question.label, value: shownAnswer(question, answers[question.key]) })),
+    }))
+    .filter((section) => section.rows.length > 0);
+}
+
+function shownAnswer(question: Question, answer: Answer): string {
+  if (question.kind === 'agreement') return answer === true ? `Agreed: ${question.statement}` : 'Not agreed';
+  if (typeof answer === 'boolean') return answer ? 'Yes' : 'No';
+  return answer;
 }
 
 function givenText(answers: Answers, key: string | undefined): string | null {

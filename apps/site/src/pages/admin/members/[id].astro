@@ -331,6 +331,9 @@ const history = recentAttendance(
           ) : (
             <span class="text-gray-400">None on file</span>
           )}
+          {safeguardingForm && safeguardingForm.questions_version === QUESTIONS_VERSION && (
+            <a slot="action" href={`/admin/members/${member.id}/safeguarding`} class="btn-link text-sm">View answers</a>
+          )}
         </SummaryRow>
       )}
       <SummaryRow label="Membership">

@@ -1,0 +1,86 @@
+---
+import AdminLayout from '../../../../layouts/AdminLayout.astro';
+import Section from '../../../../components/admin/Section.astro';
+import SummaryList from '../../../../components/admin/SummaryList.astro';
+import SummaryRow from '../../../../components/admin/SummaryRow.astro';
+import Flash from '../../../../components/admin/Flash.astro';
+import { createSupabaseAdminClientFromLocals } from '../../../../lib/supabase/admin';
+import { orThrow } from '../../../../lib/supabase/or-throw';
+import { whoIsSignedIn } from '../../../../lib/auth/signed-in';
+import { submittedFormId } from '../../../../lib/http/form-id';
+import { formatClubDate } from '../../../../lib/training/club-time';
+import { answeredSections, sectionsFor, type Answers } from '../../../../lib/safeguarding/forms';
+import { QUESTIONS_VERSION } from '../../../../lib/safeguarding/questions';
+
+// One child's safeguarding form, for an admin checking the club's data is
+// good (Phase 8, 30 November 2026). Every view is recorded in
+// safeguarding_form_views before anything is shown, and if it can't be
+// recorded nothing is: the log is what makes reading a child's medical
+// details accountable. Read with the service role; the middleware has already
+// limited /admin to admins.
+
+const { login } = whoIsSignedIn(Astro.locals);
+const adminClient = createSupabaseAdminClientFromLocals(Astro.locals);
+const id = submittedFormId(Astro.params.id);
+if (!id) return Astro.redirect('/admin/members');
+
+const member = orThrow(await adminClient.from('members').select('id, first_name, surname').eq('id', id).maybeSingle());
+if (!member) return Astro.redirect('/admin/members');
+
+const form = orThrow(await adminClient
+  .from('safeguarding_forms')
+  .select('answers, questions_version, season, updated_at')
+  .eq('member_id', member.id)
+  .maybeSingle());
+
+const answersTheseQuestions = form?.questions_version === QUESTIONS_VERSION;
+let problem: string | null = null;
+
+if (form && answersTheseQuestions) {
+  const { error } = await adminClient
+    .from('safeguarding_form_views')
+    .insert({ id: crypto.randomUUID(), viewed_by: login.id, member_id: member.id });
+  if (error) problem = "This view couldn't be recorded, so the answers aren't shown. Please try again.";
+}
+
+const answered =
+  form && answersTheseQuestions && !problem
+    ? answeredSections(sectionsFor({ name: member.first_name, season: form.season }), form.answers as Answers)
+    : [];
+const name = `${member.first_name} ${member.surname}`;
+---
+
+<AdminLayout
+  section="members"
+  title={`${name}'s safeguarding form`}
+  breadcrumb={[{ label: 'Members', href: '/admin/members' }, { label: name, href: `/admin/members/${member.id}` }, { label: 'Safeguarding form' }]}
+>
+  <h1 class="text-2xl font-bold mb-1">{name}'s safeguarding form</h1>
+
+  <Flash error={problem} />
+
+  {!form ? (
+    <p class="text-gray-600">No safeguarding form on file for {member.first_name}.</p>
+  ) : !answersTheseQuestions ? (
+    <p class="text-gray-600">{member.first_name}'s form answered questions that have since changed, so it isn't shown.</p>
+  ) : (
+    !problem && (
+      <>
+        <p class="text-sm text-gray-500 mb-6">
+          For {form.season} · sent {formatClubDate(form.updated_at)} · Your view of this form is recorded.
+        </p>
+        {answered.map((section) => (
+          <Section title={section.title}>
+            <SummaryList>
+              {section.rows.map((row) => (
+                <SummaryRow label={row.label}>
+                  <span class="whitespace-pre-line break-words">{row.value}</span>
+                </SummaryRow>
+              ))}
+            </SummaryList>
+          </Section>
+        ))}
+      </>
+    )
+  )}
+</AdminLayout>

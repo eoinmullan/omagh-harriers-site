@@ -55,6 +55,7 @@ export const tables: TableMatches = {
   credit_transactions: true,
   emergency_contact_openings: true,
   emergency_contacts: true,
+  emergency_details: true,
   groups: true,
   guests: true,
   logins: true,
@@ -63,6 +64,7 @@ export const tables: TableMatches = {
   membership_seasons: true,
   memberships: true,
   principals: true,
+  safeguarding_form_views: true,
   safeguarding_forms: true,
   training_sessions: true,
 };

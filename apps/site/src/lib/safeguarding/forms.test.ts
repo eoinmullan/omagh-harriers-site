@@ -5,7 +5,9 @@ import {
   formStandingOf,
   formStatusLine,
   formsToDelete,
+  answeredSections,
   emergencyContactsFrom,
+  emergencyDetailsFrom,
   planSafeguardingForm,
   reminderLine,
   revealRules,
@@ -16,6 +18,7 @@ import {
 } from './forms';
 import {
   EMERGENCY_CONTACTS,
+  EMERGENCY_DETAILS,
   QUESTIONS as ACTUAL_QUESTIONS,
   QUESTIONS_VERSION,
   SECTIONS,
@@ -411,6 +414,67 @@ describe('typedFrom', () => {
     const form = { answers: { consent: true }, questions_version: QUESTIONS_VERSION - 1 };
 
     expect(typedFrom(form)).toEqual({});
+  });
+});
+
+describe('emergencyDetailsFrom', () => {
+  const keys = { medicalKey: 'conditions_detail', medicationKey: 'medication_detail', supportKey: 'support', firstAidKey: 'first_aid' };
+
+  it('takes what to know at an incident, and whether first aid was refused', () => {
+    const details = emergencyDetailsFrom(
+      { conditions_detail: 'Asthma', medication_detail: 'Inhaler', support: 'Wears glasses', first_aid: false, photos: false, school: 'St Mary’s' },
+      keys,
+    );
+
+    expect(details).toEqual({ medical: 'Asthma', medication: 'Inhaler', support: 'Wears glasses', firstAidRefused: true });
+  });
+
+  it('gives nothing when there is nothing to know', () => {
+    expect(emergencyDetailsFrom({ first_aid: true, photos: false }, keys)).toBeNull();
+  });
+
+  it('gives a refusal of first aid on its own', () => {
+    expect(emergencyDetailsFrom({ first_aid: false }, keys)).toEqual({ medical: null, medication: null, support: null, firstAidRefused: true });
+  });
+
+  it('points at questions the form really asks', () => {
+    const keys = ACTUAL_QUESTIONS.map((question) => question.key);
+
+    expect(keys).toEqual(expect.arrayContaining(Object.values(EMERGENCY_DETAILS)));
+  });
+});
+
+describe('answeredSections', () => {
+  const sections: Section[] = [
+    {
+      title: 'About Aoife',
+      questions: [
+        { key: 'school', kind: 'line', label: 'School' },
+        { key: 'first_aid', kind: 'yes-no', label: 'First aid?' },
+      ],
+    },
+    {
+      title: 'Medical',
+      questions: [
+        { key: 'conditions', kind: 'yes-no', label: 'Any conditions?' },
+        { key: 'conditions_detail', kind: 'text', label: 'Details', shownAfter: [{ yesTo: 'conditions' }] },
+      ],
+    },
+    { title: 'To take part', questions: [{ key: 'training', kind: 'agreement', label: 'Taking part', statement: 'Aoife may train.' }] },
+  ];
+
+  it('lists each answer under its question, in the form\'s order', () => {
+    const answered = answeredSections(sections, { school: 'St Mary’s PS', first_aid: false, conditions: false, training: true });
+
+    expect(answered).toEqual([
+      { title: 'About Aoife', rows: [{ label: 'School', value: 'St Mary’s PS' }, { label: 'First aid?', value: 'No' }] },
+      { title: 'Medical', rows: [{ label: 'Any conditions?', value: 'No' }] },
+      { title: 'To take part', rows: [{ label: 'Taking part', value: 'Agreed: Aoife may train.' }] },
+    ]);
+  });
+
+  it('leaves out a section with nothing answered in it', () => {
+    expect(answeredSections(sections, { school: 'St Mary’s PS' }).map((section) => section.title)).toEqual(['About Aoife']);
   });
 });
 

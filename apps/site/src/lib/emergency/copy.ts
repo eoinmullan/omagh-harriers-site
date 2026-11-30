@@ -16,12 +16,22 @@ export interface Contact {
   phone: string;
 }
 
+/** What the safeguarding form says to know at an incident (0038). */
+export interface PersonDetails {
+  medical: string | null;
+  medication: string | null;
+  support: string | null;
+  firstAidRefused: boolean;
+}
+
 export interface ContactPerson {
   memberId: string;
   firstName: string;
   surname: string;
   /** Who to call, the safeguarding form's contact first. Empty when nobody is on file. */
   contacts: Contact[];
+  /** Absent when the form says nothing to know, and from copies saved before 0038. */
+  details?: PersonDetails;
 }
 
 export interface SignedInRunner {
@@ -156,10 +166,20 @@ export function upgradeCopy(saved: EmergencyCopy): EmergencyCopy {
   };
 }
 
+export interface StoredDetails {
+  member_id: string;
+  medical: string | null;
+  medication: string | null;
+  support: string | null;
+  first_aid_refused: boolean;
+  questions_version: number;
+}
+
 export interface CopyRows {
   loginId: string;
   members: { id: string; first_name: string; surname: string; is_active: boolean }[];
   contacts: StoredContact[];
+  details: StoredDetails[];
   sessions: { id: string; starts_at: string; is_cancelled: boolean; group: { name: string } | null }[];
   attendance: {
     session_id: string;
@@ -179,15 +199,25 @@ export function assembleCopy(rows: CopyRows): EmergencyCopy {
     contactsByMember.set(contact.member_id, [...(contactsByMember.get(contact.member_id) ?? []), contact]);
   }
   const memberById = new Map(rows.members.map((member) => [member.id, member]));
+  // Like a form's contacts, its details are shown only while it answers today's questions.
+  const detailsByMember = new Map(
+    rows.details.filter((row) => row.questions_version === QUESTIONS_VERSION).map((row) => [row.member_id, row]),
+  );
 
   const people = rows.members
     .filter((member) => member.is_active)
-    .map((member) => ({
-      memberId: member.id,
-      firstName: member.first_name,
-      surname: member.surname,
-      contacts: whoToCall(contactsByMember.get(member.id) ?? []),
-    }));
+    .map((member): ContactPerson => {
+      const details = detailsByMember.get(member.id);
+      return {
+        memberId: member.id,
+        firstName: member.first_name,
+        surname: member.surname,
+        contacts: whoToCall(contactsByMember.get(member.id) ?? []),
+        ...(details
+          ? { details: { medical: details.medical, medication: details.medication, support: details.support, firstAidRefused: details.first_aid_refused } }
+          : {}),
+      };
+    });
 
   const sessions = rows.sessions.map((session) => ({
     id: session.id,

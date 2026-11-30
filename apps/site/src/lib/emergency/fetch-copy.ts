@@ -11,7 +11,7 @@ import { assembleCopy, type EmergencyCopy } from './copy';
 export async function fetchCopy(supabase: SupabaseClient<Database>, authUserId: string): Promise<EmergencyCopy> {
   const today = clubDayWindow();
 
-  const [login, members, contacts, sessions] = await Promise.all([
+  const [login, members, contacts, details, sessions] = await Promise.all([
     supabase.from('logins').select('id').eq('auth_user_id', authUserId).single(),
     everyRow((from, to) => supabase.from('members').select('id, first_name, surname, is_active').order('id').range(from, to)),
     everyRow((from, to) =>
@@ -21,6 +21,13 @@ export async function fetchCopy(supabase: SupabaseClient<Database>, authUserId: 
         .order('member_id')
         .order('source')
         .order('position')
+        .range(from, to),
+    ),
+    everyRow((from, to) =>
+      supabase
+        .from('emergency_details')
+        .select('member_id, medical, medication, support, first_aid_refused, questions_version')
+        .order('member_id')
         .range(from, to),
     ),
     supabase
@@ -46,6 +53,7 @@ export async function fetchCopy(supabase: SupabaseClient<Database>, authUserId: 
     loginId: login.data.id,
     members,
     contacts,
+    details,
     sessions: sessions.data ?? [],
     attendance: attendance.data ?? [],
   });

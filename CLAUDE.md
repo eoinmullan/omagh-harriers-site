@@ -581,6 +581,15 @@ one outbox. Migration `0026`.
   the questions' version and is left out once the questions change, as the
   form is. A phone's copy saved before `0031` held one contact per person, and
   `upgradeCopy` reads it rather than throwing it away
+- **What to know at an incident is shown with the contacts** (migration
+  `0038`): medical conditions, medication and support needs from the
+  safeguarding form under the contacts, and a red **No consent for first
+  aid** above them when the parent said no. Copied into `emergency_details`
+  when the form is saved (`emergencyDetailsFrom`, keys in
+  `EMERGENCY_DETAILS`), so a flag holder reads those columns and nothing
+  else of the form. A "no" to photos is left out on purpose: it isn't for an
+  incident, and it's more common than a no to first aid, so it would be
+  noise. Left out, like a form contact, once the questions change
 - **Every opening is recorded**, in `emergency_contact_openings`: who, which
   member, when. It's queued (`emergency_opening` in `queue.ts`) so an opening
   with no signal lands later, keyed on an id minted at the tap. The table is
@@ -669,8 +678,13 @@ member's admin page, the Members tile and the lapsed-forms step carry
 - **The form names its emergency contacts** (`EMERGENCY_CONTACTS` in
   `questions.ts`, at most two), which Emergency contacts shows first. See *Emergency
   contacts*
-- **Admin shows whether a form is on file, not what it says.** Who may read
-  the answers is one of Phase 8's open questions
+- **An admin can read a form, and every view is recorded** (30 November
+  2026, migration `0038`). A member's page says whether a form is on file;
+  **View answers** opens `/admin/members/[id]/safeguarding`, which writes to
+  `safeguarding_form_views` before it shows anything and shows nothing if
+  it can't. The log is append-only with no foreign keys and nothing reads it
+  through the API, like `emergency_contact_openings`. `answeredSections`
+  lays the answers out under their questions
 
 ## The paper fallback
 

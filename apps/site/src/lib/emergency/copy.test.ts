@@ -111,6 +111,7 @@ describe('assembleCopy', () => {
       { id: 'm-3', first_name: 'Old', surname: 'Timer', is_active: false },
     ],
     contacts: [klubfunder({ member_id: 'm-1', contact_name: 'Roisin McCullagh', contact_phone: '07700 900123' })],
+    details: [],
     sessions: [{ id: 's-1', starts_at: '2026-11-28T18:45:00Z', is_cancelled: false, group: { name: 'Juniors' } }],
     attendance: [
       { session_id: 's-1', member_id: 'm-1', guest: null },
@@ -126,6 +127,26 @@ describe('assembleCopy', () => {
       { memberId: 'm-1', firstName: 'Hannah', surname: 'McCullagh', contacts: [{ name: 'Roisin McCullagh', phone: '07700 900123' }] },
       { memberId: 'm-2', firstName: 'Jack', surname: 'Kelly', contacts: [] },
     ]);
+  });
+
+  it("adds what the safeguarding form says to know at an incident, for those it says anything about", () => {
+    const details = [
+      { member_id: 'm-1', medical: 'Asthma, inhaler in her bag', medication: null, support: null, first_aid_refused: true, questions_version: QUESTIONS_VERSION },
+    ];
+
+    const copy = assembleCopy({ ...rows, details });
+
+    expect(copy.people[0]).toMatchObject({
+      memberId: 'm-1',
+      details: { medical: 'Asthma, inhaler in her bag', medication: null, support: null, firstAidRefused: true },
+    });
+    expect(copy.people[1]).not.toHaveProperty('details');
+  });
+
+  it('leaves out details from a form that answered older questions', () => {
+    const details = [{ member_id: 'm-1', medical: 'Asthma', medication: null, support: null, first_aid_refused: false, questions_version: QUESTIONS_VERSION - 1 }];
+
+    expect(assembleCopy({ ...rows, details }).people[0]).not.toHaveProperty('details');
   });
 
   it("lists everyone signed in to a session, guests and lapsed members included, by surname", () => {

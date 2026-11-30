@@ -323,6 +323,37 @@ export type EmergencyContactInsert = {
   updated_at?: string;
 };
 
+// Migration 0038. What to know about a child at an incident, copied from the
+// safeguarding form, readable only by Emergency contacts flag holders.
+export type EmergencyDetailsRow = {
+  member_id: string;
+  medical: string | null;
+  medication: string | null;
+  support: string | null;
+  first_aid_refused: boolean;
+  questions_version: number;
+  updated_at: string;
+};
+
+export type EmergencyDetailsInsert = {
+  member_id: string;
+  medical?: string | null;
+  medication?: string | null;
+  support?: string | null;
+  first_aid_refused?: boolean;
+  questions_version: number;
+  updated_at?: string;
+};
+
+// Migration 0038. Every admin view of a safeguarding form. Append-only,
+// written by the service role, readable by nobody through the API.
+export type SafeguardingFormViewInsert = {
+  id: string;
+  viewed_by: string;
+  member_id: string;
+  viewed_at?: string;
+};
+
 // Migration 0026. Append-only, and readable by nobody through the API.
 export type EmergencyContactOpeningRow = {
   id: string;
@@ -640,6 +671,25 @@ export type Database = {
         Update: Record<string, never>;
         Relationships: [];
       };
+      emergency_details: {
+        Row: EmergencyDetailsRow;
+        Insert: EmergencyDetailsInsert;
+        Update: Partial<EmergencyDetailsInsert>;
+        Relationships: [
+          {
+            foreignKeyName: 'emergency_details_member_id_fkey';
+            columns: ['member_id'];
+            referencedRelation: 'members';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      safeguarding_form_views: {
+        Row: Required<SafeguardingFormViewInsert>;
+        Insert: SafeguardingFormViewInsert;
+        Update: Record<string, never>;
+        Relationships: [];
+      };
       // Migration 0019. Written and read only inside the sign-in RPCs; listed
       // so the tables here match the database (types-match-schema.ts).
       attendance_aliases: {
@@ -707,6 +757,8 @@ export type Database = {
           p_submitted_by: string;
           // Migration 0036: the form's contacts in order, at most two.
           p_contacts: { name: string | null; relationship: string | null; phone: string }[];
+          // Migration 0038: what to know at an incident, or null for nothing.
+          p_details: { medical: string | null; medication: string | null; support: string | null; firstAidRefused: boolean } | null;
         };
         Returns: undefined;
       };

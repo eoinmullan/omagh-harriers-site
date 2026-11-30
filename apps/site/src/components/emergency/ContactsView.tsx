@@ -8,6 +8,7 @@ import {
   type Contact,
   type ContactPerson,
   type EmergencyCopy,
+  type PersonDetails,
   type SessionToday,
   type SignedInRunner,
 } from '../../lib/emergency/copy';
@@ -328,10 +329,12 @@ function PersonScreen({
   }, [runner.memberId]);
 
   const contacts = person?.contacts ?? [];
+  const details = person?.details;
 
   return (
     <Screen logo={logo}>
       <BackHeader onBack={onBack} title={name} />
+      {details?.firstAidRefused && <FirstAidRefused firstName={runner.firstName} />}
       {!runner.memberId ? (
         <Note>{name} is a guest. Guests don't have an emergency contact on file.</Note>
       ) : contacts.length === 0 ? (
@@ -343,7 +346,38 @@ function PersonScreen({
           ))}
         </div>
       )}
+      {details && <MedicalDetails details={details} />}
     </Screen>
+  );
+}
+
+/** First, above the contacts: the one answer somebody must know before they help. */
+function FirstAidRefused({ firstName }: { firstName: string }) {
+  return (
+    <section aria-label="First aid" className="rounded-xl border-2 border-red-500 bg-red-950 px-4 py-3">
+      <p className="text-lg font-bold text-red-100">No consent for first aid</p>
+      <p className="mt-1 text-base text-red-200">{firstName}'s parent or guardian said no to basic first aid on the safeguarding form.</p>
+    </section>
+  );
+}
+
+/** From the safeguarding form, under the contacts so the Call buttons stay in reach. */
+function MedicalDetails({ details }: { details: PersonDetails }) {
+  const shown = [
+    { heading: 'Medical conditions, allergies or injuries', text: details.medical },
+    { heading: 'Medication', text: details.medication },
+    { heading: 'Other support', text: details.support },
+  ].filter((item): item is { heading: string; text: string } => item.text !== null);
+  if (shown.length === 0) return null;
+  return (
+    <section aria-label="From the safeguarding form" className="flex flex-col gap-4 border-t border-neutral-800 pt-6">
+      {shown.map((item) => (
+        <div key={item.heading}>
+          <p className="text-sm font-semibold tracking-wider text-neutral-400 uppercase">{item.heading}</p>
+          <p className="mt-1 text-lg whitespace-pre-line text-white">{item.text}</p>
+        </div>
+      ))}
+    </section>
   );
 }
 

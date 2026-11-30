@@ -64,6 +64,28 @@ export const EMERGENCY_CONTACTS: readonly ContactKeys[] = [
   { nameKey: 'adult_2_name', relationshipKey: 'adult_2_relationship', phoneKey: 'adult_2_phone' },
 ];
 
+/** The answers that say what to know about a child at an incident. */
+export interface EmergencyDetailKeys {
+  medicalKey: string;
+  medicationKey: string;
+  supportKey: string;
+  /** A Yes/No question: No means the parent didn't consent to basic first aid. */
+  firstAidKey: string;
+}
+
+/**
+ * What Emergency contacts shows a flag holder beside the contacts: medical
+ * conditions, medication, support needs, and a No to first aid. Copied when
+ * the form is saved (0038). Nothing else on the form reaches their phone:
+ * not the adults' emails, the school or the answer about photos.
+ */
+export const EMERGENCY_DETAILS: EmergencyDetailKeys = {
+  medicalKey: 'medical_conditions_detail',
+  medicationKey: 'medication_detail',
+  supportKey: 'support',
+  firstAidKey: 'first_aid',
+};
+
 const POLICIES = { text: 'Read the policies', href: '/policies/safeguarding-digital-media' };
 
 const SCHOOL_YEARS = ['P3', 'P4', 'P5', 'P6', 'P7', 'Year 8', 'Year 9', 'Year 10', 'Year 11', 'Year 12', 'Post-16 / 6th Form'];

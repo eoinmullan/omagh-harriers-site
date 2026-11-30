@@ -256,6 +256,44 @@ export type Database = {
           },
         ]
       }
+      emergency_details: {
+        Row: {
+          first_aid_refused: boolean
+          medical: string | null
+          medication: string | null
+          member_id: string
+          questions_version: number
+          support: string | null
+          updated_at: string
+        }
+        Insert: {
+          first_aid_refused?: boolean
+          medical?: string | null
+          medication?: string | null
+          member_id: string
+          questions_version: number
+          support?: string | null
+          updated_at?: string
+        }
+        Update: {
+          first_aid_refused?: boolean
+          medical?: string | null
+          medication?: string | null
+          member_id?: string
+          questions_version?: number
+          support?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "emergency_details_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: true
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       groups: {
         Row: {
           created_at: string
@@ -585,6 +623,27 @@ export type Database = {
         }
         Relationships: []
       }
+      safeguarding_form_views: {
+        Row: {
+          id: string
+          member_id: string
+          viewed_at: string
+          viewed_by: string
+        }
+        Insert: {
+          id: string
+          member_id: string
+          viewed_at?: string
+          viewed_by: string
+        }
+        Update: {
+          id?: string
+          member_id?: string
+          viewed_at?: string
+          viewed_by?: string
+        }
+        Relationships: []
+      }
       safeguarding_forms: {
         Row: {
           answers: Json
@@ -743,6 +802,7 @@ export type Database = {
         Args: {
           p_answers: Json
           p_contacts: Json
+          p_details: Json
           p_member_id: string
           p_questions_version: number
           p_season: number

@@ -207,9 +207,10 @@ Each step lands on its own, tested, behind the WIP flag until step 6.
    and the DPIA (medical details are special category data): take the WIP
    flag off the banner, admin row, Members tile and registrar shield
 
-Added by the decisions above: medical answers in Emergency contacts (the
-phone copy and a member's screen), an admin view of a child's answers with
-views logged, and the medical consent question.
+Added by the decisions above, **built 30 Nov 2026** (migration `0038`):
+medical answers and a No to first aid in Emergency contacts (photos left
+out: not for an incident, and a common no would be noise), an admin view of
+a child's answers with every view logged, and the medical consent question.
 
 ## Open questions for the committee
 

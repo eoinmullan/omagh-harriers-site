@@ -10,7 +10,7 @@ import { whoIsSignedIn } from '../../../lib/auth/signed-in';
 import { redirectAfterPost } from '../../../lib/http/after-post';
 import { submittedFormId } from '../../../lib/http/form-id';
 import { ageOn } from '../../../lib/people';
-import { emergencyContactsFrom, planSafeguardingForm, revealRules, sectionsFor, typedFrom, whyNotThisChild } from '../../../lib/safeguarding/forms';
+import { emergencyContactsFrom, emergencyDetailsFrom, planSafeguardingForm, revealRules, sectionsFor, typedFrom, whyNotThisChild } from '../../../lib/safeguarding/forms';
 import { QUESTIONS_VERSION } from '../../../lib/safeguarding/questions';
 import { seasonOnSale } from '../../../lib/membership/seasons';
 
@@ -52,7 +52,7 @@ if (Astro.request.method === 'POST') {
     error = plan.problem;
     typed = Object.fromEntries(questions.map((question) => [question.key, field(question.key)]));
   } else {
-    // The form and the emergency contacts it gives are saved together (0036).
+    // The form, its emergency contacts and what to know at an incident are saved together (0038).
     const { error: e } = await adminClient.rpc('save_safeguarding_form', {
       p_member_id: member.id,
       p_answers: plan.answers,
@@ -60,6 +60,7 @@ if (Astro.request.method === 'POST') {
       p_season: seasonOnSale(),
       p_submitted_by: login.id,
       p_contacts: emergencyContactsFrom(plan.answers),
+      p_details: emergencyDetailsFrom(plan.answers),
     });
     if (e) error = "The form couldn't be saved just now. Please try again.";
     else return redirectAfterPost(Astro, `${member.first_name}'s form is saved. Thank you.`, '/members/safeguarding');

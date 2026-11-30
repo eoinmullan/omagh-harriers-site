@@ -21,6 +21,12 @@ interface AnyQuestion {
   hint?: string;
   /** Asked only when one of these is met. Each names a question asked earlier. */
   shownAfter?: readonly Trigger[];
+  /**
+   * Not filled in from last season's form: a consent must be given afresh,
+   * never pre-ticked, and some answers change every year. Agreements always
+   * are, without saying so.
+   */
+  freshEachSeason?: boolean;
 }
 
 export type Question =
@@ -116,7 +122,7 @@ export const SECTIONS: readonly Section[] = [
       '{name} also needs to be a registered, paid-up club member on Klubfunder.',
     questions: [
       { key: 'school', kind: 'line', label: 'School' },
-      { key: 'school_year', kind: 'choice', label: 'Current school year', options: SCHOOL_YEARS },
+      { key: 'school_year', kind: 'choice', label: 'Current school year', options: SCHOOL_YEARS, freshEachSeason: true },
     ],
   },
   {
@@ -186,8 +192,13 @@ export const SECTIONS: readonly Section[] = [
     title: 'Your choices',
     intro: 'Either answer is fine. {name} can train whichever you choose.',
     questions: [
-      { key: 'first_aid', kind: 'yes-no', label: "Can our coaches and helpers give {name} basic first aid if it's needed?" },
-      { key: 'photos', kind: 'yes-no', label: "Can photos and videos of {name} be taken for the club's promotion and social media?" },
+      { key: 'first_aid', kind: 'yes-no', label: "Can our coaches and helpers give {name} basic first aid if it's needed?", freshEachSeason: true },
+      {
+        key: 'photos',
+        kind: 'yes-no',
+        label: "Can photos and videos of {name} be taken for the club's promotion and social media?",
+        freshEachSeason: true,
+      },
     ],
   },
 ];

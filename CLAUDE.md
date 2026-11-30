@@ -647,12 +647,16 @@ member's admin page, the Members tile and the lapsed-forms step carry
   membership lapse on the same day (`formStandingOf`): *current* for the
   season on sale, *due* for last season's while it still counts (Home asks
   for the new one, the registrar isn't warned), *missing* otherwise. Last
-  season's answers fill in the new form, so renewing is a check. The
+  season's answers fill in the new form, so renewing is mostly a check,
+  except every agreement and any question marked `freshEachSeason` (the
+  school year, first aid, photos): a pre-ticked consent isn't consent
+  (Phase 8 review, D8-1). The
   registrar's check is the same rule in SQL, `season_still_counts`, and the
   two must agree
 - **A lapsed season's forms are deleted at a yearly step**, a button on
   `/admin/membership` (`formsToDelete`, `delete_safeguarding_forms`), with
-  the emergency contacts they gave. A nightly job wasn't realistic, so it's
+  the emergency contacts and details they gave. The function itself
+  refuses a form whose season still counts, whatever it's asked (`0039`). A nightly job wasn't realistic, so it's
   in `OPERATIONS.md`'s once-a-year list. A form whose season still counts is
   kept even after the questions change: filling it in again replaces it
 - **Changing the questions means raising `QUESTIONS_VERSION`.** A form
@@ -688,7 +692,8 @@ member's admin page, the Members tile and the lapsed-forms step carry
   2026, migration `0038`). A member's page says whether a form is on file;
   **View answers** opens `/admin/members/[id]/safeguarding`, which writes to
   `safeguarding_form_views` before it shows anything and shows nothing if
-  it can't. The log is append-only with no foreign keys and nothing reads it
+  it can't. It and the parent's form page send `Cache-Control: no-store`
+  (S8-1). The log is append-only with no foreign keys and nothing reads it
   through the API, like `emergency_contact_openings`. `answeredSections`
   lays the answers out under their questions
 

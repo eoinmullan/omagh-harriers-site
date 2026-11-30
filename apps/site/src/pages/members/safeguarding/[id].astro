@@ -37,6 +37,10 @@ const member = id
 const refusal = whyNotThisChild(member, household.id, today);
 if (refusal || !member) return Astro.redirect('/members/safeguarding');
 
+// The page holds a child's medical answers: never kept by the browser, so
+// back after signing out on a shared computer doesn't show them (S8-1).
+Astro.response.headers.set('Cache-Control', 'no-store');
+
 const sections = sectionsFor({ name: member.first_name, season: seasonOnSale() });
 const questions = sections.flatMap((section) => section.questions);
 
@@ -69,11 +73,11 @@ if (Astro.request.method === 'POST') {
 
 const onFile = orThrow(await adminClient
   .from('safeguarding_forms')
-  .select('answers, questions_version')
+  .select('answers, questions_version, season')
   .eq('member_id', member.id)
   .maybeSingle());
 
-const shown = typed ?? typedFrom(onFile);
+const shown = typed ?? typedFrom(onFile, seasonOnSale());
 ---
 
 <Layout title={`${member.first_name}'s safeguarding form — Omagh Harriers AC`}>

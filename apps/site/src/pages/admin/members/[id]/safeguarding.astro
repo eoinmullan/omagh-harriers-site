@@ -33,6 +33,9 @@ const form = orThrow(await adminClient
   .eq('member_id', member.id)
   .maybeSingle());
 
+// A child's medical answers: never kept by the browser (S8-1).
+Astro.response.headers.set('Cache-Control', 'no-store');
+
 const answersTheseQuestions = form?.questions_version === QUESTIONS_VERSION;
 let problem: string | null = null;
 

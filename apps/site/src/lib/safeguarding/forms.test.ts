@@ -404,16 +404,38 @@ describe('whyNotThisChild', () => {
 });
 
 describe('typedFrom', () => {
-  it('fills the boxes from the answers on file', () => {
-    const form = { answers: { consent: false, email: 'parent@example.com' }, questions_version: QUESTIONS_VERSION };
+  const questions: Question[] = [
+    { key: 'email', kind: 'email', label: 'Email' },
+    { key: 'school_year', kind: 'choice', label: 'School year', options: ['P6', 'P7'], freshEachSeason: true },
+    { key: 'photos', kind: 'yes-no', label: 'Photos?', freshEachSeason: true },
+    { key: 'training', kind: 'agreement', label: 'Taking part', statement: 'Aoife may train.' },
+  ];
+  const answers = { email: 'parent@example.com', school_year: 'P6', photos: true, training: true };
 
-    expect(typedFrom(form)).toEqual({ consent: 'no', email: 'parent@example.com' });
+  it("fills the boxes from this season's form, as it was sent", () => {
+    const form = { answers, questions_version: QUESTIONS_VERSION, season: 2027 };
+
+    expect(typedFrom(form, 2027, questions)).toEqual({ email: 'parent@example.com', school_year: 'P6', photos: 'yes', training: 'yes' });
+  });
+
+  it("fills last season's answers in, but asks the consents and the school year again", () => {
+    const form = { answers, questions_version: QUESTIONS_VERSION, season: 2026 };
+
+    expect(typedFrom(form, 2027, questions)).toEqual({ email: 'parent@example.com' });
   });
 
   it('starts blank when the answers were to older questions', () => {
-    const form = { answers: { consent: true }, questions_version: QUESTIONS_VERSION - 1 };
+    const form = { answers, questions_version: QUESTIONS_VERSION - 1, season: 2027 };
 
-    expect(typedFrom(form)).toEqual({});
+    expect(typedFrom(form, 2027, questions)).toEqual({});
+  });
+});
+
+describe('the questions asked again each season', () => {
+  it('include every consent and the school year', () => {
+    const fresh = ACTUAL_QUESTIONS.filter((question) => question.kind === 'agreement' || question.freshEachSeason).map((question) => question.key);
+
+    expect(fresh).toEqual(expect.arrayContaining(['school_year', 'medical_consent', 'training', 'keeping_details_up_to_date', 'first_aid', 'photos']));
   });
 });
 

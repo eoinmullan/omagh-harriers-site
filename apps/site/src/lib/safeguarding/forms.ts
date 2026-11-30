@@ -179,14 +179,25 @@ function looksLikeAPhoneNumber(typed: string): boolean {
   return digits >= 7 && digits <= 15;
 }
 
-/** What to show in each box: the answers on file, if they answer today's questions. Last season's fill in this season's, so renewing is a check. */
-export function typedFrom(form: { answers: unknown; questions_version: number } | null | undefined): Record<string, string> {
+/**
+ * What to show in each box: the answers on file, if they answer today's
+ * questions. Last season's fill in this season's, so renewing is mostly a
+ * check, except the consents and anything else asked afresh each season
+ * (Phase 8 review, D8-1): a pre-ticked consent isn't consent.
+ */
+export function typedFrom(
+  form: { answers: unknown; questions_version: number; season: number } | null | undefined,
+  onSale: number,
+  questions: readonly Question[] = QUESTIONS,
+): Record<string, string> {
   if (!form || form.questions_version !== QUESTIONS_VERSION || typeof form.answers !== 'object' || form.answers === null) return {};
+  const askedAgain = new Set(
+    form.season < onSale ? questions.filter((question) => question.kind === 'agreement' || question.freshEachSeason).map((question) => question.key) : [],
+  );
   return Object.fromEntries(
-    Object.entries(form.answers as Record<string, unknown>).map(([key, value]) => [
-      key,
-      value === true ? 'yes' : value === false ? 'no' : String(value),
-    ]),
+    Object.entries(form.answers as Record<string, unknown>)
+      .filter(([key]) => !askedAgain.has(key))
+      .map(([key, value]) => [key, value === true ? 'yes' : value === false ? 'no' : String(value)]),
   );
 }
 

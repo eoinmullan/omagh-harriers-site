@@ -78,7 +78,7 @@ export async function applyEmergencyContactPlan(
   if (plan.set.length > 0) {
     const { error } = await supabase
       .from('emergency_contacts')
-      .upsert(plan.set.map((contact) => ({ ...contact, source: 'klubfunder' as const })), { onConflict: 'member_id,source' });
+      .upsert(plan.set.map((contact) => ({ ...contact, source: 'klubfunder' as const, position: 1 })), { onConflict: 'member_id,source,position' });
     if (error) errors.push(`Setting emergency contacts failed: ${error.message}`);
   }
   if (plan.clear.length > 0) {

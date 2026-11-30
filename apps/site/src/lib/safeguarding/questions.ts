@@ -42,12 +42,20 @@ export const QUESTIONS_ARE_PLACEHOLDERS = true;
 
 export const TEXT_ANSWER_MAX = 1000;
 
+/** The answers that make up one emergency contact. */
+export interface ContactKeys {
+  nameKey?: string;
+  relationshipKey?: string;
+  phoneKey: string;
+}
+
 /**
- * Which answers are the member's emergency contact. Emergency contacts shows
- * it first, before Klubfunder's. The placeholders ask no name, so a contact
- * from them shows as "Name not given".
+ * The emergency contacts the form gives, in the order to try them. Emergency
+ * contacts shows them first, before Klubfunder's. The placeholders ask no
+ * name, so a contact from them shows as "Name not given". Two at most: the
+ * table keeps a form contact's position as 1 or 2 (0036).
  */
-export const EMERGENCY_CONTACT: { nameKey?: string; phoneKey: string } = { phoneKey: 'example_phone' };
+export const EMERGENCY_CONTACTS: readonly ContactKeys[] = [{ phoneKey: 'example_phone' }];
 
 export const SECTIONS: readonly Section[] = [
   {

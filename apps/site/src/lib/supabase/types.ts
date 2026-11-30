@@ -303,7 +303,9 @@ export type EmergencyContactSource = 'klubfunder' | 'form';
 
 export type EmergencyContactRow = {
   member_id: string;
+  position: number;
   contact_name: string | null;
+  contact_relationship: string | null;
   contact_phone: string;
   source: EmergencyContactSource;
   questions_version: number | null;
@@ -312,7 +314,9 @@ export type EmergencyContactRow = {
 
 export type EmergencyContactInsert = {
   member_id: string;
+  position?: number;
   contact_name?: string | null;
+  contact_relationship?: string | null;
   contact_phone: string;
   source?: EmergencyContactSource;
   questions_version?: number | null;
@@ -684,8 +688,8 @@ export type Database = {
           p_answers: Record<string, string | boolean>;
           p_questions_version: number;
           p_submitted_by: string;
-          p_contact_name: string | null;
-          p_contact_phone: string | null;
+          // Migration 0036: the form's contacts in order, at most two.
+          p_contacts: { name: string | null; relationship: string | null; phone: string }[];
         };
         Returns: undefined;
       };

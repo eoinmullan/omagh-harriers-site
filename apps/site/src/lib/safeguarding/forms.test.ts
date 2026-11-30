@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   childrenWithNoForm,
-  emergencyContactFrom,
+  emergencyContactsFrom,
   isOnFile,
   planSafeguardingForm,
   reminderLine,
@@ -12,7 +12,7 @@ import {
   type FormOnFile,
 } from './forms';
 import {
-  EMERGENCY_CONTACT,
+  EMERGENCY_CONTACTS,
   QUESTIONS as ACTUAL_QUESTIONS,
   QUESTIONS_VERSION,
   SECTIONS,
@@ -350,27 +350,48 @@ describe('typedFrom', () => {
   });
 });
 
-describe('emergencyContactFrom', () => {
-  const which = { nameKey: 'contact_name', phoneKey: 'contact_phone' };
+describe('emergencyContactsFrom', () => {
+  const which = [
+    { nameKey: 'adult_1_name', relationshipKey: 'adult_1_relationship', phoneKey: 'adult_1_phone' },
+    { nameKey: 'adult_2_name', relationshipKey: 'adult_2_relationship', phoneKey: 'adult_2_phone' },
+  ];
 
-  it('takes the contact from the answers that hold it', () => {
-    const contact = emergencyContactFrom({ contact_name: 'Mary Kelly', contact_phone: '07700 900123', consent: true }, which);
+  it('takes each adult the form names, in order', () => {
+    const contacts = emergencyContactsFrom(
+      {
+        adult_1_name: 'Mary Kelly',
+        adult_1_relationship: 'Mother',
+        adult_1_phone: '07700 900123',
+        adult_2_name: 'Sean Kelly',
+        adult_2_relationship: 'Father',
+        adult_2_phone: '07700 900456',
+      },
+      which,
+    );
 
-    expect(contact).toEqual({ name: 'Mary Kelly', phone: '07700 900123' });
+    expect(contacts).toEqual([
+      { name: 'Mary Kelly', relationship: 'Mother', phone: '07700 900123' },
+      { name: 'Sean Kelly', relationship: 'Father', phone: '07700 900456' },
+    ]);
   });
 
-  it('gives a number with no name when the name was left out', () => {
-    expect(emergencyContactFrom({ contact_phone: '07700 900123' }, which)).toEqual({ name: null, phone: '07700 900123' });
+  it('gives a number with no name or relationship when those were left out', () => {
+    expect(emergencyContactsFrom({ adult_1_phone: '07700 900123' }, which)).toEqual([{ name: null, relationship: null, phone: '07700 900123' }]);
   });
 
-  it('gives no contact without a number', () => {
-    expect(emergencyContactFrom({ contact_name: 'Mary Kelly' }, which)).toBeNull();
+  it('leaves out an adult with no number', () => {
+    expect(emergencyContactsFrom({ adult_1_name: 'Mary Kelly', adult_2_phone: '07700 900456' }, which)).toEqual([
+      { name: null, relationship: null, phone: '07700 900456' },
+    ]);
   });
 
   it('points at questions the form really asks', () => {
     const keys = ACTUAL_QUESTIONS.map((question) => question.key);
 
-    expect(keys).toContain(EMERGENCY_CONTACT.phoneKey);
-    if (EMERGENCY_CONTACT.nameKey) expect(keys).toContain(EMERGENCY_CONTACT.nameKey);
+    for (const contact of EMERGENCY_CONTACTS) {
+      expect(keys).toContain(contact.phoneKey);
+      if (contact.nameKey) expect(keys).toContain(contact.nameKey);
+      if (contact.relationshipKey) expect(keys).toContain(contact.relationshipKey);
+    }
   });
 });

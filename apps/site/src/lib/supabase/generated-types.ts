@@ -219,7 +219,9 @@ export type Database = {
         Row: {
           contact_name: string | null
           contact_phone: string
+          contact_relationship: string | null
           member_id: string
+          position: number
           questions_version: number | null
           source: string
           updated_at: string
@@ -227,7 +229,9 @@ export type Database = {
         Insert: {
           contact_name?: string | null
           contact_phone: string
+          contact_relationship?: string | null
           member_id: string
+          position?: number
           questions_version?: number | null
           source?: string
           updated_at?: string
@@ -235,7 +239,9 @@ export type Database = {
         Update: {
           contact_name?: string | null
           contact_phone?: string
+          contact_relationship?: string | null
           member_id?: string
+          position?: number
           questions_version?: number | null
           source?: string
           updated_at?: string
@@ -729,8 +735,7 @@ export type Database = {
       save_safeguarding_form: {
         Args: {
           p_answers: Json
-          p_contact_name: string
-          p_contact_phone: string
+          p_contacts: Json
           p_member_id: string
           p_questions_version: number
           p_submitted_by: string

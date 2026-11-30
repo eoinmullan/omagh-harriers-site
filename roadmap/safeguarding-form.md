@@ -191,7 +191,7 @@ Each step lands on its own, tested, behind the WIP flag until step 6.
 2. **Done (30 Nov 2026).** **Page rendering** (`members/safeguarding/[id].astro`): sections, a select
    or radios for school year, conditional reveal, the declaration with links
    to the policies, the member's details read-only. Checked at 375 × 812
-3. **Two contacts** (migration `0036`, `save_safeguarding_form`,
+3. **Done (30 Nov 2026), `0036` applied.** **Two contacts** (migration `0036`, `save_safeguarding_form`,
    `lib/emergency/copy.ts`, `lib/sync/emergency-contacts.ts`): both form
    adults stored with name, relationship and phone; Emergency contacts shows
    adult 1, adult 2, then Klubfunder's unless it repeats a number. Phone copy

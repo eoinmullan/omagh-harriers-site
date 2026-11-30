@@ -11,6 +11,8 @@ import type { EmergencyContactSource } from '../supabase/types';
 
 export interface Contact {
   name: string | null;
+  /** How they're related to the child, when the safeguarding form says. Absent from copies saved before 0036. */
+  relationship?: string;
   phone: string;
 }
 
@@ -88,7 +90,10 @@ export function telHref(phone: string): string | undefined {
 export interface StoredContact {
   member_id: string;
   source: EmergencyContactSource;
+  /** 1 or 2 for the form's adults, in the form's order; always 1 for Klubfunder's (0036). */
+  position: number;
   contact_name: string | null;
+  contact_relationship: string | null;
   contact_phone: string;
   questions_version: number | null;
 }
@@ -103,17 +108,22 @@ export function isShownContact(contact: Pick<StoredContact, 'source' | 'question
 }
 
 /**
- * One member's contacts in the order to try them: the safeguarding form's,
- * which the household gave the club most recently, then Klubfunder's unless
- * it's the same number. A second number is worth having at an incident.
+ * One member's contacts in the order to try them: the safeguarding form's
+ * adults, in the form's order, since the household gave the club those most
+ * recently, then Klubfunder's unless it repeats a number. A second number is
+ * worth having at an incident.
  */
 export function whoToCall(stored: readonly StoredContact[]): Contact[] {
   const shown = stored.filter(isShownContact);
-  const formFirst = [...shown.filter((contact) => contact.source === 'form'), ...shown.filter((contact) => contact.source !== 'form')];
+  const fromTheForm = shown.filter((contact) => contact.source === 'form').sort((a, b) => a.position - b.position);
   const contacts: Contact[] = [];
-  for (const contact of formFirst) {
+  for (const contact of [...fromTheForm, ...shown.filter((contact) => contact.source !== 'form')]) {
     if (contacts.some((already) => sameNumber(already.phone, contact.contact_phone))) continue;
-    contacts.push({ name: contact.contact_name, phone: contact.contact_phone });
+    contacts.push({
+      name: contact.contact_name,
+      ...(contact.contact_relationship ? { relationship: contact.contact_relationship } : {}),
+      phone: contact.contact_phone,
+    });
   }
   return contacts;
 }

@@ -355,6 +355,7 @@ function ContactCard({ contact, first }: { contact: Contact; first: boolean }) {
       <div>
         <p className="text-sm font-semibold tracking-wider text-neutral-400 uppercase">{first ? 'Emergency contact' : 'Also on file'}</p>
         <p className="mt-1 text-2xl font-semibold text-white">{contact.name ?? 'Name not given'}</p>
+        {contact.relationship && <p className="text-lg text-neutral-300">{contact.relationship}</p>}
         <p className="mt-1 text-xl text-neutral-300 tabular-nums">{contact.phone}</p>
       </div>
       {href && (

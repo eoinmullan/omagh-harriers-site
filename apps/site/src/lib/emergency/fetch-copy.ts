@@ -17,9 +17,10 @@ export async function fetchCopy(supabase: SupabaseClient<Database>, authUserId: 
     everyRow((from, to) =>
       supabase
         .from('emergency_contacts')
-        .select('member_id, source, contact_name, contact_phone, questions_version')
+        .select('member_id, source, position, contact_name, contact_relationship, contact_phone, questions_version')
         .order('member_id')
         .order('source')
+        .order('position')
         .range(from, to),
     ),
     supabase

@@ -562,17 +562,22 @@ one outbox. Migration `0026`.
 - **Flag holders read the whole club**: every member's contact, today's
   sessions, who's signed in, guests. Restricting it to a holder's squads
   would fail at the incident. The flag is the restriction
-- **The contacts come from the safeguarding form and from Klubfunder**, up to
-  one from each, in `emergency_contacts` keyed by member and `source`
-  (migration `0031`). The sync writes and clears only Klubfunder's: the
+- **The contacts come from the safeguarding form and from Klubfunder**: up
+  to two from the form and one from Klubfunder, in `emergency_contacts` keyed
+  by member, `source` and `position` (migrations `0031`, `0036`). A form
+  contact's position is its order on the form, 1 or 2; Klubfunder's is
+  always 1. A form contact carries `contact_relationship` ("Mother"), shown
+  under the name. The sync writes and clears only Klubfunder's: the
   export's parent or guardian name and number
   (`lib/sync/emergency-contacts.ts`). A member missing from the export keeps
   theirs; retention is Phase 8's question. Medical details are not imported
-- **The form's contact is shown first**, then Klubfunder's unless it's the
-  same number (`whoToCall` in `lib/emergency/copy.ts`): the form is what the
-  account told the club most recently, and a second number is worth having
-  at an incident. Saving a form writes its contact in the same transaction
-  (`save_safeguarding_form`, the service role's alone). A form contact carries
+- **The form's contacts are shown first**, in the form's order, then
+  Klubfunder's unless it repeats a number (`whoToCall` in
+  `lib/emergency/copy.ts`): the form is what the account told the club most
+  recently, and a second number is worth having at an incident. Saving a
+  form replaces its contacts in the same transaction
+  (`save_safeguarding_form`, the service role's alone, given the list from
+  `emergencyContactsFrom`). A form contact carries
   the questions' version and is left out once the questions change, as the
   form is. A phone's copy saved before `0031` held one contact per person, and
   `upgradeCopy` reads it rather than throwing it away
@@ -644,8 +649,8 @@ Members tile carry `data-wip`.
   `isJunior`, and the two must agree. A failed answer leaves the night
   without warnings rather than failing it. Work in progress: the island asks
   only when `wipIsShownHere()` (`lib/wip.ts`, the same rule as `data-wip`)
-- **The form names its emergency contact** (`EMERGENCY_CONTACT` in
-  `questions.ts`), which Emergency contacts shows first. See *Emergency
+- **The form names its emergency contacts** (`EMERGENCY_CONTACTS` in
+  `questions.ts`, at most two), which Emergency contacts shows first. See *Emergency
   contacts*
 - **Admin shows whether a form is on file, not what it says.** Who may read
   the answers is one of Phase 8's open questions

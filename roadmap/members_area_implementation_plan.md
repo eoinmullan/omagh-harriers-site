@@ -181,7 +181,7 @@ switched on, so production is unchanged until both are dealt with.
 - [x] Create `src/pages/members/topup/success.astro` — post-payment confirmation page, showing the amount once the webhook has recorded it
 - [~] **Not as written: keyed on the Checkout session, not the event.** `src/pages/api/stripe/webhook.ts` verifies Stripe's signature and writes `top_up_stripe` with the service-role client, keyed `stripe:<checkout session id>`. One payment can arrive as more than one event (completed, then async payment succeeded), each with its own id
 - [x] A paid Checkout is recorded even if the account lapsed while it was open: the money has been taken. Migration `0035` drops 0033's reference to a `top_up_card` type that never existed, so the trigger names only cash
-- [ ] Apply migration `0035`
+- [x] Apply migration `0035` (30 Nov 2026, with `0036`)
 - [ ] Register webhook endpoint in Stripe dashboard (`checkout.session.completed`, `checkout.session.async_payment_succeeded`)
 - [ ] Test: £10 top-up via Stripe Checkout → balance updates (test mode, card 4242 4242 4242 4242, `stripe listen` for the webhook)
 - [ ] Test: replay the same webhook event → no duplicate transaction (`stripe events resend`)

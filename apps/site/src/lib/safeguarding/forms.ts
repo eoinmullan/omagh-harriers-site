@@ -1,10 +1,11 @@
 import { describeMembers, isJunior } from '../people';
 import {
-  EMERGENCY_CONTACT,
+  EMERGENCY_CONTACTS,
   QUESTIONS,
   QUESTIONS_VERSION,
   SECTIONS,
   TEXT_ANSWER_MAX,
+  type ContactKeys,
   type Question,
   type Section,
   type Trigger,
@@ -129,15 +130,24 @@ export function typedFrom(form: { answers: unknown; questions_version: number } 
   );
 }
 
-/** The emergency contact a form gives, or null when it gives no number. */
-export function emergencyContactFrom(
-  answers: Answers,
-  which: { nameKey?: string; phoneKey: string } = EMERGENCY_CONTACT,
-): { name: string | null; phone: string } | null {
-  const phone = answers[which.phoneKey];
-  if (typeof phone !== 'string' || phone === '') return null;
-  const name = which.nameKey ? answers[which.nameKey] : undefined;
-  return { name: typeof name === 'string' && name !== '' ? name : null, phone };
+export interface FormContact {
+  name: string | null;
+  relationship: string | null;
+  phone: string;
+}
+
+/** The emergency contacts a form gives, in order, leaving out any with no number. */
+export function emergencyContactsFrom(answers: Answers, which: readonly ContactKeys[] = EMERGENCY_CONTACTS): FormContact[] {
+  return which.flatMap((keys) => {
+    const phone = answers[keys.phoneKey];
+    if (typeof phone !== 'string' || phone === '') return [];
+    return [{ name: givenText(answers, keys.nameKey), relationship: givenText(answers, keys.relationshipKey), phone }];
+  });
+}
+
+function givenText(answers: Answers, key: string | undefined): string | null {
+  const value = key ? answers[key] : undefined;
+  return typeof value === 'string' && value !== '' ? value : null;
 }
 
 /** The form as one child's household reads it, with {name} filled in throughout. */

@@ -18,11 +18,11 @@ import { QUESTIONS_VERSION } from '../safeguarding/questions';
 const now = new Date('2026-11-28T19:00:00Z');
 
 function klubfunder(overrides: Partial<StoredContact> = {}): StoredContact {
-  return { member_id: 'm-1', source: 'klubfunder', contact_name: 'Roisin McCullagh', contact_phone: '07700 900123', questions_version: null, ...overrides };
+  return { member_id: 'm-1', source: 'klubfunder', position: 1, contact_name: 'Roisin McCullagh', contact_relationship: null, contact_phone: '07700 900123', questions_version: null, ...overrides };
 }
 
 function fromTheForm(overrides: Partial<StoredContact> = {}): StoredContact {
-  return { member_id: 'm-1', source: 'form', contact_name: 'Ciaran McCullagh', contact_phone: '07700 900456', questions_version: QUESTIONS_VERSION, ...overrides };
+  return { member_id: 'm-1', source: 'form', position: 1, contact_name: 'Ciaran McCullagh', contact_relationship: null, contact_phone: '07700 900456', questions_version: QUESTIONS_VERSION, ...overrides };
 }
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -161,6 +161,22 @@ describe('whoToCall', () => {
     const contacts = whoToCall([klubfunder({ contact_phone: '07700900456' }), fromTheForm({ contact_phone: '07700 900 456' })]);
 
     expect(contacts).toEqual([{ name: 'Ciaran McCullagh', phone: '07700 900 456' }]);
+  });
+
+  it("lists the form's adults in the order the form gives them, then Klubfunder's", () => {
+    const second = fromTheForm({ position: 2, contact_name: 'Aine McCullagh', contact_phone: '07700 900789' });
+
+    expect(whoToCall([klubfunder(), second, fromTheForm()])).toEqual([
+      { name: 'Ciaran McCullagh', phone: '07700 900456' },
+      { name: 'Aine McCullagh', phone: '07700 900789' },
+      { name: 'Roisin McCullagh', phone: '07700 900123' },
+    ]);
+  });
+
+  it('says how a contact is related to the child when the form says', () => {
+    expect(whoToCall([fromTheForm({ contact_relationship: 'Father' })])).toEqual([
+      { name: 'Ciaran McCullagh', relationship: 'Father', phone: '07700 900456' },
+    ]);
   });
 
   it('leaves out a contact from a form that answered older questions', () => {

@@ -9,7 +9,15 @@ import {
   whyNotThisChild,
   type FormOnFile,
 } from './forms';
-import { EMERGENCY_CONTACT, QUESTIONS as ACTUAL_QUESTIONS, QUESTIONS_VERSION, TEXT_ANSWER_MAX, type Question } from './questions';
+import {
+  EMERGENCY_CONTACT,
+  QUESTIONS as ACTUAL_QUESTIONS,
+  QUESTIONS_VERSION,
+  SECTIONS,
+  TEXT_ANSWER_MAX,
+  triggerKey,
+  type Question,
+} from './questions';
 
 const TODAY = '2026-11-28';
 const HOUSEHOLD = 'h-kelly';
@@ -98,6 +106,107 @@ describe('planSafeguardingForm', () => {
     const plan = planSafeguardingForm(typed({ ...FILLED_IN, notes: 'x'.repeat(TEXT_ANSWER_MAX + 1) }), QUESTIONS);
 
     expect(plan).toEqual({ problem: `"Notes" can be up to ${TEXT_ANSWER_MAX} characters. That's ${TEXT_ANSWER_MAX + 1}.` });
+  });
+});
+
+describe('planSafeguardingForm, the other kinds of question', () => {
+  const OTHER_KINDS: Question[] = [
+    { key: 'school', kind: 'line', label: 'School' },
+    { key: 'school_year', kind: 'choice', label: 'School year', options: ['P7', 'Year 8'] },
+    { key: 'training', kind: 'agreement', label: 'Taking part', statement: 'I give permission for them to train.' },
+  ];
+  const ALL_GIVEN = { school: 'St Mary’s  PS', school_year: 'Year 8', training: 'yes' };
+
+  it('turns what was typed into answers', () => {
+    const plan = planSafeguardingForm(typed(ALL_GIVEN), OTHER_KINDS);
+
+    expect(plan).toEqual({ answers: { school: 'St Mary’s PS', school_year: 'Year 8', training: true } });
+  });
+
+  it('asks for a one-line answer left blank', () => {
+    const plan = planSafeguardingForm(typed({ ...ALL_GIVEN, school: ' ' }), OTHER_KINDS);
+
+    expect(plan).toEqual({ problem: 'Fill in "School".' });
+  });
+
+  it('asks for a choice that was skipped', () => {
+    const plan = planSafeguardingForm(typed({ ...ALL_GIVEN, school_year: '' }), OTHER_KINDS);
+
+    expect(plan).toEqual({ problem: 'Choose an answer for "School year".' });
+  });
+
+  it('refuses a choice the question does not offer', () => {
+    const plan = planSafeguardingForm(typed({ ...ALL_GIVEN, school_year: 'Year 14' }), OTHER_KINDS);
+
+    expect(plan).toEqual({ problem: 'Choose an answer for "School year".' });
+  });
+
+  it('refuses the form until an agreement is ticked', () => {
+    const plan = planSafeguardingForm(typed({ ...ALL_GIVEN, training: '' }), OTHER_KINDS);
+
+    expect(plan).toEqual({ problem: 'Tick the box for "Taking part" to send the form.' });
+  });
+});
+
+describe('planSafeguardingForm, questions shown after an answer', () => {
+  const FOLLOW_UPS: Question[] = [
+    { key: 'conditions', kind: 'yes-no', label: 'Any conditions?' },
+    { key: 'conditions_detail', kind: 'text', label: 'Conditions details', shownAfter: [{ yesTo: 'conditions' }] },
+    { key: 'other', kind: 'text', label: 'Anything else', optional: true },
+    {
+      key: 'consent',
+      kind: 'agreement',
+      label: 'Consent',
+      statement: 'Keep it.',
+      shownAfter: [{ yesTo: 'conditions' }, { anyAnswerTo: 'other' }],
+    },
+  ];
+
+  it('asks a follow-up after a Yes, and needs it answered', () => {
+    const plan = planSafeguardingForm(typed({ conditions: 'yes', consent: 'yes' }), FOLLOW_UPS);
+
+    expect(plan).toEqual({ problem: 'Fill in "Conditions details".' });
+  });
+
+  it('keeps a follow-up given after a Yes', () => {
+    const plan = planSafeguardingForm(typed({ conditions: 'yes', conditions_detail: 'Asthma', consent: 'yes' }), FOLLOW_UPS);
+
+    expect(plan).toEqual({ answers: { conditions: true, conditions_detail: 'Asthma', consent: true } });
+  });
+
+  it('skips a follow-up after a No, and drops anything left in it', () => {
+    const plan = planSafeguardingForm(typed({ conditions: 'no', conditions_detail: 'Asthma', consent: 'yes' }), FOLLOW_UPS);
+
+    expect(plan).toEqual({ answers: { conditions: false } });
+  });
+
+  it('shows a question when any of its triggers is met', () => {
+    const plan = planSafeguardingForm(typed({ conditions: 'no', other: 'Wears glasses' }), FOLLOW_UPS);
+
+    expect(plan).toEqual({ problem: 'Tick the box for "Consent" to send the form.' });
+  });
+});
+
+describe('the questions the form asks', () => {
+  const keys = ACTUAL_QUESTIONS.map((question) => question.key);
+
+  it('names every answer once', () => {
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  it('flattens the sections in order', () => {
+    expect(SECTIONS.flatMap((section) => section.questions)).toEqual(ACTUAL_QUESTIONS);
+  });
+
+  it('shows a question only after questions asked before it', () => {
+    ACTUAL_QUESTIONS.forEach((question, index) => {
+      const earlier = keys.slice(0, index);
+      for (const trigger of question.shownAfter ?? []) expect(earlier).toContain(triggerKey(trigger));
+    });
+  });
+
+  it('gives every choice something to choose', () => {
+    for (const question of ACTUAL_QUESTIONS) if (question.kind === 'choice') expect(question.options.length).toBeGreaterThan(1);
   });
 });
 

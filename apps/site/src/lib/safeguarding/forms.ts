@@ -53,11 +53,20 @@ export function planSafeguardingForm(
 ): { answers: Answers } | { problem: string } {
   const answers: Answers = {};
   for (const question of questions) {
+    if (!isAsked(question, answers)) continue;
     const answer = answerTo(question, tidied(question, field(question.key)));
     if ('problem' in answer) return answer;
     if (answer.value !== undefined) answers[question.key] = answer.value;
   }
   return { answers };
+}
+
+/** A question with no triggers is always asked; one with triggers once any is met by the answers so far. */
+function isAsked(question: Question, answersSoFar: Answers): boolean {
+  if (!question.shownAfter) return true;
+  return question.shownAfter.some((trigger) =>
+    'yesTo' in trigger ? answersSoFar[trigger.yesTo] === true : answersSoFar[trigger.anyAnswerTo] !== undefined,
+  );
 }
 
 /** Free text keeps its line breaks; a one-line answer loses stray spaces. */
@@ -70,6 +79,14 @@ function answerTo(question: Question, typed: string): { value: Answer | undefine
     if (typed === 'yes') return { value: true };
     if (typed === 'no') return { value: false };
     return { problem: `Choose Yes or No for "${question.label}".` };
+  }
+
+  if (question.kind === 'choice') {
+    return question.options.includes(typed) ? { value: typed } : { problem: `Choose an answer for "${question.label}".` };
+  }
+
+  if (question.kind === 'agreement') {
+    return typed === 'yes' ? { value: true } : { problem: `Tick the box for "${question.label}" to send the form.` };
   }
 
   if (typed === '') return question.optional ? { value: undefined } : { problem: `Fill in "${question.label}".` };

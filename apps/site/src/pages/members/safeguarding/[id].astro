@@ -9,7 +9,7 @@ import { whoIsSignedIn } from '../../../lib/auth/signed-in';
 import { redirectAfterPost } from '../../../lib/http/after-post';
 import { submittedFormId } from '../../../lib/http/form-id';
 import { emergencyContactFrom, planSafeguardingForm, typedFrom, whyNotThisChild } from '../../../lib/safeguarding/forms';
-import { QUESTIONS, QUESTIONS_VERSION, TEXT_ANSWER_MAX } from '../../../lib/safeguarding/questions';
+import { QUESTIONS, QUESTIONS_VERSION, TEXT_ANSWER_MAX, isOptional } from '../../../lib/safeguarding/questions';
 
 // One child's safeguarding form, filled in or changed by their household
 // (Phase 8). Saving replaces what was there. Read and written with the
@@ -113,7 +113,7 @@ const radio =
           <div>
             <label class="field-label" for={inputId}>
               {question.label}
-              {question.optional && <span class="text-gray-400 font-normal"> (optional)</span>}
+              {isOptional(question) && <span class="text-gray-400 font-normal"> (optional)</span>}
             </label>
             {question.hint && <p id={hintId} class="text-sm text-gray-500 mb-1">{question.hint}</p>}
             {question.kind === 'text' ? (

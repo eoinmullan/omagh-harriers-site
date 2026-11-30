@@ -7,15 +7,31 @@
 // against an older version no longer counts as on file, so every household
 // is asked again, and nobody's placeholder answers stand in for a real form.
 
-export type QuestionKind = 'yes-no' | 'email' | 'phone' | 'text';
+/** Shows a question once an earlier one is answered Yes, or answered at all. */
+export type Trigger = { yesTo: string } | { anyAnswerTo: string };
 
-export interface Question {
+interface AnyQuestion {
   /** The answer's name in the stored answers. Never reuse one for a different question. */
   key: string;
-  kind: QuestionKind;
   label: string;
   hint?: string;
-  optional?: boolean;
+  /** Asked only when one of these is met. Each names a question asked earlier. */
+  shownAfter?: readonly Trigger[];
+}
+
+export type Question =
+  | (AnyQuestion & { kind: 'yes-no' })
+  | (AnyQuestion & { kind: 'line' | 'text' | 'email' | 'phone'; optional?: boolean })
+  | (AnyQuestion & { kind: 'choice'; options: readonly string[] })
+  /** A box that must be ticked to send the form. The label names it; the statement is what's agreed to. */
+  | (AnyQuestion & { kind: 'agreement'; statement: string });
+
+export type QuestionKind = Question['kind'];
+
+export interface Section {
+  title: string;
+  intro?: string;
+  questions: readonly Question[];
 }
 
 export const QUESTIONS_VERSION = 1;
@@ -31,9 +47,24 @@ export const TEXT_ANSWER_MAX = 1000;
  */
 export const EMERGENCY_CONTACT: { nameKey?: string; phoneKey: string } = { phoneKey: 'example_phone' };
 
-export const QUESTIONS: readonly Question[] = [
-  { key: 'example_yes_no', kind: 'yes-no', label: 'An example yes or no question' },
-  { key: 'example_email', kind: 'email', label: 'An example email address', hint: "A parent or guardian's, say" },
-  { key: 'example_phone', kind: 'phone', label: 'An example phone number', hint: 'A mobile, say' },
-  { key: 'example_text', kind: 'text', label: 'An example free text question', hint: 'Anything else the club should know', optional: true },
+export const SECTIONS: readonly Section[] = [
+  {
+    title: 'Example questions',
+    questions: [
+      { key: 'example_yes_no', kind: 'yes-no', label: 'An example yes or no question' },
+      { key: 'example_email', kind: 'email', label: 'An example email address', hint: "A parent or guardian's, say" },
+      { key: 'example_phone', kind: 'phone', label: 'An example phone number', hint: 'A mobile, say' },
+      { key: 'example_text', kind: 'text', label: 'An example free text question', hint: 'Anything else the club should know', optional: true },
+    ],
+  },
 ];
+
+export const QUESTIONS: readonly Question[] = SECTIONS.flatMap((section) => section.questions);
+
+export function isOptional(question: Question): boolean {
+  return 'optional' in question && question.optional === true;
+}
+
+export function triggerKey(trigger: Trigger): string {
+  return 'yesTo' in trigger ? trigger.yesTo : trigger.anyAnswerTo;
+}

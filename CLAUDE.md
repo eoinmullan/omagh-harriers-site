@@ -607,6 +607,13 @@ Members tile carry `data-wip`.
   are in `forms.ts`. The page draws whatever the list holds, and the answers
   are stored as JSON keyed by question (`safeguarding_forms`, migration
   `0030`), so the real questions are a change to that file, not a migration
+- **Questions come in sections, in kinds**: `yes-no`, `line`, `text`,
+  `email`, `phone`, `choice` (from its `options`) and `agreement` (a box that
+  must be ticked). A question with `shownAfter` is asked only once an earlier
+  answer is Yes (`yesTo`) or given at all (`anyAnswerTo`); when it isn't
+  asked, anything typed in it is dropped, and when it is, it's required
+  unless marked optional. A trigger must name an earlier question, which a
+  test checks
 - **Changing the questions means raising `QUESTIONS_VERSION`.** A form
   answering older questions no longer counts as on file (`isOnFile`), so
   every account is asked again and no placeholder answer stands in for a

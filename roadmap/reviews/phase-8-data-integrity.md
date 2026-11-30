@@ -9,7 +9,7 @@ form is saved, renewed, counted, shown and deleted: `lib/safeguarding/`,
 sync's emergency contacts. Probed on the same throwaway database as the
 security review, and with row counts from the live one.
 
-Three findings, all fixed. D8-2 needs migration `0039` applied.
+Three findings, all fixed. `0039` applied 30 November 2026.
 
 ---
 
@@ -57,7 +57,7 @@ all six.
 
 ## D8-2. The yearly delete would delete any form it was given
 
-**Severity: medium-low. Fixed by migration `0039`, to apply.**
+**Severity: medium-low. Fixed by migration `0039`, applied 30 November 2026.**
 
 `delete_safeguarding_forms` deleted whatever member ids `/admin/membership`
 passed it, trusting `formsToDelete` to have chosen only lapsed ones. A bug

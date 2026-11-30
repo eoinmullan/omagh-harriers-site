@@ -205,7 +205,7 @@ Each step lands on its own, tested, behind the WIP flag until step 6.
    both adults
 6. **Go-live.** Reviews done 30 Nov 2026 (`roadmap/reviews/phase-8-*.md`).
    In order:
-   - [ ] Apply migration `0039` (D8-2), then push
+   - [x] Apply migration `0039` (D8-2), then push (30 Nov 2026)
    - [ ] Committee: approve the privacy notice's new section (P8-1, draft in
      `phase-8-privacy.md`), the log retention (P8-4) and who holds the
      Emergency contacts flag (P8-3); 3 logins hold it today

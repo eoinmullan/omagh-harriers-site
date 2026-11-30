@@ -12,6 +12,7 @@ import { submittedFormId } from '../../../lib/http/form-id';
 import { ageOn } from '../../../lib/people';
 import { emergencyContactsFrom, planSafeguardingForm, revealRules, sectionsFor, typedFrom, whyNotThisChild } from '../../../lib/safeguarding/forms';
 import { QUESTIONS_VERSION } from '../../../lib/safeguarding/questions';
+import { seasonOnSale } from '../../../lib/membership/seasons';
 
 // One child's safeguarding form, filled in or changed by their household
 // (Phase 8). Saving replaces what was there. Read and written with the
@@ -56,6 +57,7 @@ if (Astro.request.method === 'POST') {
       p_member_id: member.id,
       p_answers: plan.answers,
       p_questions_version: QUESTIONS_VERSION,
+      p_season: seasonOnSale(),
       p_submitted_by: login.id,
       p_contacts: emergencyContactsFrom(plan.answers),
     });

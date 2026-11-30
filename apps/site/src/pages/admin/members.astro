@@ -22,6 +22,7 @@ import AccessPills from '../../components/admin/AccessPills.astro';
 import { accessOf, holdsOf } from '../../lib/auth/roles';
 import { peopleWhoAreNotMembers } from '../../lib/auth/not-members';
 import { childrenWithNoForm } from '../../lib/safeguarding/forms';
+import { seasonsNow } from '../../lib/safeguarding/seasons-now';
 import { standingsOf, NEVER_A_MEMBER } from '../../lib/membership/read';
 import { memberPill } from '../../lib/membership/prompts';
 import { planSeasonRecord } from '../../lib/membership/record';
@@ -185,10 +186,10 @@ const unpaid = active.filter((m) => standingOfMember(m.id).kind !== 'member');
 const recentlyActive = active.filter((m) => trainedRecently.has(m.id));
 
 const safeguardingForms = await everyRow((from, to) =>
-  adminClient.from('safeguarding_forms').select('member_id, questions_version, updated_at').order('member_id').range(from, to),
+  adminClient.from('safeguarding_forms').select('member_id, questions_version, season, updated_at').order('member_id').range(from, to),
 );
 const withNoForm = new Set(
-  childrenWithNoForm(active, new Map(safeguardingForms.map((form) => [form.member_id, form])), today).map((m) => m.id),
+  childrenWithNoForm(active, new Map(safeguardingForms.map((form) => [form.member_id, form])), await seasonsNow(adminClient, now)).map((m) => m.id),
 );
 
 // Only active members carry tags, so a filter never turns up somebody who has

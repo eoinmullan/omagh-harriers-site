@@ -591,6 +591,7 @@ export type Database = {
           created_at: string
           member_id: string
           questions_version: number
+          season: number
           submitted_by: string
           updated_at: string
         }
@@ -599,6 +600,7 @@ export type Database = {
           created_at?: string
           member_id: string
           questions_version: number
+          season: number
           submitted_by: string
           updated_at?: string
         }
@@ -607,6 +609,7 @@ export type Database = {
           created_at?: string
           member_id?: string
           questions_version?: number
+          season?: number
           submitted_by?: string
           updated_at?: string
         }
@@ -720,6 +723,10 @@ export type Database = {
       current_household_id: { Args: never; Returns: string }
       current_login_id: { Args: never; Returns: string }
       custom_access_token_hook: { Args: { event: Json }; Returns: Json }
+      delete_safeguarding_forms: {
+        Args: { p_member_ids: string[] }
+        Returns: number
+      }
       is_club_admin: { Args: never; Returns: boolean }
       member_in_good_standing: {
         Args: { p_member_id: string }
@@ -738,10 +745,12 @@ export type Database = {
           p_contacts: Json
           p_member_id: string
           p_questions_version: number
+          p_season: number
           p_submitted_by: string
         }
         Returns: undefined
       }
+      season_still_counts: { Args: { p_season: number }; Returns: boolean }
       sign_in_guest: {
         Args: {
           p_attendance_id?: string

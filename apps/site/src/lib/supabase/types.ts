@@ -346,6 +346,8 @@ export type SafeguardingFormRow = {
   member_id: string;
   answers: Record<string, string | boolean>;
   questions_version: number;
+  // Migration 0037: the membership season it's for.
+  season: number;
   submitted_by: string;
   created_at: string;
   updated_at: string;
@@ -355,6 +357,7 @@ export type SafeguardingFormInsert = {
   member_id: string;
   answers: Record<string, string | boolean>;
   questions_version: number;
+  season: number;
   submitted_by: string;
   created_at?: string;
   updated_at?: string;
@@ -674,8 +677,20 @@ export type Database = {
       };
     };
     Functions: {
-      // Migration 0032. The ids of under-18s with no form answering the
-      // given questions, for the registrar app's warning icon.
+      // Migration 0037. Deletes forms from a lapsed season with the
+      // emergency contacts they gave, for /admin/membership. Service role.
+      delete_safeguarding_forms: {
+        Args: { p_member_ids: string[] };
+        Returns: number;
+      };
+      // Migration 0037. Whether a season still counts today, as standingOf.
+      season_still_counts: {
+        Args: { p_season: number };
+        Returns: boolean;
+      };
+      // Migrations 0032 and 0037. The ids of under-18s with no form answering
+      // the given questions for a season that still counts, for the
+      // registrar app's warning icon.
       members_with_no_safeguarding_form: {
         Args: { p_questions_version: number };
         Returns: string[];
@@ -687,6 +702,8 @@ export type Database = {
           p_member_id: string;
           p_answers: Record<string, string | boolean>;
           p_questions_version: number;
+          // Migration 0037: the season the form is for.
+          p_season: number;
           p_submitted_by: string;
           // Migration 0036: the form's contacts in order, at most two.
           p_contacts: { name: string | null; relationship: string | null; phone: string }[];

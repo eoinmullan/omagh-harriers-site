@@ -1,4 +1,5 @@
 import { describeMembers, isJunior } from '../people';
+import { standingOf, type GracePeriods } from '../membership/standing';
 import {
   EMERGENCY_CONTACTS,
   QUESTIONS,
@@ -21,8 +22,28 @@ export type Answers = Record<string, Answer>;
 export interface FormOnFile {
   member_id: string;
   questions_version: number;
+  /** The membership season it's for: the season on sale when it was saved (0037). */
+  season: number;
   updated_at: string;
 }
+
+/** What a form's season is weighed against: today, each season's grace period, and the season on sale. */
+export interface SeasonsNow {
+  today: string;
+  grace: GracePeriods;
+  onSale: number;
+}
+
+/**
+ * Whether a child's form counts, by the rule a membership counts by
+ * (standingOf), so a form and a membership lapse on the same day.
+ * `current` is a form for the season on sale. `due` is last season's while it
+ * still counts: it's kept and the registrar isn't warned, but the household
+ * is asked for this season's. `missing` is no form, one answering older
+ * questions, or one whose season and grace period are over. The registrar
+ * app's no-form check is the same rule in SQL (0037), and the two must agree.
+ */
+export type FormStanding = 'current' | 'due' | 'missing';
 
 interface Child {
   id: string;
@@ -35,19 +56,56 @@ export function needsAForm(member: Pick<Child, 'date_of_birth'>, today: string):
   return isJunior(member.date_of_birth, today);
 }
 
-/** Only a form answering today's questions counts. One saved against older ones is asked for again. */
-export function isOnFile(form: Pick<FormOnFile, 'questions_version'> | undefined): boolean {
-  return form?.questions_version === QUESTIONS_VERSION;
+export function formStandingOf(form: Pick<FormOnFile, 'questions_version' | 'season'> | undefined, now: SeasonsNow): FormStanding {
+  if (!form || form.questions_version !== QUESTIONS_VERSION) return 'missing';
+  return seasonStanding(form.season, now);
 }
 
-export function childrenWithNoForm<T extends Child>(members: readonly T[], forms: ReadonlyMap<string, FormOnFile>, today: string): T[] {
-  return members.filter((member) => needsAForm(member, today) && !isOnFile(forms.get(member.id)));
+function seasonStanding(season: number, now: SeasonsNow): FormStanding {
+  const standing = standingOf([season], now.today, now.grace, now.onSale);
+  if (standing.kind === 'member') return 'current';
+  return standing.kind === 'due' ? 'due' : 'missing';
 }
 
-/** The reminder on Home, naming each child still to do. */
-export function reminderLine(children: readonly Pick<Child, 'first_name'>[]): string {
+/** The children the registrar is warned about: under 18, with no form that counts. */
+export function childrenWithNoForm<T extends Child>(members: readonly T[], forms: ReadonlyMap<string, FormOnFile>, now: SeasonsNow): T[] {
+  return members.filter((member) => needsAForm(member, now.today) && formStandingOf(forms.get(member.id), now) === 'missing');
+}
+
+/** The children Home asks a form for: under 18, with no form for the season on sale. */
+export function childrenToAsk<T extends Child>(members: readonly T[], forms: ReadonlyMap<string, FormOnFile>, now: SeasonsNow): T[] {
+  return members.filter((member) => needsAForm(member, now.today) && formStandingOf(forms.get(member.id), now) !== 'current');
+}
+
+/** The reminder on Home, naming each child still to do. A form saved now is for the season on sale. */
+export function reminderLine(children: readonly Pick<Child, 'first_name'>[], onSale: number): string {
   const names = describeMembers(children.map((child) => child.first_name));
-  return `${names} ${children.length === 1 ? 'needs' : 'need'} a safeguarding form.`;
+  return `${names} ${children.length === 1 ? 'needs' : 'need'} a ${onSale} safeguarding form.`;
+}
+
+/** One child's line on the account's list of forms, and whether it asks them to do something. */
+export function formStatusLine(form: FormOnFile | undefined, now: SeasonsNow): { line: string; needsDoing: boolean } {
+  const standing = formStandingOf(form, now);
+  if (form && standing === 'current') return { line: `Sent ${formatClubDate(form.updated_at)}`, needsDoing: false };
+  if (form && standing === 'due') return { line: `${form.season} form on file. Please fill in ${now.onSale}`, needsDoing: true };
+  if (form && form.questions_version !== QUESTIONS_VERSION && seasonStanding(form.season, now) !== 'missing') {
+    return { line: 'The questions have changed. Please fill it in again', needsDoing: true };
+  }
+  return { line: `Not filled in for ${now.onSale} yet`, needsDoing: true };
+}
+
+/**
+ * The members whose form is for a season that's over, grace period and all.
+ * Deleted at the yearly step on /admin/membership, with the emergency
+ * contacts the form gave. A form whose season still counts is kept even if
+ * the questions have changed since: it's replaced when it's filled in again.
+ */
+export function formsToDelete(forms: readonly Pick<FormOnFile, 'member_id' | 'season'>[], now: SeasonsNow): string[] {
+  return forms.filter((form) => seasonStanding(form.season, now) === 'missing').map((form) => form.member_id);
+}
+
+function formatClubDate(iso: string): string {
+  return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/London' });
 }
 
 /** Why this household can't fill in a form for this member, or null if it can. */
@@ -119,9 +177,9 @@ function looksLikeAPhoneNumber(typed: string): boolean {
   return digits >= 7 && digits <= 15;
 }
 
-/** What to show in each box: the answers on file, if they answer today's questions. */
+/** What to show in each box: the answers on file, if they answer today's questions. Last season's fill in this season's, so renewing is a check. */
 export function typedFrom(form: { answers: unknown; questions_version: number } | null | undefined): Record<string, string> {
-  if (!form || !isOnFile(form) || typeof form.answers !== 'object' || form.answers === null) return {};
+  if (!form || form.questions_version !== QUESTIONS_VERSION || typeof form.answers !== 'object' || form.answers === null) return {};
   return Object.fromEntries(
     Object.entries(form.answers as Record<string, unknown>).map(([key, value]) => [
       key,

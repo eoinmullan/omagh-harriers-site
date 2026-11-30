@@ -10,7 +10,8 @@ import { sectionsFor } from '../../lib/app/sections';
 import { clubDayWindow } from '../../lib/training/tonight';
 import { everyRow } from '../../lib/supabase/every-row';
 import { isShownContact } from '../../lib/emergency/copy';
-import { childrenWithNoForm, needsAForm, reminderLine, type FormOnFile } from '../../lib/safeguarding/forms';
+import { childrenToAsk, needsAForm, reminderLine, type FormOnFile } from '../../lib/safeguarding/forms';
+import { seasonsNow } from '../../lib/safeguarding/seasons-now';
 import { standingsOf, NEVER_A_MEMBER } from '../../lib/membership/read';
 import { accountCanAddCredit } from '../../lib/membership/standing';
 import { creditLine, memberPill, renewalPrompts } from '../../lib/membership/prompts';
@@ -59,13 +60,13 @@ const members = orThrow(await createSupabaseAdminClientFromLocals(Astro.locals)
 
 // Which children still need a safeguarding form (Phase 8). A login can't read
 // the forms (0030), so this is the service role's read, for this household.
-const today = new Date().toISOString().slice(0, 10);
-const children = (members ?? []).filter((member) => needsAForm(member, today));
+const formSeasons = await seasonsNow(createSupabaseAdminClientFromLocals(Astro.locals));
+const children = (members ?? []).filter((member) => needsAForm(member, formSeasons.today));
 const forms: FormOnFile[] = children.length === 0 ? [] : orThrow(await createSupabaseAdminClientFromLocals(Astro.locals)
   .from('safeguarding_forms')
-  .select('member_id, questions_version, updated_at')
+  .select('member_id, questions_version, season, updated_at')
   .in('member_id', children.map((child) => child.id))) ?? [];
-const stillToDo = childrenWithNoForm(children, new Map(forms.map((form) => [form.member_id, form])), today);
+const stillToDo = childrenToAsk(children, new Map(forms.map((form) => [form.member_id, form])), formSeasons);
 
 // Membership by season (Phase 13): who on the account is due to renew or has
 // lapsed, and whether the account can still take credit.
@@ -151,7 +152,7 @@ if (holdsAdmin) {
         class="flex items-center justify-between gap-4 bg-amber-50 border border-amber-300 rounded-lg px-5 py-4 mb-4 hover:border-amber-500 active:bg-amber-100 transition-colors"
       >
         <span class="min-w-0">
-          <span class="block font-semibold text-amber-950">{reminderLine(stillToDo)}</span>
+          <span class="block font-semibold text-amber-950">{reminderLine(stillToDo, formSeasons.onSale)}</span>
           <span class="block text-sm text-amber-900 mt-0.5">One for each member under 18 on your account. It takes a couple of minutes.</span>
         </span>
         <span class="shrink-0 inline-flex items-center gap-1 text-sm font-medium text-amber-950 min-h-11">

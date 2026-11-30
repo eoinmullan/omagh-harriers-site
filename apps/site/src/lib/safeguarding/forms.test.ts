@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  childrenToAsk,
   childrenWithNoForm,
+  formStandingOf,
+  formStatusLine,
+  formsToDelete,
   emergencyContactsFrom,
-  isOnFile,
   planSafeguardingForm,
   reminderLine,
   revealRules,
@@ -42,8 +45,10 @@ function child(id: string, first_name: string, date_of_birth: string) {
   return { id, first_name, date_of_birth, principal_id: HOUSEHOLD };
 }
 
-function formFor(member_id: string, questions_version = QUESTIONS_VERSION): FormOnFile {
-  return { member_id, questions_version, updated_at: '2026-11-20T10:00:00Z' };
+const NOW = { today: TODAY, grace: new Map([[2027, '2027-01-31']]), onSale: 2027 };
+
+function formFor(member_id: string, overrides: Partial<FormOnFile> = {}): FormOnFile {
+  return { member_id, questions_version: QUESTIONS_VERSION, season: 2027, updated_at: '2026-11-20T10:00:00Z', ...overrides };
 }
 
 describe('planSafeguardingForm', () => {
@@ -272,48 +277,107 @@ describe('revealRules', () => {
   });
 });
 
-describe('isOnFile', () => {
-  it('counts a form that answers the current questions', () => {
-    expect(isOnFile(formFor('m-aoife'))).toBe(true);
+describe('formStandingOf', () => {
+  const grace = new Map([[2027, '2027-01-31']]);
+  const inNovember = { today: '2026-11-28', grace, onSale: 2027 };
+  const inJanuary = { ...inNovember, today: '2027-01-31' };
+  const inFebruary = { ...inNovember, today: '2027-02-01' };
+
+  it("is current with a form for the season on sale", () => {
+    expect(formStandingOf(formFor('m-aoife', { season: 2027 }), inNovember)).toBe('current');
   });
 
-  it("doesn't count a form saved against older questions, or no form", () => {
-    expect(isOnFile(formFor('m-aoife', QUESTIONS_VERSION - 1))).toBe(false);
-    expect(isOnFile(undefined)).toBe(false);
+  it("is due with last season's form while it still counts", () => {
+    expect(formStandingOf(formFor('m-aoife', { season: 2026 }), inNovember)).toBe('due');
+    expect(formStandingOf(formFor('m-aoife', { season: 2026 }), inJanuary)).toBe('due');
+  });
+
+  it("is missing once last season's grace period has ended", () => {
+    expect(formStandingOf(formFor('m-aoife', { season: 2026 }), inFebruary)).toBe('missing');
+  });
+
+  it('is missing with no grace period set, from 1 January', () => {
+    expect(formStandingOf(formFor('m-aoife', { season: 2026 }), { ...inJanuary, grace: new Map() })).toBe('missing');
+  });
+
+  it('is missing with a form saved against older questions, or no form', () => {
+    expect(formStandingOf(formFor('m-aoife', { season: 2027, questions_version: QUESTIONS_VERSION - 1 }), inNovember)).toBe('missing');
+    expect(formStandingOf(undefined, inNovember)).toBe('missing');
   });
 });
 
-describe('childrenWithNoForm', () => {
+describe('childrenWithNoForm and childrenToAsk', () => {
   const aoife = child('m-aoife', 'Aoife', '2014-03-02');
   const cian = child('m-cian', 'Cian', '2016-09-10');
   const niall = child('m-niall', 'Niall', '1980-01-15');
+  const forms = new Map([
+    [aoife.id, formFor(aoife.id, { season: 2026 })],
+    [niall.id, formFor(niall.id, { season: 2027 })],
+  ]);
 
-  it('lists the under-18s with no current form, and never an adult', () => {
-    const forms = new Map([[aoife.id, formFor(aoife.id)]]);
-
-    expect(childrenWithNoForm([aoife, cian, niall], forms, TODAY)).toEqual([cian]);
+  it('finds the under-18s whose form no longer counts, and never an adult', () => {
+    expect(childrenWithNoForm([aoife, cian, niall], forms, NOW)).toEqual([cian]);
   });
 
-  it('asks again for a form saved against older questions', () => {
-    const forms = new Map([[aoife.id, formFor(aoife.id, QUESTIONS_VERSION - 1)]]);
-
-    expect(childrenWithNoForm([aoife], forms, TODAY)).toEqual([aoife]);
+  it("asks for this season's form from those with none and those with last season's", () => {
+    expect(childrenToAsk([aoife, cian, niall], forms, NOW)).toEqual([aoife, cian]);
   });
 
   it('stops asking on their eighteenth birthday', () => {
     const turning18 = child('m-orla', 'Órla', '2008-11-28');
 
-    expect(childrenWithNoForm([turning18], new Map(), TODAY)).toEqual([]);
+    expect(childrenToAsk([turning18], new Map(), NOW)).toEqual([]);
   });
 });
 
 describe('reminderLine', () => {
-  it('names one child', () => {
-    expect(reminderLine([{ first_name: 'Cian' }])).toBe('Cian needs a safeguarding form.');
+  it("names one child and the season's form they need", () => {
+    expect(reminderLine([{ first_name: 'Cian' }], 2027)).toBe('Cian needs a 2027 safeguarding form.');
   });
 
   it('names several', () => {
-    expect(reminderLine([{ first_name: 'Aoife' }, { first_name: 'Cian' }])).toBe('Aoife and Cian need a safeguarding form.');
+    expect(reminderLine([{ first_name: 'Aoife' }, { first_name: 'Cian' }], 2027)).toBe('Aoife and Cian need a 2027 safeguarding form.');
+  });
+});
+
+describe('formStatusLine', () => {
+  it('says when a current form was sent', () => {
+    expect(formStatusLine(formFor('m-aoife', { season: 2027 }), NOW)).toEqual({ line: 'Sent 20 November 2026', needsDoing: false });
+  });
+
+  it("asks for this season's when last season's is on file", () => {
+    expect(formStatusLine(formFor('m-aoife', { season: 2026 }), NOW)).toEqual({ line: '2026 form on file. Please fill in 2027', needsDoing: true });
+  });
+
+  it('says the questions changed when the form answered older ones', () => {
+    expect(formStatusLine(formFor('m-aoife', { season: 2027, questions_version: QUESTIONS_VERSION - 1 }), NOW)).toEqual({
+      line: 'The questions have changed. Please fill it in again',
+      needsDoing: true,
+    });
+  });
+
+  it('says it has not been filled in for this season', () => {
+    expect(formStatusLine(undefined, NOW)).toEqual({ line: 'Not filled in for 2027 yet', needsDoing: true });
+  });
+});
+
+describe('formsToDelete', () => {
+  const grace = new Map([[2027, '2027-01-31']]);
+
+  it("deletes a form once its season and the next one's grace period are over", () => {
+    const forms = [formFor('m-old', { season: 2026 }), formFor('m-new', { season: 2027 })];
+
+    expect(formsToDelete(forms, { today: '2027-02-01', grace, onSale: 2027 })).toEqual(['m-old']);
+  });
+
+  it("keeps last season's form while it still counts", () => {
+    expect(formsToDelete([formFor('m-old', { season: 2026 })], { today: '2027-01-31', grace, onSale: 2027 })).toEqual([]);
+  });
+
+  it('keeps a form for a season that still counts even if the questions have changed since', () => {
+    const form = formFor('m-aoife', { season: 2027, questions_version: QUESTIONS_VERSION - 1 });
+
+    expect(formsToDelete([form], { today: '2027-02-01', grace, onSale: 2027 })).toEqual([]);
   });
 });
 

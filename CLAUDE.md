@@ -629,6 +629,19 @@ Members tile carry `data-wip`.
   statements may say `{name}`, filled in by `sectionsFor`. The child's name,
   date of birth, age and gender are shown from their record at the top,
   never asked
+- **A form is for a season** (migration `0037`): the season on sale when it
+  was saved. It counts by membership's rule, `standingOf`, so a form and a
+  membership lapse on the same day (`formStandingOf`): *current* for the
+  season on sale, *due* for last season's while it still counts (Home asks
+  for the new one, the registrar isn't warned), *missing* otherwise. Last
+  season's answers fill in the new form, so renewing is a check. The
+  registrar's check is the same rule in SQL, `season_still_counts`, and the
+  two must agree
+- **A lapsed season's forms are deleted at a yearly step**, a button on
+  `/admin/membership` (`formsToDelete`, `delete_safeguarding_forms`), with
+  the emergency contacts they gave. A nightly job wasn't realistic, so it's
+  in `OPERATIONS.md`'s once-a-year list. A form whose season still counts is
+  kept even after the questions change: filling it in again replaces it
 - **Changing the questions means raising `QUESTIONS_VERSION`.** A form
   answering older questions no longer counts as on file (`isOnFile`), so
   every account is asked again and no placeholder answer stands in for a

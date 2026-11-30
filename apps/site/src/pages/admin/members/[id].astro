@@ -13,7 +13,10 @@ import { everyRow } from '../../../lib/supabase/every-row';
 import { formatClubDate, formatClubDateTime } from '../../../lib/training/club-time';
 import { formatBalance, formatPounds } from '../../../lib/credits/money';
 import { chargesBySignIn, recentAttendance } from '../../../lib/training/history';
-import { isOnFile, needsAForm } from '../../../lib/safeguarding/forms';
+import { formStandingOf, needsAForm } from '../../../lib/safeguarding/forms';
+import { seasonsNow } from '../../../lib/safeguarding/seasons-now';
+import { QUESTIONS_VERSION } from '../../../lib/safeguarding/questions';
+import { seasonOnSale } from '../../../lib/membership/seasons';
 import { describeContactSources } from '../../../lib/emergency/copy';
 import RecordHeader from '../../../components/admin/RecordHeader.astro';
 import Figure from '../../../components/admin/Figure.astro';
@@ -177,12 +180,13 @@ const [principal, ownLogin, householdMembers, balance, storedContacts, safeguard
     .then(orThrow),
   adminClient.from('principal_balances').select('balance_pence').eq('principal_id', member.principal_id).maybeSingle().then(orThrow),
   adminClient.from('emergency_contacts').select('source, questions_version').eq('member_id', id).then(orThrow),
-  adminClient.from('safeguarding_forms').select('questions_version, updated_at').eq('member_id', id).maybeSingle().then(orThrow),
+  adminClient.from('safeguarding_forms').select('questions_version, season, updated_at').eq('member_id', id).maybeSingle().then(orThrow),
   loadSeasons(),
   standingsOf(adminClient, [id]),
 ]);
 const standing = standings.get(member.id) ?? NEVER_A_MEMBER;
 const standingPill = memberPill(standing);
+const formStanding = formStandingOf(safeguardingForm ?? undefined, await seasonsNow(adminClient));
 const toOffer = seasonsToOffer(seasons.map((membership) => membership.season));
 
 const others = (householdMembers ?? []).filter((other) => other.id !== member.id).map((other) => other.first_name);
@@ -316,10 +320,14 @@ const history = recentAttendance(
       </SummaryRow>
       {(needsAForm(member, today) || safeguardingForm) && (
         <SummaryRow label="Safeguarding form" wip>
-          {isOnFile(safeguardingForm ?? undefined) ? (
-            `On file · sent ${formatClubDate(safeguardingForm!.updated_at)}`
-          ) : safeguardingForm ? (
+          {formStanding === 'current' ? (
+            `On file for ${safeguardingForm!.season} · sent ${formatClubDate(safeguardingForm!.updated_at)}`
+          ) : formStanding === 'due' ? (
+            `${safeguardingForm!.season} on file · ${seasonOnSale()} not yet sent`
+          ) : safeguardingForm && safeguardingForm.questions_version !== QUESTIONS_VERSION ? (
             <span class="text-gray-400">Out of date: sent before the questions changed</span>
+          ) : safeguardingForm ? (
+            <span class="text-gray-400">Lapsed: {safeguardingForm.season}'s, to be deleted on Membership seasons</span>
           ) : (
             <span class="text-gray-400">None on file</span>
           )}

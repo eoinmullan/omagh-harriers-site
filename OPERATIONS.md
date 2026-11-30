@@ -208,6 +208,18 @@ the secretary opens next year's registration on Klubfunder:
 Members who haven't renewed see the new season as due on Home until grace
 ends, and are lapsed the day after.
 
+Safeguarding forms follow the same seasons. From step 1, Home asks each
+account for the new season's form; last season's still counts until grace
+ends. Then:
+
+4. **After the grace period ends**, open `/admin/membership` and, under
+   *Safeguarding forms from lapsed seasons*, press **Delete**. It deletes
+   every form whose season is over, with the emergency contacts those forms
+   gave (Klubfunder's stay). This is the club's retention rule for the
+   forms: a child who doesn't re-register has their form deleted. Nothing
+   runs it on a schedule, so it's this step or nothing. The count there says
+   how many are waiting, so a missed year shows itself.
+
 ---
 
 ## Microsoft sign-in

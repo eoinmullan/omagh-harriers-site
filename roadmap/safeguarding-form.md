@@ -196,7 +196,7 @@ Each step lands on its own, tested, behind the WIP flag until step 6.
    adults stored with name, relationship and phone; Emergency contacts shows
    adult 1, adult 2, then Klubfunder's unless it repeats a number. Phone copy
    upgraded in place
-4. **Yearly forms** (migration `0037`, `forms.ts`, `0032`'s function,
+4. **Done (30 Nov 2026), `0037` applied.** **Yearly forms** (migration `0037`, `forms.ts`, `0032`'s function,
    Home reminder, admin filter, registrar shield): a form is for a season;
    last year's counts until the grace date, then the household is asked
    again, and the yearly step deletes it (see *Retention*)

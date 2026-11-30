@@ -8,6 +8,8 @@ import { whoIsSignedIn } from '../../lib/auth/signed-in';
 import { everyRow } from '../../lib/supabase/every-row';
 import { SEASONS, seasonOnSale } from '../../lib/membership/seasons';
 import { planGracePeriod } from '../../lib/membership/record';
+import { formsToDelete } from '../../lib/safeguarding/forms';
+import { seasonsNow } from '../../lib/safeguarding/seasons-now';
 import Flash from '../../components/admin/Flash.astro';
 import Section from '../../components/admin/Section.astro';
 import SummaryList from '../../components/admin/SummaryList.astro';
@@ -20,6 +22,19 @@ import PageHeader from '../../components/admin/PageHeader.astro';
 // hold each, and each season's grace period, which the superuser sets. The
 // season on sale is lib/membership/seasons.ts, changed by a commit, because
 // it moves the registration button and the sync together.
+//
+// It's also where a lapsed season's safeguarding forms are deleted, the
+// yearly step in OPERATIONS.md: once a grace period ends, forms for the
+// season before it no longer count (formsToDelete), and the superuser deletes
+// them here with the emergency contacts they gave (0037).
+
+async function lapsedForms(): Promise<string[]> {
+  const [forms, now] = await Promise.all([
+    everyRow((from, to) => adminClient.from('safeguarding_forms').select('member_id, season').order('member_id').range(from, to)),
+    seasonsNow(adminClient),
+  ]);
+  return formsToDelete(forms, now);
+}
 
 const { login: actingLogin } = whoIsSignedIn(Astro.locals);
 const isSuperuser = actingLogin.role === 'superuser';
@@ -32,7 +47,15 @@ let success: string | null = null;
 if (Astro.request.method === 'POST') {
   const formData = await Astro.request.formData();
   const field = (name: string) => ((formData.get(name) as string) ?? '').toString();
-  if (!isSuperuser) {
+  if (field('action') === 'delete_lapsed_forms') {
+    if (!isSuperuser) {
+      error = 'Only a superuser can delete safeguarding forms.';
+    } else {
+      const { data: deleted, error: e } = await adminClient.rpc('delete_safeguarding_forms', { p_member_ids: await lapsedForms() });
+      if (e) error = e.message;
+      else success = `${deleted} safeguarding ${deleted === 1 ? 'form' : 'forms'} deleted.`;
+    }
+  } else if (!isSuperuser) {
     error = 'Only a superuser can change a grace period.';
   } else {
     const plan = planGracePeriod({ season: field('season'), endsOn: field('grace_ends_on'), updatedBy: actingLogin.id, now: new Date() });
@@ -54,9 +77,10 @@ if (success) {
 }
 success = takeFlash(Astro.cookies);
 
-const [grace, memberships] = await Promise.all([
+const [grace, memberships, formsToGo] = await Promise.all([
   adminClient.from('membership_seasons').select('season, grace_ends_on').then(orThrow),
   everyRow((from, to) => adminClient.from('memberships').select('member_id, season').order('member_id').order('season').range(from, to)),
+  lapsedForms(),
 ]);
 const graceBySeason = new Map((grace ?? []).map((row) => [row.season, row.grace_ends_on]));
 const holders = new Map<number, number>();
@@ -103,6 +127,26 @@ function formatDay(isoDate: string): string {
     </Section>
   ))}
 
+  <div data-wip>
+    <Section
+      title="Safeguarding forms from lapsed seasons"
+      description="A form counts for its season, and last season's until this year's grace period ends. After that it's deleted, with the emergency contacts it gave."
+    >
+      <SummaryList>
+        <SummaryRow label="To delete">
+          {formsToGo.length === 0 ? (
+            <span class="text-gray-500">None</span>
+          ) : (
+            <span class="text-amber-800">{formsToGo.length} {formsToGo.length === 1 ? 'form' : 'forms'} for a season that's over</span>
+          )}
+          {isSuperuser && formsToGo.length > 0 && (
+            <button slot="action" type="button" data-open-dialog="delete-lapsed-forms" class="btn-link text-sm text-red-700">Delete</button>
+          )}
+        </SummaryRow>
+      </SummaryList>
+    </Section>
+  </div>
+
   <p class="text-sm text-gray-500 max-w-2xl">
     The season on sale is set in the site's code, so the registration button and the Klubfunder sync move to the next
     season together. Add next year's season there when the secretary opens registration, then set its grace period
@@ -134,4 +178,18 @@ function formatDay(isoDate: string): string {
         </div>
       </FormDialog>
     ))}
+  {isSuperuser && formsToGo.length > 0 && (
+    <FormDialog
+      id="delete-lapsed-forms"
+      title="Delete safeguarding forms from lapsed seasons"
+      submitLabel={`Delete ${formsToGo.length} ${formsToGo.length === 1 ? 'form' : 'forms'}`}
+      danger
+    >
+      <input type="hidden" name="action" value="delete_lapsed_forms" />
+      <p class="text-sm text-gray-600">
+        These are for children who didn't send a form for this season before last season's grace period ended. Their
+        answers and the emergency contacts the forms gave are deleted for good. Emergency contacts from Klubfunder stay.
+      </p>
+    </FormDialog>
+  )}
 </AdminLayout>

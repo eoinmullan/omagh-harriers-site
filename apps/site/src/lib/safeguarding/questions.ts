@@ -28,9 +28,11 @@ export type Question =
 
 export type QuestionKind = Question['kind'];
 
+/** Titles, intros, labels, hints and statements may say {name}, which the form fills in with the child's first name. */
 export interface Section {
   title: string;
   intro?: string;
+  links?: readonly { text: string; href: string }[];
   questions: readonly Question[];
 }
 

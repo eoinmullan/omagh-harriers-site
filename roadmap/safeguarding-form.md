@@ -188,7 +188,7 @@ Each step lands on its own, tested, behind the WIP flag until step 6.
    sections with title and intro. Validation: required when shown, hidden
    answers dropped, choice must be one of the options, declaration must be
    ticked. Placeholders kept so nothing changes on screen yet
-2. **Page rendering** (`members/safeguarding/[id].astro`): sections, a select
+2. **Done (30 Nov 2026).** **Page rendering** (`members/safeguarding/[id].astro`): sections, a select
    or radios for school year, conditional reveal, the declaration with links
    to the policies, the member's details read-only. Checked at 375 × 812
 3. **Two contacts** (migration `0036`, `save_safeguarding_form`,

@@ -5,6 +5,8 @@ import {
   isOnFile,
   planSafeguardingForm,
   reminderLine,
+  revealRules,
+  sectionsFor,
   typedFrom,
   whyNotThisChild,
   type FormOnFile,
@@ -17,6 +19,7 @@ import {
   TEXT_ANSWER_MAX,
   triggerKey,
   type Question,
+  type Section,
 } from './questions';
 
 const TODAY = '2026-11-28';
@@ -194,6 +197,10 @@ describe('the questions the form asks', () => {
     expect(new Set(keys).size).toBe(keys.length);
   });
 
+  it('names answers in lower case, digits and underscores, so they are safe in a CSS selector', () => {
+    for (const key of keys) expect(key).toMatch(/^[a-z0-9_]+$/);
+  });
+
   it('flattens the sections in order', () => {
     expect(SECTIONS.flatMap((section) => section.questions)).toEqual(ACTUAL_QUESTIONS);
   });
@@ -207,6 +214,61 @@ describe('the questions the form asks', () => {
 
   it('gives every choice something to choose', () => {
     for (const question of ACTUAL_QUESTIONS) if (question.kind === 'choice') expect(question.options.length).toBeGreaterThan(1);
+  });
+});
+
+describe('sectionsFor', () => {
+  const SECTIONS_WITH_NAMES: Section[] = [
+    {
+      title: 'About {name}',
+      intro: 'Tell us about {name}.',
+      questions: [
+        { key: 'first_aid', kind: 'yes-no', label: 'Can our coaches give {name} basic first aid?', hint: 'If {name} is hurt' },
+        { key: 'training', kind: 'agreement', label: 'Taking part', statement: '{name} may train.' },
+      ],
+    },
+  ];
+
+  it("puts the child's first name wherever a question asks for it", () => {
+    const [section] = sectionsFor('Aoife', SECTIONS_WITH_NAMES);
+
+    expect(section.title).toBe('About Aoife');
+    expect(section.intro).toBe('Tell us about Aoife.');
+    expect(section.questions[0]).toMatchObject({ label: 'Can our coaches give Aoife basic first aid?', hint: 'If Aoife is hurt' });
+    expect(section.questions[1]).toMatchObject({ statement: 'Aoife may train.' });
+  });
+});
+
+describe('revealRules', () => {
+  const FOLLOW_UPS: Question[] = [
+    { key: 'conditions', kind: 'yes-no', label: 'Any conditions?' },
+    { key: 'conditions_detail', kind: 'text', label: 'Details', shownAfter: [{ yesTo: 'conditions' }] },
+    { key: 'other', kind: 'text', label: 'Anything else', optional: true },
+    { key: 'consent', kind: 'agreement', label: 'Consent', statement: 'Keep it.', shownAfter: [{ yesTo: 'conditions' }, { anyAnswerTo: 'other' }] },
+  ];
+
+  it('hides each follow-up until one of its triggers is met', () => {
+    const css = revealRules(FOLLOW_UPS, 'the-form');
+
+    expect(css).toBe(
+      [
+        '#the-form:not(:has(input[name="conditions"][value="yes"]:checked)) #question-conditions_detail { display: none; }',
+        '#the-form:not(:has(input[name="conditions"][value="yes"]:checked, :is(input, textarea)[name="other"]:not(:placeholder-shown))) #question-consent { display: none; }',
+      ].join('\n'),
+    );
+  });
+
+  it('counts a choice as answered once anything is picked', () => {
+    const questions: Question[] = [
+      { key: 'year', kind: 'choice', label: 'Year', options: ['P7', 'Year 8'] },
+      { key: 'why', kind: 'line', label: 'Why', shownAfter: [{ anyAnswerTo: 'year' }] },
+    ];
+
+    expect(revealRules(questions, 'f')).toBe('#f:not(:has(input[name="year"]:checked)) #question-why { display: none; }');
+  });
+
+  it('has nothing to hide when nothing follows on', () => {
+    expect(revealRules(QUESTIONS, 'the-form')).toBe('');
   });
 });
 

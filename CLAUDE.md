@@ -614,6 +614,16 @@ Members tile carry `data-wip`.
   asked, anything typed in it is dropped, and when it is, it's required
   unless marked optional. A trigger must name an earlier question, which a
   test checks
+- **Follow-ups appear without JavaScript.** `revealRules` writes one CSS
+  rule per follow-up, hiding `#question-<key>` until the form `:has()` a
+  checked Yes or a filled-in box (each free-text box has a placeholder of
+  one space, so `:placeholder-shown` means empty). The page sends no
+  script. Keys are lower case, digits and underscores so they're safe in a
+  selector, which a test checks
+- **The form says the child's name.** Titles, intros, labels, hints and
+  statements may say `{name}`, filled in by `sectionsFor`. The child's name,
+  date of birth, age and gender are shown from their record at the top,
+  never asked
 - **Changing the questions means raising `QUESTIONS_VERSION`.** A form
   answering older questions no longer counts as on file (`isOnFile`), so
   every account is asked again and no placeholder answer stands in for a

@@ -1,5 +1,14 @@
 import { describeMembers, isJunior } from '../people';
-import { EMERGENCY_CONTACT, QUESTIONS, QUESTIONS_VERSION, TEXT_ANSWER_MAX, type Question } from './questions';
+import {
+  EMERGENCY_CONTACT,
+  QUESTIONS,
+  QUESTIONS_VERSION,
+  SECTIONS,
+  TEXT_ANSWER_MAX,
+  type Question,
+  type Section,
+  type Trigger,
+} from './questions';
 
 // The rules of the safeguarding form: who needs one, whether the one on file
 // still counts, and turning what a guardian typed into answers to store or
@@ -129,4 +138,46 @@ export function emergencyContactFrom(
   if (typeof phone !== 'string' || phone === '') return null;
   const name = which.nameKey ? answers[which.nameKey] : undefined;
   return { name: typeof name === 'string' && name !== '' ? name : null, phone };
+}
+
+/** The form as one child's household reads it, with {name} filled in throughout. */
+export function sectionsFor(firstName: string, sections: readonly Section[] = SECTIONS): Section[] {
+  const named = (text: string) => text.replaceAll('{name}', firstName);
+  const namedIfGiven = (text: string | undefined) => (text === undefined ? undefined : named(text));
+  return sections.map((section) => ({
+    ...section,
+    title: named(section.title),
+    intro: namedIfGiven(section.intro),
+    questions: section.questions.map((question) => ({
+      ...question,
+      label: named(question.label),
+      hint: namedIfGiven(question.hint),
+      ...(question.kind === 'agreement' ? { statement: named(question.statement) } : {}),
+    })),
+  }));
+}
+
+/**
+ * CSS that hides each follow-up question until one of its triggers is met, so
+ * the form works without JavaScript. Each question is drawn in an element with
+ * the id `question-<key>`, and a free-text box carries a placeholder of a single
+ * space so `:placeholder-shown` can tell it's empty.
+ */
+export function revealRules(questions: readonly Question[], formId: string): string {
+  const byKey = new Map(questions.map((question) => [question.key, question]));
+  return questions
+    .filter((question) => question.shownAfter)
+    .map((question) => {
+      const met = question.shownAfter!.map((trigger) => triggerMetSelector(trigger, byKey)).join(', ');
+      return `#${formId}:not(:has(${met})) #question-${question.key} { display: none; }`;
+    })
+    .join('\n');
+}
+
+function triggerMetSelector(trigger: Trigger, byKey: ReadonlyMap<string, Question>): string {
+  if ('yesTo' in trigger) return `input[name="${trigger.yesTo}"][value="yes"]:checked`;
+  const typedIn = ['line', 'text', 'email', 'phone'].includes(byKey.get(trigger.anyAnswerTo)?.kind ?? '');
+  return typedIn
+    ? `:is(input, textarea)[name="${trigger.anyAnswerTo}"]:not(:placeholder-shown)`
+    : `input[name="${trigger.anyAnswerTo}"]:checked`;
 }

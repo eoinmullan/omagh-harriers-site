@@ -55,7 +55,7 @@ export function InstallHint() {
           hide();
         }}
       >
-        Add to home screen
+        Install as an app
       </BigButton>
     );
   }

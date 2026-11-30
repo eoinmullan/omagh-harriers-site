@@ -1,0 +1,45 @@
+---
+import type { AppSection, SectionKey } from '../../lib/app/sections';
+import SectionSwitcher from './SectionSwitcher.astro';
+
+// The members' area's own bar, under the site's nav, in a browser only (the
+// app has its switcher in the header instead). On a desktop each section is a
+// link, one click away. On a phone it's the section's name with a ▾, opening
+// the same sheet as the app.
+
+interface Props {
+  current: SectionKey;
+  sections: AppSection[];
+}
+
+const { current, sections } = Astro.props;
+---
+
+<div class="browser-only bg-gray-50 border-b border-gray-200">
+  <!-- The page's own width (PageContainer), so the links line up with what they lead to. -->
+  <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+    <nav aria-label="Your sections" class="hidden sm:block">
+      <ul class="flex gap-x-1 -ml-3">
+        {sections.map((section) => (
+          <li>
+            <a
+              href={section.href}
+              aria-current={section.key === current ? 'page' : undefined}
+              class:list={[
+                'inline-flex items-center min-h-11 px-3 text-sm border-b-2 transition-colors',
+                section.key === current
+                  ? 'border-amber font-semibold text-gray-900'
+                  : 'border-transparent text-gray-500 hover:text-gray-900',
+              ]}
+            >
+              {section.browserLabel}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+    <div class="sm:hidden">
+      <SectionSwitcher current={current} sections={sections} tone="light" />
+    </div>
+  </div>
+</div>

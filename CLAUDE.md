@@ -139,22 +139,34 @@ from an icon, at the same addresses: **Home** (`/members`), **Registration**
   `global.css` do the rest. Their links are for visitors, and an iPhone
   home-screen app has no back button, so the logo leads Home instead
 - **The section switcher** is the section's name in the header ("Admin ▾"),
-  opening a sheet of Home and each tool held. It replaces admin's "Your own
-  account", and shows only in the app and only to somebody with a tool.
-  `components/app/SectionSwitcher.astro` draws it for the server pages,
-  `components/registrar/SectionSwitcher.tsx` on the registrar's today list
-- **Switching section replaces the page, never adds to history**
-  (`lib/app/open-section.ts`), as switching tabs does in a native app. The
-  launch page replaces itself too, so the app's history only ever holds the
-  section on show, and back from its first screen closes the app on Android.
-  A page can't clear history, so in a browser back still goes to whatever
-  came before
+  opening a sheet of Home and each tool held, to somebody with a tool. In a
+  browser it's a light **section bar** under the site's nav instead
+  (`components/app/SectionBar.astro`), never in the nav itself, whose links
+  are the public site's: on a desktop each section is a link, on a phone it's
+  the section's name with ▾, opening the same sheet. In a browser Home is
+  called "Your account" (`browserLabel`), because the site has a Home of its
+  own. On a phone the sheet rises from the bottom; wider, it drops down from
+  the button (`components/app/open-switcher.ts`). `SectionSheet.astro` is
+  drawn once per page for every button, outside the header and the bar,
+  since a dialog inside a hidden element can't be shown.
+  `components/app/SectionSwitcher.tsx` draws the switcher for Registration
+  and Emergency contacts, in their own header, app and browser alike
+- **Inside the app, switching section replaces the page, never adds to
+  history** (`lib/app/open-section.ts`), as switching tabs does in a native
+  app. The launch page replaces itself too, so the app's history only ever
+  holds the section on show, and back from its first screen closes the app
+  on Android. In a browser a section's link is an ordinary link, and a page
+  can't clear history, so back goes to whatever came before
 - **Home's tool cards are for the browser only.** In the app the switcher
   already lists the tools, so the cards would say it twice. In a browser each
   says something (`lib/app/home-cards.ts`): today's sessions for Registration,
   how many accounts are overdrawn for Admin. Home offers
-  to install the app on a phone (`lib/app/install.ts`), Share → Add to Home
-  Screen on an iPhone, the browser's own prompt elsewhere
+  to install the app on a phone (`lib/app/install.ts`), "Get the Harriers
+  app": Share → Add to Home Screen on an iPhone, an **Install as an app**
+  button where the browser has its own prompt. Once dismissed, or where the
+  browser holds its prompt back, a quiet **Get the app** link at the foot of
+  Home brings the card back, pointing to the browser's menu if there's no
+  prompt to offer
 - **The registrar's old manifest stays** (`public/registrar/manifest-v2.webmanifest`)
   for the icons already installed from it. They keep working, scoped to
   `/registrar/`, until they're replaced
@@ -1041,10 +1053,10 @@ three times.
 
 A page hands the layout a `section` (which tab is open), a `title`, an optional
 `breadcrumb` rooted inside the area, and `wide` for the one page that mirrors the
-public home page. The layout draws the section nav; the only link that leaves is
-the one that says it leaves — **Your own account →**, which inside the club app
-gives way to the section switcher. Home offers one door in reply, a single
-**Admin** card, rather than five links into the deep end.
+public home page. The layout draws the section nav; the way out is the
+section switcher: in the app's header, or the section bar in a browser.
+Home offers one door in reply, a single **Admin** card, rather than five links
+into the deep end.
 
 `/admin` redirects to `/admin/sessions`. **There is no dashboard on purpose** —
 the first screen is the job that actually recurs, not a page of figures standing

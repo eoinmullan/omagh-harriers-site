@@ -1,5 +1,7 @@
 ---
 import '../styles/global.css';
+import SectionBar from '../components/app/SectionBar.astro';
+import SectionSheet from '../components/app/SectionSheet.astro';
 import SectionSwitcher from '../components/app/SectionSwitcher.astro';
 import { sectionOfPath, sectionsFor, switcherIsWorthShowing } from '../lib/app/sections';
 
@@ -22,6 +24,7 @@ const { title, description = "Omagh Harriers AC - Running Club in Omagh, County 
 const login = Astro.locals.login;
 const appSection = login ? sectionOfPath(Astro.url.pathname) : undefined;
 const heldSections = appSection ? sectionsFor(login) : [];
+const switching = appSection !== undefined && switcherIsWorthShowing(heldSections);
 ---
 
 <!doctype html>
@@ -108,9 +111,9 @@ const heldSections = appSection ? sectionsFor(login) : [];
             </a>
           </div>
 
-          {appSection && switcherIsWorthShowing(heldSections) && (
+          {switching && (
             <div class="app-only">
-              <SectionSwitcher current={appSection} sections={heldSections} />
+              <SectionSwitcher current={appSection} sections={heldSections} tone="dark" />
             </div>
           )}
 
@@ -158,6 +161,13 @@ const heldSections = appSection ? sectionsFor(login) : [];
         </div>
       </div>
     </nav>
+
+    {switching && (
+      <>
+        <SectionBar current={appSection} sections={heldSections} />
+        <SectionSheet current={appSection} sections={heldSections} />
+      </>
+    )}
 
     <main>
       <slot />

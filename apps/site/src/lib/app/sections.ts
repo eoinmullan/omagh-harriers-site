@@ -11,16 +11,26 @@ export interface AppSection {
   label: string;
   /** For a header on a narrow phone; the switcher's sheet always says `label`. */
   shortLabel: string;
+  /** In a browser, where the public site already has a Home of its own. */
+  browserLabel: string;
   href: string;
   /** Opens with no signal, from a worker of its own. */
   worksOffline: boolean;
 }
 
-const HOME: AppSection = { key: 'home', label: 'Home', shortLabel: 'Home', href: '/members', worksOffline: false };
+const HOME: AppSection = {
+  key: 'home',
+  label: 'Home',
+  shortLabel: 'Home',
+  browserLabel: 'Your account',
+  href: '/members',
+  worksOffline: false,
+};
 const REGISTRATION: AppSection = {
   key: 'registration',
   label: 'Registration',
   shortLabel: 'Registration',
+  browserLabel: 'Registration',
   href: '/registrar/',
   worksOffline: true,
 };
@@ -28,10 +38,18 @@ const EMERGENCY: AppSection = {
   key: 'emergency',
   label: 'Emergency contacts',
   shortLabel: 'Emergency',
+  browserLabel: 'Emergency contacts',
   href: '/emergency/',
   worksOffline: true,
 };
-const ADMIN: AppSection = { key: 'admin', label: 'Admin', shortLabel: 'Admin', href: '/admin/sessions', worksOffline: false };
+const ADMIN: AppSection = {
+  key: 'admin',
+  label: 'Admin',
+  shortLabel: 'Admin',
+  browserLabel: 'Admin',
+  href: '/admin/sessions',
+  worksOffline: false,
+};
 
 export const SECTIONS: readonly AppSection[] = [HOME, REGISTRATION, EMERGENCY, ADMIN];
 

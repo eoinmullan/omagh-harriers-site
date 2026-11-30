@@ -248,13 +248,16 @@ if (holdsAdmin) {
     </section>
 
     <section data-install-guide hidden class="mt-8 sm:mt-10 bg-white border border-gray-200 rounded-lg px-5 py-4">
-      <h2 class="font-semibold">Add Harriers to your home screen</h2>
+      <h2 class="font-semibold">Get the Harriers app</h2>
       <p data-install-share-sheet hidden class="text-gray-600 mt-1">
         Tap the Share button, then <strong>Add to Home Screen</strong>. It opens straight to your account, already signed in.
       </p>
       <p data-install-prompt hidden class="text-gray-600 mt-1">Your balance, and the club's tools you help with, a tap away.</p>
+      <p data-install-browser-menu hidden class="text-gray-600 mt-1">
+        Open your browser's menu <span aria-hidden="true">(⋮)</span> and tap <strong>Install app</strong> or <strong>Add to Home screen</strong>. It opens straight to your account, already signed in.
+      </p>
       <div class="flex flex-wrap gap-3 mt-3">
-        <button type="button" data-install-button hidden class="btn btn-primary">Add to home screen</button>
+        <button type="button" data-install-button hidden class="btn btn-primary">Install as an app</button>
         <button type="button" data-install-dismiss class="min-h-11 text-gray-500 underline">Don't show this again</button>
       </div>
     </section>
@@ -302,6 +305,12 @@ if (holdsAdmin) {
       </section>
     )}
 
+    {/* Always there on a phone, for whoever dismissed the guide above or
+        removed the app and wants it back. */}
+    <p class="mt-8 text-center">
+      <button type="button" data-get-the-app hidden class="min-h-11 px-4 text-sm font-medium underline">Get the app</button>
+    </p>
+
     {/* Nobody needs to sign out often, so it's quiet. */}
     <form method="POST" data-signout class="sm:hidden mt-10 text-center">
       <input type="hidden" name="action" value="signout" />
@@ -318,7 +327,7 @@ if (holdsAdmin) {
 </script>
 
 <script>
-  import { INSTALL_GUIDE_DISMISSED_KEY, installGuide } from '../../lib/app/install';
+  import { INSTALL_GUIDE_DISMISSED_KEY, installGuide, offersGetTheApp, type InstallContext } from '../../lib/app/install';
   import { phoneStore } from '../../lib/app/launch';
   import { isApple, isStandalone } from '../../components/registrar/platform';
 
@@ -329,8 +338,11 @@ if (holdsAdmin) {
   const guide = document.querySelector<HTMLElement>('[data-install-guide]')!;
   const shareSheet = guide.querySelector<HTMLElement>('[data-install-share-sheet]')!;
   const promptText = guide.querySelector<HTMLElement>('[data-install-prompt]')!;
+  const browserMenu = guide.querySelector<HTMLElement>('[data-install-browser-menu]')!;
   const button = guide.querySelector<HTMLButtonElement>('[data-install-button]')!;
+  const getTheApp = document.querySelector<HTMLButtonElement>('[data-get-the-app]')!;
   let prompt: InstallPrompt | undefined;
+  let asked = false;
 
   function dismissed(): boolean {
     try {
@@ -341,20 +353,25 @@ if (holdsAdmin) {
   }
 
   function show() {
-    const how = installGuide({
+    const context: InstallContext = {
       inApp: isStandalone(),
       dismissed: dismissed(),
+      asked,
       isApple: isApple(),
       hasTouch: window.matchMedia('(pointer: coarse)').matches,
       canPrompt: prompt !== undefined,
-    });
+    };
+    const how = installGuide(context);
     guide.hidden = how === 'none';
     shareSheet.hidden = how !== 'share-sheet';
     promptText.hidden = how !== 'prompt';
+    browserMenu.hidden = how !== 'browser-menu';
     button.hidden = how !== 'prompt';
+    getTheApp.hidden = !offersGetTheApp(context);
   }
 
   function dismiss() {
+    asked = false;
     try {
       phoneStore.setItem(INSTALL_GUIDE_DISMISSED_KEY, 'true');
     } catch {
@@ -373,5 +390,10 @@ if (holdsAdmin) {
     dismiss();
   });
   guide.querySelector('[data-install-dismiss]')!.addEventListener('click', dismiss);
+  getTheApp.addEventListener('click', () => {
+    asked = true;
+    show();
+    guide.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
   show();
 </script>

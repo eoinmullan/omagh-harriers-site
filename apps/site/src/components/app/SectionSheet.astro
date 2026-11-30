@@ -1,0 +1,68 @@
+---
+import type { AppSection, SectionKey } from '../../lib/app/sections';
+
+// The sheet every SectionSwitcher button on the page opens: Home and each tool
+// held. Drawn once, outside the header and the section bar, because a dialog
+// inside an element that's hidden (the app's header in a browser, or the
+// reverse) can't be shown.
+
+interface Props {
+  current: SectionKey;
+  sections: AppSection[];
+}
+
+const { current, sections } = Astro.props;
+---
+
+<dialog
+  id="section-switcher"
+  aria-label="Switch section"
+  class="sheet m-auto w-[calc(100%-2rem)] max-w-sm sm:w-64 rounded-lg p-0 shadow-xl backdrop:bg-black/40 sm:backdrop:bg-transparent text-gray-900"
+>
+  <ul class="px-2 py-3 sm:py-2">
+    {sections.map((section) => (
+      <li>
+        <a
+          href={section.href}
+          aria-current={section.key === current ? 'page' : undefined}
+          class="flex items-center justify-between min-h-12 sm:min-h-11 px-3 rounded-md text-base aria-[current=page]:font-semibold hover:bg-gray-50 active:bg-gray-100"
+        >
+          <span class="app-only">{section.label}</span>
+          <span class="browser-only">{section.browserLabel}</span>
+          {section.key === current ? (
+            <span aria-hidden="true" class="text-gray-900">✓</span>
+          ) : (
+            <span aria-hidden="true" class="text-gray-300 text-xl">›</span>
+          )}
+        </a>
+      </li>
+    ))}
+  </ul>
+  <div class="px-5 pb-4 sm:hidden">
+    <button type="button" data-close-switcher class="btn btn-secondary w-full">Close</button>
+  </div>
+</dialog>
+
+<script>
+  import { followSectionLink } from '../../lib/app/open-section';
+  import { openSwitcher } from './open-switcher';
+
+  const switcher = document.getElementById('section-switcher') as HTMLDialogElement | null;
+  document.querySelectorAll<HTMLElement>('[data-open-switcher]').forEach((opener) => {
+    opener.addEventListener('click', () => {
+      if (switcher && !switcher.open) openSwitcher(opener, switcher);
+    });
+  });
+  document.querySelector('[data-close-switcher]')?.addEventListener('click', () => switcher?.close());
+  const inApp = document.documentElement.classList.contains('in-app');
+  switcher?.querySelectorAll<HTMLAnchorElement>('a[href]').forEach((link) => {
+    link.addEventListener('click', (event) => followSectionLink(event, link.href, inApp));
+  });
+  switcher?.addEventListener('click', (event) => {
+    if (event.target !== switcher) return;
+    const box = switcher.getBoundingClientRect();
+    const inside =
+      event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
+    if (!inside) switcher.close();
+  });
+</script>

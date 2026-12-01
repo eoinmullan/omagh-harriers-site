@@ -5,7 +5,7 @@
 // It's stated rather than worked out from the date, because a season goes on
 // sale when the secretary opens registration, not on a set day. Adding next
 // year's season is one commit that moves the button and the sync together.
-// Its grace period is set on /admin/membership.
+// Its grace period is set on /admin/settings.
 
 export const SEASONS: readonly number[] = [2026, 2027];
 

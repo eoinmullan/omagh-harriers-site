@@ -17,7 +17,7 @@ import PageContainer from '../components/PageContainer.astro';
 
 interface Props {
   /** Which section is open, so the nav can say so. */
-  section: 'sessions' | 'squads' | 'accounts' | 'members' | 'reports' | 'times';
+  section: 'sessions' | 'squads' | 'accounts' | 'members' | 'reports' | 'times' | 'settings';
   title: string;
   /** Shown under the nav. The area itself is implied, so it is never named. */
   breadcrumb?: { label: string; href?: string }[];
@@ -37,6 +37,7 @@ const sections = [
   { key: 'members', label: 'Members', href: '/admin/members' },
   { key: 'reports', label: 'Reports', href: '/admin/reports/attendance' },
   { key: 'times', label: 'Training times', href: '/admin/training-times' },
+  { key: 'settings', label: 'Settings', href: '/admin/settings' },
 ] as const;
 
 // On a phone the sections are a tab bar along the bottom, in reach of a thumb,

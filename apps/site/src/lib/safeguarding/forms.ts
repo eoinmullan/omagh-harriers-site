@@ -134,7 +134,7 @@ export function isUnchanged(answers: Answers, onFile: unknown): boolean {
 
 /**
  * The members whose form is for a season that's over, grace period and all.
- * Deleted at the yearly step on /admin/membership, with the emergency
+ * Deleted at the yearly step on /admin/settings, with the emergency
  * contacts the form gave. A form whose season still counts is kept even if
  * the questions have changed since: it's replaced when it's filled in again.
  */

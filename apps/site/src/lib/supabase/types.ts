@@ -728,7 +728,7 @@ export type Database = {
     };
     Functions: {
       // Migration 0037. Deletes forms from a lapsed season with the
-      // emergency contacts they gave, for /admin/membership. Service role.
+      // emergency contacts they gave, for /admin/settings. Service role.
       delete_safeguarding_forms: {
         Args: { p_member_ids: string[] };
         Returns: number;

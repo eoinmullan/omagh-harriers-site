@@ -654,7 +654,7 @@ member's admin page, the Members tile and the lapsed-forms step carry
   registrar's check is the same rule in SQL, `season_still_counts`, and the
   two must agree
 - **A lapsed season's forms are deleted at a yearly step**, a button on
-  `/admin/membership` (`formsToDelete`, `delete_safeguarding_forms`), with
+  `/admin/settings` (`formsToDelete`, `delete_safeguarding_forms`), with
   the emergency contacts and details they gave. The function itself
   refuses a form whose season still counts, whatever it's asked (`0039`). A nightly job wasn't realistic, so it's
   in `OPERATIONS.md`'s once-a-year list. A form whose season still counts is
@@ -705,7 +705,7 @@ member's admin page, the Members tile and the lapsed-forms step carry
   name" (`fullLabel`). Only the first adult's boxes let the browser fill in
   the parent's own name, phone and email
 - **An admin can preview the form** at `/admin/safeguarding-form`, linked
-  from Membership seasons: the same components as the parent's page
+  from Settings: the same components as the parent's page
   (`FormFields`, `WhoseForm`) for a sample child, Alex, so the preview
   can't drift from the real thing. **Check answers** runs
   `planSafeguardingForm` and shows what Emergency contacts would get, and
@@ -867,7 +867,7 @@ overwrite, was dropped in `0034`.
   them. The same rule is `member_in_good_standing` in SQL, and the two must
   agree, like `isJunior`
 - **The grace period is the superuser's**, per season, on
-  `/admin/membership` (`membership_seasons`). No row means no grace: last
+  `/admin/settings` (`membership_seasons`). No row means no grace: last
   season's members lapse on 1 January
 - **After grace a lapsed member trains as a guest and their account can't
   take credit.** They still sign in and see their history. See *Guests are a
@@ -1567,6 +1567,12 @@ Every admin tab is a **list page** and a **detail page**, built from
     the filter that's on; KPI tiles go compact and lose their hints
   - every `FormDialog` is a **sheet** from the bottom, closed by tapping
     outside it; `SummaryRow` puts the label above the value
+- **Settings** (`/admin/settings`, the last tab, under More on a phone)
+  holds what the club sets once a year or so, grouped under headings
+  (Membership, Safeguarding form), with each group's sections as `Section
+  level={3}`. Something new that's set rather than run goes there as a group,
+  not as a tab of its own. `/admin/membership`, its old address under
+  Members, answers with a 301
 - **Statements** (an account's credit history, for the member and the
   admin alike) use `components/Statement.astro`: month headings, a short
   title and detail, and the signed amount on the right (`summariseEntry`)

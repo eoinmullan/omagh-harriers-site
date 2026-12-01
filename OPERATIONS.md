@@ -200,7 +200,7 @@ the secretary opens next year's registration on Klubfunder:
 1. Add the new season to `SEASONS` in `apps/site/src/lib/membership/seasons.ts`
    and push. The registration button on the home and About pages moves to it,
    and from then on the sync records Paid rows for it.
-2. On `/admin/membership`, set its grace period: the last day last season's
+2. On `/admin/settings`, under *Membership*, set its grace period: the last day last season's
    members stay members.
 3. Export from Klubfunder **after** step 1 and run the sync, dry run first. An
    export taken before the new season went on sale says Paid for last season,
@@ -213,8 +213,8 @@ Safeguarding forms follow the same seasons. From step 1, Home asks each
 account for the new season's form; last season's still counts until grace
 ends. Then:
 
-4. **After the grace period ends**, open `/admin/membership` and, under
-   *Safeguarding forms from lapsed seasons*, press **Delete**. It deletes
+4. **After the grace period ends**, open `/admin/settings` and, under
+   *Safeguarding form*, *Forms from lapsed seasons*, press **Delete**. It deletes
    every form whose season is over, with the emergency contacts those forms
    gave (Klubfunder's stay). This is the club's retention rule for the
    forms: a child who doesn't re-register has their form deleted. Nothing

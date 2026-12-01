@@ -4,11 +4,11 @@ import { isStandalone } from '../registrar/platform';
 import { followSectionLink } from '../../lib/app/open-section';
 import { openSwitcher } from './open-switcher';
 
-// The club app's section switcher, as the offline sections draw it: the
-// section's name at the top of its main screen, opening a sheet of Home and
-// each tool held. The server-drawn sections use SectionSwitcher.astro, to the
-// same pattern. Shown in a browser too, where Home goes by "Members' area",
-// as it does in the site's own header.
+// The club app's section switcher, as the offline sections draw it in the
+// app: the section's name at the top of its main screen, opening a sheet of
+// Home and each tool held. The server-drawn sections use
+// SectionSwitcher.astro, to the same pattern. In a browser the section bar
+// takes its place (OfflineSectionLayout.astro).
 //
 // With no signal, the sections that need one say so rather than leading to the
 // phone's own error page. On a narrow phone the button uses the section's

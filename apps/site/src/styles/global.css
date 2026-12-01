@@ -434,3 +434,13 @@ html:not(.in-app) .app-only {
 html.in-app .browser-only {
   display: none !important;
 }
+
+/* A section in the section bar or sheet shows only while it's held. Layout.astro
+   draws only those held and says so on <html>; an offline section's prerendered
+   page draws them all, and its island says which are held once it knows. */
+html:not([data-app-held~='home']) [data-section='home'],
+html:not([data-app-held~='registration']) [data-section='registration'],
+html:not([data-app-held~='emergency']) [data-section='emergency'],
+html:not([data-app-held~='admin']) [data-section='admin'] {
+  display: none;
+}

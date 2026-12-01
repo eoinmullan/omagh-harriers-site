@@ -8,6 +8,7 @@ import { createSupabaseBrowserClient } from '../../lib/supabase/browser';
 import { NotForYou } from './NotForYou';
 import { RolesNotArriving } from './RolesNotArriving';
 import { HeldSections } from '../app/SectionSwitcher';
+import { useMarkHeldSections } from '../app/mark-held';
 import { SessionPicker } from './SessionPicker';
 import { SignedOut } from './SignedOut';
 import { Screen } from './ui';
@@ -54,6 +55,7 @@ export function RegistrarApp() {
   const holds = session ? holdsFromAccessToken(session.access_token) : undefined;
   const mayRegister = runsSessions(holds);
   const held = useMemo(() => sectionsFor(holds), [holds?.role, holds?.registersRunners, holds?.opensEmergencyContacts]);
+  useMarkHeldSections(held);
 
   // The Harriers icon opens the section used last (lib/app/launch.ts).
   // Remembered once the app knows this login may register, so a member who

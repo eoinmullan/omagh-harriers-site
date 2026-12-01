@@ -2,10 +2,15 @@
 import type { AppSection, SectionKey } from '../../lib/app/sections';
 import SectionSwitcher from './SectionSwitcher.astro';
 
-// The members' area's own bar, under the site's nav, in a browser only (the
-// app has its switcher in the header instead). On a desktop each section is a
-// link, one click away. On a phone it's the section's name with a ▾, opening
+// The club app's sections as a bar under the site's nav, in a browser only
+// (the app has its switcher in the header instead), on all four sections'
+// pages, so moving between them never moves it. Wide enough, each section is
+// a link, one click away. Narrower, it's the section's name with a ▾, opening
 // the same sheet as the app.
+//
+// A server-drawn page passes the sections held. An offline section's page is
+// prerendered, so it passes them all and its island says which are held on
+// <html> (`data-app-held`), which global.css shows; nothing moves when it does.
 
 interface Props {
   current: SectionKey;
@@ -15,13 +20,13 @@ interface Props {
 const { current, sections } = Astro.props;
 ---
 
-<div class="browser-only bg-gray-50 border-b border-gray-200">
+<div class="browser-only scheme-light bg-gray-50 border-b border-gray-200">
   <!-- The page's own width (PageContainer), so the links line up with what they lead to. -->
   <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
     <nav aria-label="Your sections" class="hidden sm:block">
       <ul class="flex gap-x-1 -ml-3">
         {sections.map((section) => (
-          <li>
+          <li data-section={section.key}>
             <a
               href={section.href}
               aria-current={section.key === current ? 'page' : undefined}
@@ -32,7 +37,12 @@ const { current, sections } = Astro.props;
                   : 'border-transparent text-gray-500 hover:text-gray-900',
               ]}
             >
-              {section.browserLabel}
+              <!-- The bold label's width is kept for every link, so the links
+                   don't shift as the current one changes. -->
+              <span class="grid">
+                <span class="col-start-1 row-start-1">{section.browserLabel}</span>
+                <span aria-hidden="true" class="col-start-1 row-start-1 font-semibold invisible">{section.browserLabel}</span>
+              </span>
             </a>
           </li>
         ))}

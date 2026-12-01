@@ -133,8 +133,8 @@ from an icon, at the same addresses: **Home** (`/members`), **Registration**
   code would keep it from serving a stale homepage. The manifest's scope and a
   worker's scope are separate settings, so the app covers the site while each
   worker stays in its folder
-- **Inside the app the public nav and footer are hidden.** `Layout.astro` marks
-  the page `in-app` before it paints (`display-mode: standalone`, or
+- **Inside the app the public nav and footer are hidden.** Every layout marks
+  the page `in-app` before it paints (`components/HeadMarks.astro`) (`display-mode: standalone`, or
   `navigator.standalone` on iOS), and `.app-only` / `.browser-only` in
   `global.css` do the rest. Their links are for visitors, and an iPhone
   home-screen app has no back button, so the logo leads Home instead
@@ -150,7 +150,18 @@ from an icon, at the same addresses: **Home** (`/members`), **Registration**
   drawn once per page for every button, outside the header and the bar,
   since a dialog inside a hidden element can't be shown.
   `components/app/SectionSwitcher.tsx` draws the switcher for Registration
-  and Emergency contacts, in their own header, app and browser alike
+  and Emergency contacts in the app, in their own header
+- **In a browser all four sections share one frame, at every width**
+  (1 December 2026): the site's nav (`components/SiteNav.astro`) and the
+  section bar, in the same place, so moving between them never moves the
+  switcher. Registration and Emergency contacts get them from
+  `layouts/OfflineSectionLayout.astro`, with the dark app below and their
+  own header's logo and switcher hidden. Their pages are prerendered and
+  can't know who holds what, so their bar lists every section and the island
+  says on `<html>` which are held (`data-app-held`, `useMarkHeldSections`),
+  as `Layout.astro` does from the server; `global.css` shows only those. Each
+  link keeps room for its bold label, so the links don't shift as the
+  current one changes
 - **Inside the app, switching section replaces the page, never adds to
   history** (`lib/app/open-section.ts`), as switching tabs does in a native
   app. The launch page replaces itself too, so the app's history only ever
@@ -205,9 +216,11 @@ with paper as tonight's fallback and the setting to fix, instead of telling a
 real registrar they're only a member.
 
 Rules live in `lib/training/{registrar,tonight}.ts` and are unit tested without a
-database, like everything else. The island decides nothing. It deliberately does
-**not** use `Layout.astro` — the site nav's links are for visitors, and would
-turn the app into a browser.
+database, like everything else. The island decides nothing. It doesn't use
+`Layout.astro` but `OfflineSectionLayout.astro`, prerendered with no server
+data: in the app the site nav's links are hidden, since they're for visitors
+and would turn the app into a browser; in a browser it has the nav and the
+section bar, as every other section does.
 
 **`@astrojs/react` is pinned to 4.4.x.** The 6.x line depends on Vite 8 and drags
 rolldown in beside Astro 5's Vite 6; it builds, then fails the dev server with

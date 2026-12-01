@@ -3,10 +3,10 @@ import type { SectionKey } from '../../lib/app/sections';
 import { SectionSwitcher } from '../app/SectionSwitcher';
 
 // One frame for every screen, so the gutters never shift as the app moves
-// between them. Deliberately not Layout.astro: this window must not offer the
-// site nav, whose links are for visitors and would turn the app into a
-// browser. The way to the club app's other sections is the switcher, shown on
-// the main screen (`switcher`, naming the section it's in).
+// between them. In the app its header has the logo and, on the main screen,
+// the switcher (`switcher`, naming the section it's in). In a browser that
+// row hides: OfflineSectionLayout.astro draws the site's nav and the section
+// bar above, as Layout.astro does for Home and Admin.
 export function Screen({
   children,
   title,
@@ -23,16 +23,16 @@ export function Screen({
   logo?: string;
 }) {
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col gap-6 px-5 py-8">
+    <main className="mx-auto flex w-full max-w-xl flex-col gap-6 px-5 py-8">
       <header>
-        <div className="flex items-center justify-between gap-4">
+        <div className="app-only flex items-center justify-between gap-4">
           {/* Served from /registrar/, so the service worker keeps it for a
               phone opened with no signal. */}
           <img src={logo} alt="Omagh Harriers" width={428} height={167} className="h-8 w-auto" />
           {switcher && <SectionSwitcher current={switcher} />}
         </div>
         {title && (
-          <div className="mt-4 flex items-center justify-between gap-4">
+          <div className="flex items-center [.in-app_&]:mt-4 justify-between gap-4">
             <h1 className="text-3xl font-bold text-white">{title}</h1>
             {status}
           </div>

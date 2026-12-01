@@ -1,0 +1,31 @@
+---
+// What a page marks on <html> before it paints, in every layout's <head>:
+// `in-app` when opened from the Harriers icon, and `wip-hidden` while work in
+// progress is hidden. Inline, so nothing flashes.
+---
+
+<script is:inline>
+  // Opened from the Harriers icon, the page is part of the app: see
+  // .app-only and .browser-only in global.css. iOS sets
+  // navigator.standalone instead of honouring the display-mode query.
+  if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true) {
+    document.documentElement.classList.add('in-app');
+  }
+</script>
+<style is:global>
+  html.wip-hidden [data-wip] { display: none; }
+</style>
+<script is:inline define:vars={{ devMode: import.meta.env.DEV }}>
+  (function () {
+    const KEY = 'wipNav';
+    const stored = localStorage.getItem(KEY);
+    const show = stored !== null ? stored === 'true' : devMode;
+    if (!show) document.documentElement.classList.add('wip-hidden');
+
+    window.wipNav = {
+      enable()  { localStorage.setItem(KEY, 'true');  document.documentElement.classList.remove('wip-hidden'); },
+      disable() { localStorage.setItem(KEY, 'false'); document.documentElement.classList.add('wip-hidden'); },
+      reset()   { localStorage.removeItem(KEY); devMode ? document.documentElement.classList.remove('wip-hidden') : document.documentElement.classList.add('wip-hidden'); },
+    };
+  })();
+</script>

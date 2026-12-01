@@ -1,0 +1,118 @@
+---
+// The site's black nav, on every page: the public pages and the members' area
+// through Layout.astro, and the two offline sections through
+// OfflineSectionLayout.astro, so moving between the club app's sections in a
+// browser never loses it. In the app the visitors' links hide (.browser-only)
+// and the logo leads Home; the section switcher goes in the `app` slot.
+
+interface Props {
+  /**
+   * The offline sections pass their own copy, which their worker keeps, so the
+   * logo is there with no signal. The same picture either way.
+   */
+  logo?: string;
+}
+
+const { logo = '/omagh-harriers_white.jpg' } = Astro.props;
+const link = 'px-3 py-2 rounded-md text-sm font-medium hover:bg-gray-900 text-yellow hover:text-amber transition-colors';
+const menuLink = 'block px-3 py-2 rounded-md text-base font-medium hover:bg-gray-900 hover:text-yellow transition-colors';
+---
+
+<!-- SVG Filter for duotone effect -->
+<svg style="position: absolute; width: 0; height: 0;" aria-hidden="true">
+  <defs>
+    <filter id="duotone-yellow">
+      <feColorMatrix
+        type="matrix"
+        values="1 0 0 0 0
+                1 0 0 0 0
+                1 0 0 0 0
+                0 0 0 1 0"
+      />
+      <feComponentTransfer color-interpolation-filters="sRGB">
+        <feFuncR type="table" tableValues="0 1"></feFuncR>
+        <feFuncG type="table" tableValues="0 0.95"></feFuncG>
+        <feFuncB type="table" tableValues="0 0.47"></feFuncB>
+      </feComponentTransfer>
+    </filter>
+  </defs>
+</svg>
+
+<nav class="relative bg-black text-white">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="flex items-center justify-between h-16">
+      <div class="flex items-center">
+        <a href="/" class="browser-only flex items-center hover:opacity-80 transition-opacity">
+          <img src={logo} alt="Omagh Harriers AC" class="h-12 logo-duotone" />
+        </a>
+        <!-- In the app the logo is the way Home, from any page, a public
+             one included: an iPhone home-screen app has no back button. -->
+        <a href="/members" class="app-only flex items-center">
+          <img src={logo} alt="Omagh Harriers AC, Home" class="h-12 logo-duotone" />
+        </a>
+      </div>
+
+      <slot name="app" />
+
+      <!-- Desktop Navigation -->
+      <div class="browser-only hidden md:block">
+        <div class="ml-10 flex items-baseline space-x-4">
+          <a href="/" class={link}>Home</a>
+          <a href="/half-marathon" class={link}>Half Marathon</a>
+          <a href="/juniors" class={link}>Juniors</a>
+          <a data-wip href="/about" class={link}>About</a>
+          <a href="/policies" class={link}>Club Policies</a>
+          <a data-wip href="/members" class={link}>Members' area</a>
+        </div>
+      </div>
+
+      <!-- Mobile menu button -->
+      <div class="browser-only md:hidden">
+        <button
+          id="mobile-menu-button"
+          type="button"
+          class="inline-flex items-center justify-center p-2 rounded-md text-white hover:text-yellow hover:bg-gray-900 transition-colors relative w-10 h-10"
+          aria-controls="mobile-menu"
+          aria-expanded="false"
+        >
+          <span class="sr-only">Open main menu</span>
+          <span class="hamburger-icon">
+            <span class="hamburger-line"></span>
+            <span class="hamburger-line"></span>
+            <span class="hamburger-line"></span>
+          </span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile menu -->
+  <div class="browser-only md:hidden hidden" id="mobile-menu">
+    <div class="px-2 pt-2 pb-3 space-y-1 sm:px-3">
+      <a href="/" class={menuLink}>Home</a>
+      <a href="/half-marathon" class={menuLink}>Half Marathon</a>
+      <a href="/juniors" class={menuLink}>Juniors</a>
+      <a data-wip href="/about" class={menuLink}>About</a>
+      <a href="/policies" class={menuLink}>Club Policies</a>
+      <a data-wip href="/members" class={menuLink}>Members' area</a>
+    </div>
+  </div>
+</nav>
+
+<script>
+  const mobileMenuButton = document.getElementById('mobile-menu-button');
+  const mobileMenu = document.getElementById('mobile-menu');
+
+  mobileMenuButton?.addEventListener('click', () => {
+    const isHidden = mobileMenu?.classList.contains('hidden');
+    if (isHidden) {
+      mobileMenu?.classList.remove('hidden');
+      mobileMenuButton?.setAttribute('aria-expanded', 'true');
+      mobileMenuButton?.classList.add('menu-open');
+    } else {
+      mobileMenu?.classList.add('hidden');
+      mobileMenuButton?.setAttribute('aria-expanded', 'false');
+      mobileMenuButton?.classList.remove('menu-open');
+    }
+  });
+</script>

@@ -7,6 +7,7 @@ import { answerSaysForget, STILL_HELD_PATH } from '../../lib/emergency/still-hel
 import { createSupabaseBrowserClient } from '../../lib/supabase/browser';
 import { holdsFromAccessToken, opensEmergencyContacts, roleClaimIsMissing } from '../../lib/training/registrar';
 import { HeldSections } from '../app/SectionSwitcher';
+import { useMarkHeldSections } from '../app/mark-held';
 import { SignedOut } from '../registrar/SignedOut';
 import { BigButton, Screen } from '../registrar/ui';
 import { useServiceWorker } from '../registrar/useServiceWorker';
@@ -38,6 +39,7 @@ export function EmergencyApp() {
   const holdsFlag = opensEmergencyContacts(token);
   const holds = holdsFromAccessToken(token);
   const held = useMemo(() => sectionsFor(holds), [holds?.role, holds?.registersRunners, holds?.opensEmergencyContacts]);
+  useMarkHeldSections(held);
 
   useEffect(() => {
     if (holdsFlag) rememberSection(phoneStore, 'emergency', held.map((section) => section.key));

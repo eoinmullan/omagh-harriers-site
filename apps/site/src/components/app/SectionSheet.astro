@@ -17,11 +17,11 @@ const { current, sections } = Astro.props;
 <dialog
   id="section-switcher"
   aria-label="Switch section"
-  class="sheet m-auto w-[calc(100%-2rem)] max-w-sm sm:w-64 rounded-lg p-0 shadow-xl backdrop:bg-black/40 sm:backdrop:bg-transparent text-gray-900"
+  class="sheet scheme-light bg-white m-auto w-[calc(100%-2rem)] max-w-sm sm:w-64 rounded-lg p-0 shadow-xl backdrop:bg-black/40 sm:backdrop:bg-transparent text-gray-900"
 >
   <ul class="px-2 py-3 sm:py-2">
     {sections.map((section) => (
-      <li>
+      <li data-section={section.key}>
         <a
           href={section.href}
           aria-current={section.key === current ? 'page' : undefined}

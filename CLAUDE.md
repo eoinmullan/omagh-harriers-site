@@ -73,7 +73,18 @@ The roadmap for the members area lives at `roadmap/members_area_implementation_p
 
 ## WIP feature flag
 
-Affected nav items are marked with `data-wip` in `apps/site/src/layouts/Layout.astro`. To add a new one, just add `data-wip` to its nav link(s). The flag is build-time (`import.meta.env.DEV`) — visible in dev, hidden in prod. See README for the browser console toggle.
+Anything marked `data-wip` is visible in dev and hidden in production
+(`components/HeadMarks.astro`, in every layout's head, before the page
+paints). Today that's the nav's About and Members' area links
+(`components/SiteNav.astro`) and Home's **Top up by card**. React code asks
+`wipIsShownHere()` (`lib/wip.ts`), the same rule. It hides, it doesn't
+protect: a hidden page's address still works. See README for the browser
+console toggle.
+
+**The site nav shows its links from 768px**, closer together until 1024px,
+and the ☰ menu below 768px. At 1024px's spacing the six links need 842px, and
+between 768px and that three of them used to break onto two lines. A seventh
+link means checking 768px again.
 
 ## Training times
 
@@ -113,8 +124,9 @@ only after it has landed.
 
 One app on the home screen for everybody (Phase 10). It's the same site opened
 from an icon, at the same addresses: **Home** (`/members`), **Registration**
-(`/registrar/`) and **Admin** (`/admin`), as what a person holds allows
-(`lib/app/sections.ts`). Desktop browsers see the site as it always was.
+(`/registrar/`), **Emergency contacts** (`/emergency/`) and **Admin**
+(`/admin`), as what a person holds allows (`lib/app/sections.ts`). Desktop
+browsers see the site as it always was, with the section bar under the nav.
 
 - **Only the app's pages link its manifest**, `public/app/manifest-v2.webmanifest`
   (scope `/`, start `/app/`). Its icons are the site's runner

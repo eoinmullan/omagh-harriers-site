@@ -8,7 +8,7 @@ members' area, the admin area and the registrar app used at training.
 - **Framework**: Astro 5, server-rendered (`@astrojs/cloudflare`), Tailwind v4
 - **Hosting**: Cloudflare Pages; every push to `main` deploys
 - **Auth & DB**: Supabase (Postgres with RLS, magic link, Google and Microsoft sign-in)
-- **Registrar app**: a React island at `/registrar/`, installable as a PWA, with an offline write queue and a service worker
+- **The club app, "Harriers"**: the same site installed from an icon, with four sections: Home and Admin (server-drawn), Registration and Emergency contacts (React islands that open offline, with a write queue and a service worker each)
 - **Tests**: Vitest, beside the modules they test
 - **Monorepo**: pnpm workspace with one app, `apps/site`
 
@@ -44,10 +44,13 @@ happens.
 | Path | What |
 | :--- | :--- |
 | `apps/site/src/pages/` | Routes: the public site, `members/`, `admin/`, `registrar/`, `signin/` |
-| `apps/site/src/lib/` | Every rule, unit tested without a database: `credits/`, `training/`, `reports/`, `auth/`, `sync/`, `http/`, `supabase/` |
-| `apps/site/src/components/registrar/` | The registrar app's React island |
+| `apps/site/src/lib/` | Every rule, unit tested without a database: `credits/`, `training/`, `membership/`, `safeguarding/`, `emergency/`, `app/`, `reports/`, `auth/`, `sync/`, `http/`, `supabase/` |
+| `apps/site/src/layouts/` | `Layout.astro` for the site, members' area and admin; `OfflineSectionLayout.astro` for Registration and Emergency contacts; `AdminLayout.astro` |
+| `apps/site/src/components/registrar/`, `emergency/` | The two offline sections' React islands |
+| `apps/site/src/components/app/` | The section switcher, bar and sheet shared by all four sections |
 | `apps/site/src/data/training-schedule.ts` | Published training times |
-| `apps/site/public/registrar/` | The app's service worker, manifest and icons |
+| `apps/site/public/app/` | The club app's manifest, icons and launch page worker |
+| `apps/site/public/registrar/`, `emergency/` | Each offline section's service worker (and the registrar's old manifest, for icons installed before the club app) |
 | `apps/site/scripts/` | The Klubfunder sync CLI |
 | `supabase/migrations/` | The schema, as numbered migrations |
 | `supabase/scripts/` | One-off SQL: removing test data, clearing it at go-live |
@@ -61,12 +64,12 @@ happens.
 
 ## WIP feature flag
 
-Some pages are hidden from the nav in production while in progress. They are visible in dev automatically.
+Anything marked `data-wip` (today the nav's About and Members' area links, and Home's Top up by card) is hidden in production while in progress, and visible in dev automatically.
 
 To toggle in a production or staging environment, open the browser console and call:
 
 ```js
-wipNav.enable()   // show WIP nav items (persists across reloads)
+wipNav.enable()   // show work in progress (persists across reloads)
 wipNav.disable()  // hide them
 wipNav.reset()    // revert to the build-time default
 ```

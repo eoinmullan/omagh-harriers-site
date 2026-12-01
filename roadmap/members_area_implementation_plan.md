@@ -840,14 +840,15 @@ open questions below are still to be settled.
 - [x] Rules in `lib/safeguarding/` (a form in, a row or one sentence out), unit tested like everything else
 - [x] Guardians can view and update what they've submitted
 - [x] Emergency contacts shows the form's contact first, then Klubfunder's if it's a different number (`0031`, 28 Nov 2026). The form and its contact are saved in one transaction; a contact from older questions is left out
-- [~] **Questions in, WIP flag still on (30 Nov 2026).** The real questions, in `lib/safeguarding/questions.ts`: replace the placeholders, raise `QUESTIONS_VERSION`, set `QUESTIONS_ARE_PLACEHOLDERS` to false, point `EMERGENCY_CONTACT` at the real name and number questions, and take the WIP flag off the banner, the admin row, the Members tile and the registrar's warning icon (`wipIsShownHere` in `AttendanceView.tsx`)
+- [x] **Questions in (30 Nov 2026), switched on (1 Dec 2026).** The club's 2027 questions in `lib/safeguarding/questions.ts` (version 2), both adults as emergency contacts, and the WIP flags off the banner, the admin row, the Members tile, the Settings group and the registrar's shield. The members' area isn't public yet, so what's left before parents are let in is the go-live list in `roadmap/safeguarding-form.md`
+- [x] **Easier to fill in and to renew (1 Dec 2026).** Every problem at once, beside its question, with a list at the top; checked in the browser before sending; a warning before leaving unsaved; a sent form opens as a summary with a Change on each section; each adult's details grouped; renewing tags the questions asked each year. School year is a dropdown
 
 ### Storage and access
 
 - [x] Migration: a safeguarding table (or tables) keyed by `member_id`, with RLS. `0030`: one row per member, the answers as JSON with the version of the questions they answer, so new questions are a code change. No grant to any login yet
 - [x] The emergency contacts flag (decision below): built on `principals` in `0026`, moved to `logins` in Phase 12 (`0028`), and given on a member's page, one person at a time
 - [x] Registrars can tell *whether* a child has a form, and nothing else. Not a column grant: without a date of birth that can't tell a child from an adult. `0032`'s `members_with_no_safeguarding_form` returns the ids of under-18s with no current form, and refuses anybody who can't run a session (29 Nov 2026)
-- [ ] Admin/officer screen to see a child's record and which children have none. Which children have none is built: *Safeguarding form* on a member's page, and a *No safeguarding form* filter on Members. Seeing the answers waits on who may
+- [x] Admin/officer screen to see a child's record and which children have none. Which children have none: *Safeguarding form* on a member's page, and a *No safeguarding form* filter on Members. The answers: **View answers** on a member's page, for admins, every view recorded first (`0038`, 30 Nov 2026). The welfare officer's own screen for the logs is the committee's question (P8-4)
 
 ### Emergency contacts section (trackside incidents)
 
@@ -1110,7 +1111,9 @@ emergency contacts section is deferred with the rest of Phase 8.
 
 **Desktop doesn't change.** The app is the same site opened from an icon, at
 the same addresses. In a desktop browser the members' area and admin are what
-they are today, and the registrar stays phone-shaped.
+they are today, and the registrar stays phone-shaped. Since 1 December 2026
+all four sections share one frame in a browser, at any width (see *Tidied*
+below).
 
 ### How you move around it
 
@@ -1146,7 +1149,19 @@ they are today, and the registrar stays phone-shaped.
 - [x] Fold the registrar in: the switcher in its header, and the move from its own manifest to the club app's. Icons already installed keep working until they're replaced
 - [x] Admin as a section: the switcher on its main screens, in place of "Your own account" in More
 - [x] Decide alongside the move from roles to privileges, since the switcher lists privileges: decided in Phase 12, where registrar became a flag, and `sectionsFor` reads a login's role and flags
-- [ ] Check on an iPhone and an Android phone: install from Home, open from the icon, offline launch, switching sections. Built and checked in the dev server at phone and desktop sizes, with the app simulated. Not yet on real devices. Worth checking that iOS opens `/app/` (the manifest's `start_url`) rather than the page the icon was added from; if it doesn't, the icon opens Home, which still works
+- [ ] Check on an iPhone and an Android phone: install from Home, open from the icon, offline launch, switching sections. Built and checked in the dev server at phone and desktop sizes, with the app simulated. Not yet on real devices. Worth checking that iOS opens `/app/` (the manifest's `start_url`) rather than the page the icon was added from; if it doesn't, the icon opens Home, which still works. Also, since 1 Dec 2026: the runner icon on both, and on an iPhone that the header's black runs up under the status bar on Home and Admin as on Registration, with the logo clear of the clock
+
+### Tidied (1 Dec 2026)
+
+Moving between sections jumped: the frame, the switcher and the header all
+changed with the section. Now:
+
+- [x] **In a browser, at any width, all four sections share the site's nav and the section bar**, in the same place. Registration and Emergency contacts get them from `OfflineSectionLayout.astro`; their prerendered pages list every section and the island marks those held. Each section link keeps room for its bold label, so the links don't shift
+- [x] **The bar matches what's below it**: light over Home and Admin, dark over the two apps. A dark bar everywhere was tried and didn't work over the light sections
+- [x] **A fade between sections was tried and dropped**, of the whole page and then of the bar alone: disconcerting, then hard to notice
+- [x] **In the app, all four sections share one header**: black, 64px, the logo leading Home, the section's name with ▾. The offline sections' `AppHeader` matches `SiteNav`'s; every section asks for a `black-translucent` iPhone status bar. Registration's attendance list keeps its compact header, for the rows
+- [x] **The app's icon is the site's runner**, not the registrar's runner-and-clipboard, since the app is four sections: 192, 512 and a maskable 512 drawn from `favicon-v2.svg`, the manifest renamed and the workers' versions bumped. Icons already on a home screen keep the old one until reinstalled (iPhone) or Chrome refreshes it (Android)
+- [x] **The site nav's links no longer wrap at tablet width**: from 768px they sit closer together until 1024px
 
 ### Open questions
 
@@ -1325,6 +1340,7 @@ never removes one.
 - [x] Migration: a lapsed member's attendance may carry `amount_paid_pence`, as a guest's does. `sign_in_member` charges a lapsed member's credit while it covers the session and records cash otherwise, refuses to take an account below zero for a lapsed member, and the cash top-up refuses an account with nobody in good standing, so a bug or a stale phone can't record what the UI wouldn't offer. Its sentence is what the registrar's lost-write message shows. Money collected and `session-cash.ts` count a lapsed member's cash like a guest's
 - [x] Associates: rename "Not paid-up members" on every screen and in `CLAUDE.md`
 - [x] Associates: on an account whose Klubfunder login is shared and whose name isn't one of its members (a parent's account), the superuser gets **Make Mary Kelly an associate**: one tap, with a confirm, that names the login after the account holder. The confirm says it's only for an email that's theirs alone, since access given to it reaches whoever reads that email. The login dialog's name box is filled with the account's name too. Today the same takes opening the login, choosing "Somebody who isn't a member" and typing the name
+- [x] Admin: the seasons and grace periods moved from a link under Members to a **Settings** tab of their own (1 Dec 2026), grouped under headings so more can join; `/admin/membership` redirects there. The safeguarding form's preview and its yearly deletion are a second group
 - [x] Admin: Members shows each member's standing in place of the stored status, with a "2027 not yet paid" tile; a member's page lists their seasons; the superuser records a season by hand for a member added by hand, in place of the old paid/lapsed control, and adding one records no season unless they choose one. An associate stays what Phase 12 made them: a login with their name on an account, never a member row; the grace period's screen
 - [ ] Check end to end with ZZ data, at phone and desktop sizes, and with a dry run of the sync against the current export before applying it
 - [x] Migration `0034`: drop `members.status` once nothing reads it
@@ -1346,7 +1362,7 @@ never removes one.
 | 7 | Review — data integrity, security, privacy, then the code, then behaviour | Phase 6, and before go-live |
 | 8 | Child safeguarding form, the club app's Emergency contacts section (held through a flag of its own), registrar warning, Ts&Cs update | Form contents (TBC), DPIA, committee approval of terms |
 | 9 | Sign in with a 6-digit code as well as the link, inside a home-screen app too (shipped; device checks to come) | Supabase email template |
-| 10 | One club app, "Harriers", for everyone: Home, Registration and Admin sections, a switcher, a launch page that works offline, install guide (built; device checks to come) | Phase 9 |
+| 10 | One club app, "Harriers", for everyone: Home, Registration, Emergency contacts and Admin sections, a switcher, a launch page that works offline, install guide; one frame and one header across the sections, and the site's runner icon (built; device checks to come) | Phase 9 |
 | 11 | Members who train free: a member setting with a reason; sign-ins recorded, nothing charged, ∞ in the registrar app (built) | — |
 | 12 | Logins of their own: an account (a household until 28 Nov 2026) can have several, access only on one person's, club admin and site admin split; who pays is called an account (built) | Before go-live and before Phase 8's flag is given |
 | 13 | Membership by season: memberships recorded per season and never removed, the season on sale stated in code, a grace period set by the superuser, renewal prompts, and lapsed members kept from training as members (built) | Before the next Klubfunder sync |

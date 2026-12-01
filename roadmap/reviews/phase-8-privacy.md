@@ -61,8 +61,9 @@ Once the form is live that's untrue. A proposed new section, for the
 committee to approve with the rest of the drafts:
 
 > **Safeguarding forms.** For each junior member we ask a parent or guardian
-> for two adults to contact in an emergency, the child's school and school
-> year, and, if they choose to tell us, medical conditions, allergies,
+> for two adults to contact in an emergency, with an email address for each
+> so we can contact them about a safeguarding matter, the child's school and
+> school year, and, if they choose to tell us, medical conditions, allergies,
 > injuries, medication and support needs. We keep medical and support
 > information only with the parent's explicit consent, given on the form,
 > which they can withdraw by changing the form or emailing us. It's used to
@@ -75,6 +76,10 @@ committee to approve with the rest of the drafts:
 > doesn't re-register, once the club's grace period for renewing ends.
 
 ### P8-2. The adults' email addresses have no stated use
+
+**Settled, 1 December 2026** (the vice chair): they're for contact about a
+safeguarding matter, where others in the club can be copied in. The privacy
+notice section below says so.
 
 Both adults' emails are required, but nothing uses them. Purpose limitation
 asks the club to say what they're for (contacting the second adult about the

@@ -55,7 +55,7 @@ Pages owns deploys.
 | Domain (existing) | — |
 | Cloudflare Pages | £0 (free tier covers a 40-member club many times over) |
 | Supabase | £0 (free tier: 500MB DB, 50k MAU, plenty for this) |
-| Stripe top-up fees | ~1.4% + 20p per transaction (e.g. 34p on a £10 top-up — paid by club, not member, unless the committee decides otherwise; see Phase 4) |
+| Stripe top-up fees | ~1.4% + 20p per transaction (e.g. 34p on a £10 top-up — paid by the club, agreed with the chair 1 Dec 2026; see Phase 4) |
 | **Total ongoing** | **~£0/year** |
 
 One-off setup: only your time. No per-seat costs, no monthly subscriptions.
@@ -167,17 +167,17 @@ switched on, so production is unchanged until both are dealt with.
 **Open questions, to settle before building:**
 
 - **Amounts.** £10 / £20 / £40 was pencilled in and never confirmed. Fixed buttons only, or a custom amount with a minimum?
-- **Who pays the fee.** The plan says the club absorbs ~1.4% + 20p. Confirm, or pass it on (and if so, how the line reads on the statement)
-- **Stripe account access.** Partly settled (29 Nov 2026): the club already has a Stripe **Standard** account, connected through Klubfunder for membership payments (`acct_1Fk5E3KoJr6vuBOT`, shown under Stripe Account in Klubfunder). Top-ups use the same account, with a restricted key rather than the full secret key. Still open: who holds its owner login, so they can add Eoin as a team member with the Developer role. Ask to be added rather than for the login
-- **Refunds.** Is unused card credit refunded to the card through Stripe, or handed back as cash like everything else? The terms (decision 7 in `committee/privacy-and-terms.md`) currently say cash or transfer only
+- ~~**Who pays the fee.**~~ The club, agreed with the chair 1 Dec 2026
+- **Stripe account access.** Partly settled (29 Nov 2026): the club already has a Stripe **Standard** account, connected through Klubfunder for membership payments (`acct_1Fk5E3KoJr6vuBOT`, shown under Stripe Account in Klubfunder). Top-ups use the same account, with a restricted key rather than the full secret key. Eoin was added as a Developer on 1 Dec 2026
+- ~~**Refunds.**~~ In cash at launch, as the terms say (agreed with the chair 1 Dec 2026). Refunds to the card through Stripe are a possible follow-up in 2027
 - ~~**Running on Cloudflare.**~~ Settled: plain `fetch` and SubtleCrypto, no Stripe SDK. The site makes one call and checks one signature
 - ~~**Middleware.**~~ Settled: the webhook is `/api/stripe/webhook`, outside the gate
 - **Terms and privacy notice.** Stripe becomes a processor of payment data, and card payment needs its own terms (see the Ts&Cs work in Phase 8)
 - **Registrar app.** Does the balance a registrar sees need to say a card top-up is pending? A webhook normally lands within seconds, so probably not
 
-- [ ] Get added to the club's Stripe account (the one Klubfunder uses) as a Developer, and create a restricted key with write access to Checkout Sessions
+- [~] Get added to the club's Stripe account (the one Klubfunder uses) as a Developer (done, 1 Dec 2026), and create a restricted key with write access to Checkout Sessions
 - [ ] Add `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` to env (`.env.example` lists them; test keys from any Stripe account for dev)
-- [x] Create `src/pages/members/topup.astro` — fixed amount buttons (£10 / £20 / £40, pending final stakeholder confirmation), creates Stripe Checkout session with `principal_id` and `login_id` in metadata. Refuses an account nobody on is a member of
+- [x] Create `src/pages/members/topup.astro` — fixed amount buttons (£10 / £20 / £40, agreed with the chair 1 Dec 2026), creates Stripe Checkout session with `principal_id` and `login_id` in metadata. Refuses an account nobody on is a member of
 - [x] Create `src/pages/members/topup/success.astro` — post-payment confirmation page, showing the amount once the webhook has recorded it
 - [~] **Not as written: keyed on the Checkout session, not the event.** `src/pages/api/stripe/webhook.ts` verifies Stripe's signature and writes `top_up_stripe` with the service-role client, keyed `stripe:<checkout session id>`. One payment can arrive as more than one event (completed, then async payment succeeded), each with its own id
 - [x] A paid Checkout is recorded even if the account lapsed while it was open: the money has been taken. Migration `0035` drops 0033's reference to a `top_up_card` type that never existed, so the trigger names only cash

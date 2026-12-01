@@ -31,3 +31,7 @@ CLAUDE.local.md
 
 # Supabase CLI link state (project ref, pooler URL) — local only
 supabase/.temp/
+
+# Working notes that stay on this machine: committee agendas, drafts to send
+# round, anything not for the repo's history
+private/

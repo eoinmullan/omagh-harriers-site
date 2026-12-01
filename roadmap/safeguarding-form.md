@@ -226,9 +226,13 @@ the rules and saves nothing, so the questions can be checked before go-live.
 ## Open questions for the committee
 
 - ~~The medical consent wording~~ Approved 30 Nov 2026, as above
-- **Who sees a "no photos" answer** beyond Emergency contacts (whoever posts
-  to social media?)
-- **When does a year's form lapse?** 1 January, or with membership's grace
-  period? When does the next year's form open (December)?
-- **Emails**: are the adults' emails used for anything, or only kept?
-- **Adults over 18** still need no form?
+- ~~Who sees a "no photos" answer~~ Administrators, who tell the PRO
+  privately (1 Dec 2026). It stays out of Emergency contacts
+- ~~When does a year's form lapse?~~ With membership's grace period, as
+  built: forms are by season (1 Dec 2026)
+- ~~Emails~~ For contact about a safeguarding matter, where others in the
+  club can be copied in (vice chair, 1 Dec 2026)
+- ~~Adults over 18~~ No form, as in previous years (1 Dec 2026)
+- Nothing about the members' area has been approved yet: the privacy notice,
+  the terms, Emergency contacts and the DPIA all go to the committee on
+  16 December 2026. Until then they can be improved freely

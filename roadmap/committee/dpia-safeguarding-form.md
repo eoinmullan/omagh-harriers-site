@@ -151,8 +151,8 @@ information.
 - Coaches see only what an incident needs. The adults' emails, the school
   and the photos answer never reach their phones.
 - Registrars see only that a form is missing.
-- **TBD (P8-2):** the adults' email addresses have no stated use. Say what
-  they're for, or stop asking.
+- **The adults' emails** are for contact about a safeguarding matter, where
+  others in the club can be copied in (the vice chair, 1 December 2026).
 
 ### Accuracy
 
@@ -245,9 +245,8 @@ starting. None is, once the TBD items are done.
 ### Actions before go-live
 
 1. Approve and publish the privacy notice section (R8, P8-1).
-2. Decide what the adults' emails are for, or stop asking (P8-2).
-3. Confirm who holds Emergency contacts access, and that a phone's own
+2. Confirm who holds Emergency contacts access, and that a phone's own
    encryption is enough (R1, R3, P8-3).
-4. Set the retention period for the access records (R11, P8-4).
-5. Get the welfare officer's view, and check against Athletics NI guidance.
-6. Run `clear-safeguarding-test-data.sql`, then remove the WIP flag.
+3. Set the retention period for the access records (R11, P8-4).
+4. Get the welfare officer's view, and check against Athletics NI guidance.
+5. Run `clear-safeguarding-test-data.sql`, then remove the WIP flag.

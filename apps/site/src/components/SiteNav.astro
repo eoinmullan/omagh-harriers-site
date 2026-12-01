@@ -20,7 +20,7 @@ interface Props {
 }
 
 const { logo = '/omagh-harriers_white.jpg', browserOnly = false } = Astro.props;
-const link = 'px-3 py-2 rounded-md text-sm font-medium hover:bg-gray-900 text-yellow hover:text-amber transition-colors';
+const link = 'whitespace-nowrap px-2 lg:px-3 py-2 rounded-md text-sm font-medium hover:bg-gray-900 text-yellow hover:text-amber transition-colors';
 const menuLink = 'block px-3 py-2 rounded-md text-base font-medium hover:bg-gray-900 hover:text-yellow transition-colors';
 ---
 
@@ -63,8 +63,11 @@ const menuLink = 'block px-3 py-2 rounded-md text-base font-medium hover:bg-gray
       <slot name="app" />
 
       <!-- Desktop Navigation -->
+      <!-- From 768px. At the roomier spacing the six links need 842px, and
+           below that three of them broke onto two lines, so until 1024px they
+           sit closer together: about 710px. -->
       <div class="browser-only hidden md:block">
-        <div class="ml-10 flex items-baseline space-x-4">
+        <div class="ml-4 lg:ml-10 flex items-baseline space-x-1 lg:space-x-4">
           <a href="/" class={link}>Home</a>
           <a href="/half-marathon" class={link}>Half Marathon</a>
           <a href="/juniors" class={link}>Juniors</a>

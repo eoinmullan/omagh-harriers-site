@@ -85,15 +85,51 @@ export function reminderLine(children: readonly Pick<Child, 'first_name'>[], onS
   return `${names} ${children.length === 1 ? 'needs' : 'need'} a ${onSale} safeguarding form.`;
 }
 
-/** One child's line on the account's list of forms, and whether it asks them to do something. */
-export function formStatusLine(form: FormOnFile | undefined, now: SeasonsNow): { line: string; needsDoing: boolean } {
+/** What a child's line on the list leads to: the summary of a sent form, renewing last season's, or filling one in. */
+export type FormAction = 'view' | 'renew' | 'fill-in';
+
+/** One child's line on the account's list of forms, and what tapping it does. */
+export function formStatusLine(form: FormOnFile | undefined, now: SeasonsNow): { line: string; action: FormAction } {
   const standing = formStandingOf(form, now);
-  if (form && standing === 'current') return { line: `Sent ${formatClubDate(form.updated_at)}`, needsDoing: false };
-  if (form && standing === 'due') return { line: `${form.season} form on file. Please fill in ${now.onSale}`, needsDoing: true };
+  const action = formAction(form, now.onSale);
+  if (form && standing === 'current') return { line: `Sent ${formatClubDate(form.updated_at)}`, action };
+  if (form && standing === 'due') return { line: `${form.season} form on file. Please renew it for ${now.onSale}`, action };
   if (form && form.questions_version !== QUESTIONS_VERSION && seasonStanding(form.season, now) !== 'missing') {
-    return { line: 'The questions have changed. Please fill it in again', needsDoing: true };
+    return { line: 'The questions have changed. Please fill it in again', action };
   }
-  return { line: `Not filled in for ${now.onSale} yet`, needsDoing: true };
+  return { line: `Not filled in for ${now.onSale} yet`, action };
+}
+
+function formAction(form: Pick<FormOnFile, 'questions_version' | 'season'> | undefined, onSale: number): FormAction {
+  const mode = formMode(form, onSale, false);
+  return mode === 'view' ? 'view' : mode === 'renew' ? 'renew' : 'fill-in';
+}
+
+/**
+ * How a child's form page opens. A form sent for the season on sale opens as
+ * a summary (`view`), and as the form itself once the parent asks to change
+ * it (`change`). Last season's answers to today's questions open the form
+ * filled in for renewing (`renew`). Anything else is filled in from scratch
+ * (`new`).
+ */
+export type FormMode = 'view' | 'change' | 'renew' | 'new';
+
+export function formMode(
+  form: Pick<FormOnFile, 'questions_version' | 'season'> | null | undefined,
+  onSale: number,
+  changing: boolean,
+): FormMode {
+  if (!form || form.questions_version !== QUESTIONS_VERSION) return 'new';
+  if (form.season < onSale) return 'renew';
+  return changing ? 'change' : 'view';
+}
+
+/** Whether a change leaves the answers on file exactly as they were, so there's nothing to save. */
+export function isUnchanged(answers: Answers, onFile: unknown): boolean {
+  if (typeof onFile !== 'object' || onFile === null) return false;
+  const before = onFile as Record<string, unknown>;
+  const keys = new Set([...Object.keys(answers), ...Object.keys(before)]);
+  return [...keys].every((key) => answers[key] === before[key]);
 }
 
 /**
@@ -104,6 +140,11 @@ export function formStatusLine(form: FormOnFile | undefined, now: SeasonsNow): {
  */
 export function formsToDelete(forms: readonly Pick<FormOnFile, 'member_id' | 'season'>[], now: SeasonsNow): string[] {
   return forms.filter((form) => seasonStanding(form.season, now) === 'missing').map((form) => form.member_id);
+}
+
+/** Where a sent form stands, at the top of its summary. */
+export function sentLine(form: Pick<FormOnFile, 'season' | 'updated_at'>): string {
+  return `Sent ${formatClubDate(form.updated_at)}, for the ${form.season} season`;
 }
 
 function formatClubDate(iso: string): string {
@@ -117,18 +158,55 @@ export function whyNotThisChild(member: (Child & { principal_id: string }) | nul
   return null;
 }
 
+/** Something to fix before the form can be sent, said beside the question it's about. */
+export interface Problem {
+  key: string;
+  message: string;
+}
+
+/** The answers to store, or every problem with them, so a parent fixes them all in one go. */
 export function planSafeguardingForm(
   field: (name: string) => string,
   questions: readonly Question[] = QUESTIONS,
-): { answers: Answers } | { problem: string } {
+): { answers: Answers } | { problems: Problem[] } {
   const answers: Answers = {};
+  const problems: Problem[] = [];
   for (const question of questions) {
     if (!isAsked(question, answers)) continue;
     const answer = answerTo(question, tidied(question, field(question.key)));
-    if ('problem' in answer) return answer;
-    if (answer.value !== undefined) answers[question.key] = answer.value;
+    if ('problem' in answer) problems.push({ key: question.key, message: answer.problem });
+    else if (answer.value !== undefined) answers[question.key] = answer.value;
   }
-  return { answers };
+  return problems.length > 0 ? { problems } : { answers };
+}
+
+/**
+ * The problems to keep on screen as a parent fixes them: only those already
+ * shown after a Save, each cleared as soon as it's fixed. A new one, like a
+ * follow-up that's just appeared, waits for the next Save.
+ */
+export function problemsStillShown(shown: ReadonlySet<string>, problems: readonly Problem[]): Problem[] {
+  return problems.filter((problem) => shown.has(problem.key));
+}
+
+/** Leaving an email or phone box: something typed in the wrong shape is said at once, before Save. */
+export function problemOnLeaving(question: Question, typed: string): Problem | null {
+  if (question.kind !== 'email' && question.kind !== 'phone') return null;
+  const tidy = tidied(question, typed);
+  if (tidy === '') return null;
+  const answer = answerTo(question, tidy);
+  return 'problem' in answer ? { key: question.key, message: answer.problem } : null;
+}
+
+/** A question's label where it's read on its own, away from its group: "First adult's name". */
+export function fullLabel(question: Pick<Question, 'label' | 'group'>): string {
+  if (!question.group) return question.label;
+  return `${question.group}'s ${question.label.charAt(0).toLowerCase()}${question.label.slice(1)}`;
+}
+
+/** Asked afresh each season: not filled in from last season's form. */
+export function isAskedEachSeason(question: Question): boolean {
+  return question.kind === 'agreement' || question.freshEachSeason === true;
 }
 
 /** A question with no triggers is always asked; one with triggers once any is met by the answers so far. */
@@ -144,31 +222,33 @@ function tidied(question: Question, typed: string): string {
   return question.kind === 'text' ? typed.trim() : typed.trim().replace(/\s+/g, ' ');
 }
 
+const PHONE_EXAMPLE = '07700 900123';
+
 function answerTo(question: Question, typed: string): { value: Answer | undefined } | { problem: string } {
   if (question.kind === 'yes-no') {
     if (typed === 'yes') return { value: true };
     if (typed === 'no') return { value: false };
-    return { problem: `Choose Yes or No for "${question.label}".` };
+    return { problem: 'Choose Yes or No.' };
   }
 
   if (question.kind === 'choice') {
-    return question.options.includes(typed) ? { value: typed } : { problem: `Choose an answer for "${question.label}".` };
+    return question.options.includes(typed) ? { value: typed } : { problem: 'Choose one from the list.' };
   }
 
   if (question.kind === 'agreement') {
-    return typed === 'yes' ? { value: true } : { problem: `Tick the box for "${question.label}" to send the form.` };
+    return typed === 'yes' ? { value: true } : { problem: 'Tick the box to agree.' };
   }
 
-  if (typed === '') return question.optional ? { value: undefined } : { problem: `Fill in "${question.label}".` };
-
-  if (question.kind === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(typed)) {
-    return { problem: `"${typed}" doesn't look like an email address. Check it for "${question.label}".` };
+  if (typed === '' && question.optional) return { value: undefined };
+  if (question.kind === 'email' && (typed === '' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(typed))) {
+    return { problem: 'Enter an email address, like name@example.com.' };
   }
-  if (question.kind === 'phone' && !looksLikeAPhoneNumber(typed)) {
-    return { problem: `"${typed}" doesn't look like a phone number. Check it for "${question.label}".` };
+  if (question.kind === 'phone' && (typed === '' || !looksLikeAPhoneNumber(typed))) {
+    return { problem: `Enter a phone number, like ${PHONE_EXAMPLE}.` };
   }
+  if (typed === '') return { problem: 'Fill this in.' };
   if (typed.length > TEXT_ANSWER_MAX) {
-    return { problem: `"${question.label}" can be up to ${TEXT_ANSWER_MAX} characters. That's ${typed.length}.` };
+    return { problem: `Use up to ${TEXT_ANSWER_MAX} characters. This has ${typed.length}.` };
   }
   return { value: typed };
 }
@@ -192,7 +272,7 @@ export function typedFrom(
 ): Record<string, string> {
   if (!form || form.questions_version !== QUESTIONS_VERSION || typeof form.answers !== 'object' || form.answers === null) return {};
   const askedAgain = new Set(
-    form.season < onSale ? questions.filter((question) => question.kind === 'agreement' || question.freshEachSeason).map((question) => question.key) : [],
+    form.season < onSale ? questions.filter(isAskedEachSeason).map((question) => question.key) : [],
   );
   return Object.fromEntries(
     Object.entries(form.answers as Record<string, unknown>)
@@ -247,7 +327,7 @@ export function answeredSections(sections: readonly Section[], answers: Answers)
       title: section.title,
       rows: section.questions
         .filter((question) => answers[question.key] !== undefined)
-        .map((question) => ({ label: question.label, value: shownAnswer(question, answers[question.key]) })),
+        .map((question) => ({ label: fullLabel(question), value: shownAnswer(question, answers[question.key]) })),
     }))
     .filter((section) => section.rows.length > 0);
 }
@@ -283,8 +363,9 @@ export function sectionsFor(fill: { name: string; season: number }, sections: re
 /**
  * CSS that hides each follow-up question until one of its triggers is met, so
  * the form works without JavaScript. Each question is drawn in an element with
- * the id `question-<key>`, and a free-text box carries a placeholder of a single
- * space so `:placeholder-shown` can tell it's empty.
+ * the id `question-<key>`, a free-text box carries a placeholder of a single
+ * space so `:placeholder-shown` can tell it's empty, and a choice's dropdown
+ * starts on a blank option, so it's answered once that isn't selected.
  */
 export function revealRules(questions: readonly Question[], formId: string): string {
   const byKey = new Map(questions.map((question) => [question.key, question]));
@@ -299,8 +380,11 @@ export function revealRules(questions: readonly Question[], formId: string): str
 
 function triggerMetSelector(trigger: Trigger, byKey: ReadonlyMap<string, Question>): string {
   if ('yesTo' in trigger) return `input[name="${trigger.yesTo}"][value="yes"]:checked`;
-  const typedIn = ['line', 'text', 'email', 'phone'].includes(byKey.get(trigger.anyAnswerTo)?.kind ?? '');
-  return typedIn
-    ? `:is(input, textarea)[name="${trigger.anyAnswerTo}"]:not(:placeholder-shown)`
-    : `input[name="${trigger.anyAnswerTo}"]:checked`;
+  const key = trigger.anyAnswerTo;
+  const kind = byKey.get(key)?.kind;
+  if (kind === 'choice') return `select[name="${key}"] option[value=""]:not(:checked)`;
+  if (kind === 'line' || kind === 'text' || kind === 'email' || kind === 'phone') {
+    return `:is(input, textarea)[name="${key}"]:not(:placeholder-shown)`;
+  }
+  return `input[name="${key}"]:checked`;
 }

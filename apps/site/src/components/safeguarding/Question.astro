@@ -4,31 +4,47 @@ import { TEXT_ANSWER_MAX, isOptional, type Question } from '../../lib/safeguardi
 // One question on the safeguarding form, drawn for its kind. The wrapper's id
 // is what revealRules hides a follow-up by, and free-text boxes carry a
 // placeholder of one space so CSS can tell when they're empty.
+//
+// A problem is said in red above the answer, the question gets a red bar
+// down its side, and the answer is marked invalid and described by the
+// message. FormFields' script fills and clears the same element as a parent
+// fixes things, so it's always drawn, empty when there's nothing to say.
 
 interface Props {
   question: Question;
   typed: string | undefined;
+  problem?: string;
+  /** Renewing: a tag saying this one isn't filled in from last season. */
+  askedEachYear?: boolean;
 }
 
-const { question, typed } = Astro.props;
+const { question, typed, problem, askedEachYear = false } = Astro.props;
 const inputId = `answer-${question.key}`;
 const hintId = question.hint ? `${inputId}-hint` : undefined;
+const errorId = `error-${question.key}`;
+const describedBy = [hintId, errorId].filter(Boolean).join(' ');
+const invalid = problem ? 'true' : undefined;
+const autocomplete = 'autocomplete' in question && question.autocomplete ? question.autocomplete : 'off';
 const tile =
   'flex items-center gap-3 border border-gray-200 rounded-md px-3 py-2.5 min-h-11 cursor-pointer has-[:checked]:border-gray-900 has-[:checked]:bg-gray-50';
 ---
 
-<div id={`question-${question.key}`}>
+<div id={`question-${question.key}`} class="question" data-question={question.key} data-problem={problem ? '' : undefined}>
   {question.kind === 'yes-no' && (
-    <fieldset aria-describedby={hintId}>
-      <legend class="field-label">{question.label}</legend>
+    <fieldset aria-describedby={describedBy}>
+      <legend class="field-label">
+        {question.label}
+        {askedEachYear && <span class="asked-each-year">Asked each year</span>}
+      </legend>
       {question.hint && <p id={hintId} class="text-sm text-gray-500 mb-2">{question.hint}</p>}
+      <p id={errorId} class="question-error">{problem}</p>
       <div class="grid grid-cols-2 gap-2">
         <label class={tile}>
-          <input type="radio" name={question.key} value="yes" checked={typed === 'yes'} />
+          <input id={inputId} type="radio" name={question.key} value="yes" checked={typed === 'yes'} aria-invalid={invalid} />
           <span class="font-medium">Yes</span>
         </label>
         <label class={tile}>
-          <input type="radio" name={question.key} value="no" checked={typed === 'no'} />
+          <input type="radio" name={question.key} value="no" checked={typed === 'no'} aria-invalid={invalid} />
           <span class="font-medium">No</span>
         </label>
       </div>
@@ -36,26 +52,32 @@ const tile =
   )}
 
   {question.kind === 'choice' && (
-    <fieldset aria-describedby={hintId}>
-      <legend class="field-label">{question.label}</legend>
-      {question.hint && <p id={hintId} class="text-sm text-gray-500 mb-2">{question.hint}</p>}
-      <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+    <>
+      <label class="field-label" for={inputId}>
+        {question.label}
+        {askedEachYear && <span class="asked-each-year">Asked each year</span>}
+      </label>
+      {question.hint && <p id={hintId} class="text-sm text-gray-500 mb-1">{question.hint}</p>}
+      <p id={errorId} class="question-error">{problem}</p>
+      <select id={inputId} name={question.key} aria-describedby={describedBy} aria-invalid={invalid} class="field min-h-11">
+        <option value="" selected={!typed}>Choose…</option>
         {question.options.map((option) => (
-          <label class={tile}>
-            <input type="radio" name={question.key} value={option} checked={typed === option} />
-            <span class="font-medium">{option}</span>
-          </label>
+          <option value={option} selected={typed === option}>{option}</option>
         ))}
-      </div>
-    </fieldset>
+      </select>
+    </>
   )}
 
   {question.kind === 'agreement' && (
-    <fieldset aria-describedby={hintId}>
-      <legend class="field-label">{question.label}</legend>
+    <fieldset aria-describedby={describedBy}>
+      <legend class="field-label">
+        {question.label}
+        {askedEachYear && <span class="asked-each-year">Asked each year</span>}
+      </legend>
       {question.hint && <p id={hintId} class="text-sm text-gray-500 mb-2">{question.hint}</p>}
+      <p id={errorId} class="question-error">{problem}</p>
       <label class:list={[tile, 'items-start py-3']}>
-        <input type="checkbox" name={question.key} value="yes" checked={typed === 'yes'} class="mt-1 size-5 shrink-0" />
+        <input id={inputId} type="checkbox" name={question.key} value="yes" checked={typed === 'yes'} aria-invalid={invalid} class="mt-1 size-5 shrink-0" />
         <span>{question.statement}</span>
       </label>
     </fieldset>
@@ -66,20 +88,23 @@ const tile =
       <label class="field-label" for={inputId}>
         {question.label}
         {isOptional(question) && <span class="text-gray-400 font-normal"> (optional)</span>}
+        {askedEachYear && <span class="asked-each-year">Asked each year</span>}
       </label>
       {question.hint && <p id={hintId} class="text-sm text-gray-500 mb-1">{question.hint}</p>}
+      <p id={errorId} class="question-error">{problem}</p>
       {question.kind === 'text' ? (
-        <textarea id={inputId} name={question.key} rows={4} maxlength={TEXT_ANSWER_MAX} placeholder=" " aria-describedby={hintId} class="field">{typed ?? ''}</textarea>
+        <textarea id={inputId} name={question.key} rows={4} maxlength={TEXT_ANSWER_MAX} placeholder=" " aria-describedby={describedBy} aria-invalid={invalid} class="field">{typed ?? ''}</textarea>
       ) : (
         <input
           id={inputId}
           name={question.key}
           type={question.kind === 'email' ? 'email' : question.kind === 'phone' ? 'tel' : 'text'}
-          autocomplete={question.kind === 'email' ? 'email' : question.kind === 'phone' ? 'tel' : 'off'}
+          autocomplete={autocomplete}
           maxlength={TEXT_ANSWER_MAX}
           placeholder=" "
           value={typed ?? ''}
-          aria-describedby={hintId}
+          aria-describedby={describedBy}
+          aria-invalid={invalid}
           class="field"
         />
       )}

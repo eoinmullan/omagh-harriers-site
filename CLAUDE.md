@@ -682,6 +682,28 @@ member's admin page, the Members tile and the lapsed-forms step carry
 - **The form names its emergency contacts** (`EMERGENCY_CONTACTS` in
   `questions.ts`, at most two), which Emergency contacts shows first. See *Emergency
   contacts*
+- **Every problem is said at once, beside its question** (1 December
+  2026). `planSafeguardingForm` returns all the problems, each a short
+  message ("Choose Yes or No") drawn above the answer with a red bar, and a
+  list at the top links to them. That much is the server's and works without
+  JavaScript. `FormFields`' script runs the same rules before sending, takes
+  the parent to the first problem, clears each as it's fixed
+  (`problemsStillShown`: a new one waits for the next Save), checks an email
+  or phone number on leaving the box (`problemOnLeaving`), and warns before
+  leaving with changes unsaved. One page, not steps: renewing is mostly
+  checking, and steps would mean keeping a child's medical answers as a draft
+- **A sent form opens as a summary** (`formMode`): its answers under their
+  questions (`AnsweredForm`, the admin's view too), with a Change on each
+  section opening the form there (`?change`), whose button says **Save
+  changes**. Saving with nothing changed writes nothing (`isUnchanged`), so
+  the date it was sent stays true. Last season's opens filled in to renew,
+  with the questions asked each year tagged; otherwise the button says
+  **Send Alex's form**. Save is never disabled: a renewal with nothing to
+  change still has to be sent
+- **Each adult's details are a group** (`group` on a question), drawn under
+  "First adult" with short labels and read elsewhere as "First adult's
+  name" (`fullLabel`). Only the first adult's boxes let the browser fill in
+  the parent's own name, phone and email
 - **An admin can preview the form** at `/admin/safeguarding-form`, linked
   from Membership seasons: the same components as the parent's page
   (`FormFields`, `WhoseForm`) for a sample child, Alex, so the preview

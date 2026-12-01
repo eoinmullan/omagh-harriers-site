@@ -7,7 +7,7 @@ import { createSupabaseAdminClientFromLocals } from '../../../lib/supabase/admin
 import { orThrow } from '../../../lib/supabase/or-throw';
 import { whoIsSignedIn } from '../../../lib/auth/signed-in';
 import { takeFlash } from '../../../lib/http/after-post';
-import { formStatusLine, needsAForm } from '../../../lib/safeguarding/forms';
+import { formStatusLine, needsAForm, type FormAction } from '../../../lib/safeguarding/forms';
 import { seasonsNow } from '../../../lib/safeguarding/seasons-now';
 
 // The household's children and whether each has a safeguarding form on file
@@ -33,6 +33,7 @@ const forms = children.length === 0 ? [] : orThrow(await adminClient
 const formByMember = new Map(forms.map((form) => [form.member_id, form]));
 
 const success = takeFlash(Astro.cookies);
+const ACTION_WORDS: Record<FormAction, string> = { view: 'View', renew: 'Renew', 'fill-in': 'Fill in' };
 ---
 
 <Layout title="Safeguarding forms — Omagh Harriers AC">
@@ -62,10 +63,10 @@ const success = takeFlash(Astro.cookies);
               <a href={`/members/safeguarding/${child.id}`} class="flex items-center justify-between gap-4 px-4 py-3 min-h-15 hover:bg-gray-50 active:bg-gray-100">
                 <span class="min-w-0">
                   <span class="block font-medium">{child.first_name} {child.surname}</span>
-                  <span class:list={['block text-sm', status.needsDoing ? 'text-amber-800' : 'text-gray-500']}>{status.line}</span>
+                  <span class:list={['block text-sm', status.action === 'view' ? 'text-gray-500' : 'text-amber-800']}>{status.line}</span>
                 </span>
                 <span class="shrink-0 inline-flex items-center gap-1 text-sm font-medium">
-                  {status.needsDoing ? 'Fill in' : 'View'} <span aria-hidden="true" class="text-2xl text-gray-300">›</span>
+                  {ACTION_WORDS[status.action]} <span aria-hidden="true" class="text-2xl text-gray-300">›</span>
                 </span>
               </a>
             </li>

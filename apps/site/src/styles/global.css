@@ -135,6 +135,40 @@
     margin-bottom: 0.25rem;
   }
 
+  /* A question on the safeguarding form. One with a problem gets a red bar
+     down its side, red boxes and the message above them, which is the
+     pattern GOV.UK and most banks use. Scrolled to with a little room above. */
+  .question {
+    scroll-margin-top: 1rem;
+  }
+  .question[data-problem] {
+    border-left: 4px solid var(--color-red-700);
+    padding-left: 0.875rem;
+  }
+  .question[data-problem] .field {
+    border-color: var(--color-red-700);
+  }
+  .question-error {
+    color: var(--color-red-700);
+    font-weight: 600;
+    font-size: 0.875rem;
+    margin-bottom: 0.375rem;
+  }
+  .question-error:empty {
+    display: none;
+  }
+  .asked-each-year {
+    display: inline-block;
+    margin-left: 0.5rem;
+    padding: 0 0.5rem;
+    border-radius: 9999px;
+    background: var(--color-amber-100);
+    color: var(--color-amber-900);
+    font-size: 0.75rem;
+    font-weight: 500;
+    vertical-align: 0.125rem;
+  }
+
   /* Every list in the admin area is one of these. A row with data-href opens
      that item when clicked anywhere; its name cell holds the real link, so the
      keyboard and screen readers get one link per row. */

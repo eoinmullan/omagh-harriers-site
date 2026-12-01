@@ -1,0 +1,39 @@
+---
+import Section from '../admin/Section.astro';
+import SummaryList from '../admin/SummaryList.astro';
+import SummaryRow from '../admin/SummaryRow.astro';
+import { answeredSections, type Answers } from '../../lib/safeguarding/forms';
+import type { Section as FormSection } from '../../lib/safeguarding/questions';
+
+// A sent form read back: each section's answers under their questions, the
+// "check your answers" pattern. The parent's summary gives each section a
+// Change, opening the form at that section; an admin's view has none.
+
+interface Props {
+  sections: readonly FormSection[];
+  answers: Answers;
+  /** Where Change goes for the section at this index on the form. No Change without it. */
+  changeHref?: (sectionIndex: number) => string;
+}
+
+const { sections, answers, changeHref } = Astro.props;
+const answered = answeredSections(sections, answers);
+const indexOf = (title: string) => sections.findIndex((section) => section.title === title);
+---
+
+{answered.map((section) => (
+  <Section title={section.title}>
+    {changeHref && (
+      <a slot="actions" href={changeHref(indexOf(section.title))} class="inline-flex items-center min-h-11 text-sm font-medium underline">
+        Change<span class="sr-only"> {section.title}</span>
+      </a>
+    )}
+    <SummaryList>
+      {section.rows.map((row) => (
+        <SummaryRow label={row.label}>
+          <span class="whitespace-pre-line break-words">{row.value}</span>
+        </SummaryRow>
+      ))}
+    </SummaryList>
+  </Section>
+))}

@@ -4,20 +4,38 @@ import PageContainer from '../../../components/PageContainer.astro';
 import Flash from '../../../components/admin/Flash.astro';
 import PlaceholderNotice from '../../../components/safeguarding/PlaceholderNotice.astro';
 import FormFields from '../../../components/safeguarding/FormFields.astro';
+import AnsweredForm from '../../../components/safeguarding/AnsweredForm.astro';
 import WhoseForm from '../../../components/safeguarding/WhoseForm.astro';
 import { createSupabaseAdminClientFromLocals } from '../../../lib/supabase/admin';
 import { orThrow } from '../../../lib/supabase/or-throw';
 import { whoIsSignedIn } from '../../../lib/auth/signed-in';
-import { redirectAfterPost } from '../../../lib/http/after-post';
+import { redirectAfterPost, takeFlash } from '../../../lib/http/after-post';
 import { submittedFormId } from '../../../lib/http/form-id';
-import { emergencyContactsFrom, emergencyDetailsFrom, planSafeguardingForm, sectionsFor, typedFrom, whyNotThisChild } from '../../../lib/safeguarding/forms';
+import {
+  emergencyContactsFrom,
+  emergencyDetailsFrom,
+  formMode,
+  isUnchanged,
+  planSafeguardingForm,
+  sectionsFor,
+  sentLine,
+  typedFrom,
+  whyNotThisChild,
+  type Answers,
+  type Problem,
+} from '../../../lib/safeguarding/forms';
 import { QUESTIONS_VERSION } from '../../../lib/safeguarding/questions';
 import { seasonOnSale } from '../../../lib/membership/seasons';
 
-// One child's safeguarding form, filled in or changed by their household
-// (Phase 8). Saving replaces what was there. Read and written with the
-// service role, scoped to this household: whyNotThisChild refuses a member
-// of any other household before anything is read or written.
+// One child's safeguarding form, for their household (Phase 8). Saving
+// replaces what was there. Read and written with the service role, scoped to
+// this household: whyNotThisChild refuses a member of any other household
+// before anything is read or written.
+//
+// A form sent for the season on sale opens as a summary of its answers, with
+// a Change on each section that opens the form at that section (`?change`).
+// Last season's opens filled in, for renewing. Saving a change that changes
+// nothing writes nothing, so the date it was sent stays true.
 
 const { login, household } = whoIsSignedIn(Astro.locals);
 const adminClient = createSupabaseAdminClientFromLocals(Astro.locals);
@@ -41,43 +59,56 @@ if (refusal || !member) return Astro.redirect('/members/safeguarding');
 // back after signing out on a shared computer doesn't show them (S8-1).
 Astro.response.headers.set('Cache-Control', 'no-store');
 
-const sections = sectionsFor({ name: member.first_name, season: seasonOnSale() });
+const onSale = seasonOnSale();
+const sections = sectionsFor({ name: member.first_name, season: onSale });
 const questions = sections.flatMap((section) => section.questions);
+const ownPage = `/members/safeguarding/${member.id}`;
+
+const onFile = orThrow(await adminClient
+  .from('safeguarding_forms')
+  .select('answers, questions_version, season, updated_at')
+  .eq('member_id', member.id)
+  .maybeSingle());
+
+const posted = Astro.request.method === 'POST';
+const mode = formMode(onFile, onSale, posted || Astro.url.searchParams.has('change'));
 
 let error: string | null = null;
+let problems: Problem[] = [];
 let typed: Record<string, string> | null = null;
 
-if (Astro.request.method === 'POST') {
+if (posted) {
   const formData = await Astro.request.formData();
   const field = (name: string) => ((formData.get(name) as string | null) ?? '').toString();
   const plan = planSafeguardingForm(field, questions);
 
-  if ('problem' in plan) {
-    error = plan.problem;
+  if ('problems' in plan) {
+    problems = plan.problems;
     typed = Object.fromEntries(questions.map((question) => [question.key, field(question.key)]));
+  } else if (mode === 'change' && isUnchanged(plan.answers, onFile?.answers)) {
+    return redirectAfterPost(Astro, `Nothing had changed, so ${member.first_name}'s form is as it was.`, ownPage);
   } else {
     // The form, its emergency contacts and what to know at an incident are saved together (0038).
     const { error: e } = await adminClient.rpc('save_safeguarding_form', {
       p_member_id: member.id,
       p_answers: plan.answers,
       p_questions_version: QUESTIONS_VERSION,
-      p_season: seasonOnSale(),
+      p_season: onSale,
       p_submitted_by: login.id,
       p_contacts: emergencyContactsFrom(plan.answers),
       p_details: emergencyDetailsFrom(plan.answers),
     });
-    if (e) error = "The form couldn't be saved just now. Please try again.";
-    else return redirectAfterPost(Astro, `${member.first_name}'s form is saved. Thank you.`, '/members/safeguarding');
+    if (e) {
+      error = "The form couldn't be saved just now. Please try again.";
+      typed = Object.fromEntries(questions.map((question) => [question.key, field(question.key)]));
+    } else {
+      return redirectAfterPost(Astro, `${member.first_name}'s form is saved. Thank you.`, ownPage);
+    }
   }
 }
 
-const onFile = orThrow(await adminClient
-  .from('safeguarding_forms')
-  .select('answers, questions_version, season')
-  .eq('member_id', member.id)
-  .maybeSingle());
-
-const shown = typed ?? typedFrom(onFile, seasonOnSale());
+const success = mode === 'view' ? takeFlash(Astro.cookies) : null;
+const shown = typed ?? typedFrom(onFile, onSale);
 ---
 
 <Layout title={`${member.first_name}'s safeguarding form — Omagh Harriers AC`}>
@@ -90,18 +121,46 @@ const shown = typed ?? typedFrom(onFile, seasonOnSale());
       <a href="/members/safeguarding" class="hover:underline">Safeguarding forms</a> / {member.first_name}
     </p>
 
-    <h1 class="text-2xl sm:text-3xl font-bold mb-5 sm:mb-8">{member.first_name}'s safeguarding form</h1>
+    <div class="mb-5 sm:mb-8">
+      <h1 class="text-2xl sm:text-3xl font-bold">{member.first_name}'s safeguarding form</h1>
+      {mode === 'view' && onFile && <p class="text-gray-600 mt-1">{sentLine(onFile)}</p>}
+      {mode === 'change' && <p class="text-gray-600 mt-1">Changing the form you sent. Nothing changes until you save.</p>}
+    </div>
 
     <PlaceholderNotice />
-    <Flash error={error} />
+    <Flash error={error} success={success} />
 
     <div class="max-w-xl">
       <WhoseForm firstName={member.first_name} surname={member.surname} dateOfBirth={member.date_of_birth} gender={member.gender} today={today} />
 
-      <FormFields sections={sections} typed={shown}>
-        <a href="/members/safeguarding" class="btn btn-secondary">Cancel</a>
-        <button type="submit" class="btn btn-primary">Save {member.first_name}'s form</button>
-      </FormFields>
+      {mode === 'view' && onFile ? (
+        <>
+          <AnsweredForm sections={sections} answers={onFile.answers as Answers} changeHref={(index) => `${ownPage}?change#section-${index}`} />
+          <a href="/members/safeguarding" class="btn btn-secondary w-full sm:w-auto">Back to safeguarding forms</a>
+        </>
+      ) : (
+        <>
+          {mode === 'renew' && onFile && (
+            <p class="mb-8 p-4 bg-amber-50 border border-amber-200 text-amber-900 rounded-lg">
+              These are {member.first_name}'s {onFile.season} answers. Check them, answer the questions marked
+              <span class="asked-each-year ml-0">Asked each year</span>, and send the form for {onSale}.
+            </p>
+          )}
+          <FormFields sections={sections} typed={shown} problems={problems} renewing={mode === 'renew'} warnOnLeave>
+            {mode === 'change' ? (
+              <>
+                <a href={ownPage} class="btn btn-secondary">Cancel</a>
+                <button type="submit" class="btn btn-primary">Save changes</button>
+              </>
+            ) : (
+              <>
+                <a href="/members/safeguarding" class="btn btn-secondary">Cancel</a>
+                <button type="submit" class="btn btn-primary">Send {member.first_name}'s form</button>
+              </>
+            )}
+          </FormFields>
+        </>
+      )}
     </div>
   </PageContainer>
 </Layout>

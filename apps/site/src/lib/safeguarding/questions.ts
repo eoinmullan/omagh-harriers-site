@@ -19,6 +19,12 @@ interface AnyQuestion {
   key: string;
   label: string;
   hint?: string;
+  /**
+   * Questions in a row with the same group are drawn together under it, as
+   * "First adult" with its Name, Phone and so on. Away from the form (an
+   * admin reading the answers) the label says the group: "First adult's name".
+   */
+  group?: string;
   /** Asked only when one of these is met. Each names a question asked earlier. */
   shownAfter?: readonly Trigger[];
   /**
@@ -31,7 +37,12 @@ interface AnyQuestion {
 
 export type Question =
   | (AnyQuestion & { kind: 'yes-no' })
-  | (AnyQuestion & { kind: 'line' | 'text' | 'email' | 'phone'; optional?: boolean })
+  | (AnyQuestion & {
+      kind: 'line' | 'text' | 'email' | 'phone';
+      optional?: boolean;
+      /** What the browser may fill the box with: the parent's own name, phone or email. Off unless given. */
+      autocomplete?: 'name' | 'tel' | 'email';
+    })
   | (AnyQuestion & { kind: 'choice'; options: readonly string[] })
   /** A box that must be ticked to send the form. The label names it; the statement is what's agreed to. */
   | (AnyQuestion & { kind: 'agreement'; statement: string });
@@ -103,14 +114,19 @@ const MEDICAL_CONSENT =
   "emergency details. It's replaced by next year's form, and deleted if {name} doesn't re-register. I can withdraw " +
   'consent by removing it from this form or by emailing info@omaghharriers.com.';
 
-/** One legally responsible adult's questions. Each label says which adult, so a problem with one names it. */
+/**
+ * One legally responsible adult's questions, under "First adult" or "Second
+ * adult". The first is usually whoever's filling in the form, so the browser
+ * may offer their own details there, and not for the second.
+ */
 function adultQuestions(n: 1 | 2): Question[] {
-  const which = n === 1 ? 'First' : 'Second';
+  const group = n === 1 ? 'First adult' : 'Second adult';
+  const own = <T extends 'name' | 'tel' | 'email'>(token: T) => (n === 1 ? { autocomplete: token } : {});
   return [
-    { key: `adult_${n}_name`, kind: 'line', label: `${which} adult's name` },
-    { key: `adult_${n}_relationship`, kind: 'line', label: `${which} adult's relationship to {name}`, hint: 'Mother, father, guardian…' },
-    { key: `adult_${n}_phone`, kind: 'phone', label: `${which} adult's emergency phone number` },
-    { key: `adult_${n}_email`, kind: 'email', label: `${which} adult's email address` },
+    { key: `adult_${n}_name`, group, kind: 'line', label: 'Name', ...own('name') },
+    { key: `adult_${n}_relationship`, group, kind: 'line', label: 'Relationship to {name}', hint: 'Mother, father, guardian…' },
+    { key: `adult_${n}_phone`, group, kind: 'phone', label: 'Emergency phone number', hint: 'For example, 07700 900123.', ...own('tel') },
+    { key: `adult_${n}_email`, group, kind: 'email', label: 'Email address', ...own('email') },
   ];
 }
 

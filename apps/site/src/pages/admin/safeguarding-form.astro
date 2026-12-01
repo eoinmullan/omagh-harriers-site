@@ -1,6 +1,5 @@
 ---
 import AdminLayout from '../../layouts/AdminLayout.astro';
-import Flash from '../../components/admin/Flash.astro';
 import Section from '../../components/admin/Section.astro';
 import SummaryList from '../../components/admin/SummaryList.astro';
 import SummaryRow from '../../components/admin/SummaryRow.astro';
@@ -15,6 +14,7 @@ import {
   sectionsFor,
   type EmergencyDetails,
   type FormContact,
+  type Problem,
 } from '../../lib/safeguarding/forms';
 import { QUESTIONS_VERSION } from '../../lib/safeguarding/questions';
 
@@ -31,7 +31,7 @@ const sections = sectionsFor({ name: SAMPLE.firstName, season });
 const questions = sections.flatMap((section) => section.questions);
 
 let typed: Record<string, string> = {};
-let problem: string | null = null;
+let problems: Problem[] = [];
 let accepted: { contacts: FormContact[]; details: EmergencyDetails | null } | null = null;
 
 if (Astro.request.method === 'POST') {
@@ -39,7 +39,7 @@ if (Astro.request.method === 'POST') {
   const field = (name: string) => ((formData.get(name) as string | null) ?? '').toString();
   typed = Object.fromEntries(questions.map((question) => [question.key, field(question.key)]));
   const plan = planSafeguardingForm(field, questions);
-  if ('problem' in plan) problem = plan.problem;
+  if ('problems' in plan) problems = plan.problems;
   else accepted = { contacts: emergencyContactsFrom(plan.answers), details: emergencyDetailsFrom(plan.answers) };
 }
 ---
@@ -50,8 +50,6 @@ if (Astro.request.method === 'POST') {
     The {season} form exactly as a parent sees it (questions version {QUESTIONS_VERSION}), for a sample child. Try it:
     Check answers applies the same rules as saving, but nothing is saved.
   </p>
-
-  <Flash error={problem} />
 
   {accepted && (
     <div role="status" class="mb-8 max-w-xl">
@@ -78,7 +76,7 @@ if (Astro.request.method === 'POST') {
   <div class="max-w-xl">
     <WhoseForm firstName={SAMPLE.firstName} surname={SAMPLE.surname} dateOfBirth={SAMPLE.dateOfBirth} gender={SAMPLE.gender} today={today} />
 
-    <FormFields sections={sections} typed={typed}>
+    <FormFields sections={sections} typed={typed} problems={problems}>
       <a href="/admin/safeguarding-form" class="btn btn-secondary">Start again</a>
       <button type="submit" class="btn btn-primary">Check answers</button>
     </FormFields>

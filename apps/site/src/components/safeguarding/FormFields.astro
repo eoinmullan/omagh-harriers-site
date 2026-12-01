@@ -1,29 +1,91 @@
 ---
 import QuestionField from './Question.astro';
-import { revealRules } from '../../lib/safeguarding/forms';
-import type { Section } from '../../lib/safeguarding/questions';
+import { fullLabel, isAskedEachSeason, revealRules, type Problem } from '../../lib/safeguarding/forms';
+import type { Question, Section } from '../../lib/safeguarding/questions';
 
 // The safeguarding form's sections and questions, as a parent fills them in
 // and as an admin previews them: one drawing, so the preview can't drift
 // from the real thing. Follow-ups are hidden by CSS until they're needed
-// (revealRules). The page's buttons go in the slot.
+// (revealRules). Questions in a row with the same group, like one adult's
+// details, sit together under the group's name. The page's buttons go in the
+// slot.
+//
+// Problems are said beside each question, with a list at the top linking to
+// them. That works without JavaScript, from the server. With it, the script
+// below checks the form by the same rules before it's sent (forms.ts), so a
+// parent sees every problem at once and is taken to the first; clears each
+// one as it's fixed; says at once when an email or phone number is the wrong
+// shape; and warns before leaving with changes unsaved.
 
 interface Props {
   sections: readonly Section[];
   typed: Record<string, string>;
+  problems?: readonly Problem[];
+  /** Renewing last season's form: tag the questions that aren't filled in from it. */
+  renewing?: boolean;
+  /** Warn before leaving with changes that haven't been saved. */
+  warnOnLeave?: boolean;
 }
 
-const { sections, typed } = Astro.props;
+const { sections, typed, problems = [], renewing = false, warnOnLeave = false } = Astro.props;
 const formId = 'safeguarding-form';
-const hideFollowUps = revealRules(sections.flatMap((section) => section.questions), formId);
+const questions = sections.flatMap((section) => section.questions);
+const hideFollowUps = revealRules(questions, formId);
+const problemFor = new Map(problems.map((problem) => [problem.key, problem.message]));
+const labelOf = new Map(questions.map((question) => [question.key, fullLabel(question)]));
+// For the script. `<` is escaped so nothing in a label can close the tag.
+const questionsJson = JSON.stringify(questions).replaceAll('<', '\\u003c');
+
+interface Run {
+  group?: string;
+  questions: Question[];
+}
+
+function runsOf(sectionQuestions: readonly Question[]): Run[] {
+  const runs: Run[] = [];
+  for (const question of sectionQuestions) {
+    const last = runs.at(-1);
+    if (question.group && last?.group === question.group) last.questions.push(question);
+    else runs.push({ group: question.group, questions: [question] });
+  }
+  return runs;
+}
 ---
 
 {hideFollowUps && <style is:inline set:html={hideFollowUps} />}
-<form id={formId} method="POST" class="space-y-10" novalidate>
+<script type="application/json" id="safeguarding-questions" set:html={questionsJson} />
+
+<form
+  id={formId}
+  method="POST"
+  class="space-y-10"
+  novalidate
+  data-warn-on-leave={warnOnLeave ? '' : undefined}
+  data-unsaved={problems.length > 0 ? '' : undefined}
+>
+  <div
+    id="problem-summary"
+    tabindex="-1"
+    role="alert"
+    hidden={problems.length === 0}
+    class="border-2 border-red-700 rounded-lg p-4 bg-white focus:outline-none"
+  >
+    <h2 class="font-semibold text-red-700">Check these answers before sending</h2>
+    <ul class="mt-2 space-y-1.5">
+      {problems.map((problem) => (
+        <li>
+          <a href={`#question-${problem.key}`} data-problem-link={problem.key} class="text-red-700 underline">
+            {labelOf.get(problem.key)}: {problem.message}
+          </a>
+        </li>
+      ))}
+    </ul>
+  </div>
+
   {sections.map((section, index) => (
     <section aria-labelledby={`section-${index}`} class="space-y-6">
       <div>
-        <h2 id={`section-${index}`} class="text-lg font-semibold">{section.title}</h2>
+        <h2 id={`section-${index}`} class="text-lg font-semibold scroll-mt-4">{section.title}</h2>
         {section.intro && <p class="text-gray-600 mt-1 whitespace-pre-line">{section.intro}</p>}
         {section.links && (
           <ul class="mt-2 space-y-1">
@@ -33,9 +95,20 @@ const hideFollowUps = revealRules(sections.flatMap((section) => section.question
           </ul>
         )}
       </div>
-      {section.questions.map((question) => (
-        <QuestionField question={question} typed={typed[question.key]} />
-      ))}
+      {runsOf(section.questions).map((run) =>
+        run.group ? (
+          <fieldset class="space-y-5">
+            <legend class="text-base font-semibold mb-3">{run.group}</legend>
+            {run.questions.map((question) => (
+              <QuestionField question={question} typed={typed[question.key]} problem={problemFor.get(question.key)} askedEachYear={renewing && isAskedEachSeason(question)} />
+            ))}
+          </fieldset>
+        ) : (
+          run.questions.map((question) => (
+            <QuestionField question={question} typed={typed[question.key]} problem={problemFor.get(question.key)} askedEachYear={renewing && isAskedEachSeason(question)} />
+          ))
+        ),
+      )}
     </section>
   ))}
 
@@ -43,3 +116,123 @@ const hideFollowUps = revealRules(sections.flatMap((section) => section.question
     <slot />
   </div>
 </form>
+
+<script>
+  import { fullLabel, planSafeguardingForm, problemOnLeaving, problemsStillShown, type Problem } from '../../lib/safeguarding/forms';
+  import type { Question } from '../../lib/safeguarding/questions';
+
+  const form = document.getElementById('safeguarding-form') as HTMLFormElement | null;
+  const summary = document.getElementById('problem-summary');
+  const questionsData = document.getElementById('safeguarding-questions');
+
+  if (form && summary && questionsData) {
+    const questions = JSON.parse(questionsData.textContent ?? '[]') as Question[];
+    const byKey = new Map(questions.map((question) => [question.key, question]));
+    const order = new Map(questions.map((question, index) => [question.key, index]));
+    const summaryList = summary.querySelector('ul')!;
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    let attempted = form.hasAttribute('data-unsaved');
+    let showing: Problem[] = [...form.querySelectorAll<HTMLElement>('[data-question][data-problem]')].map((wrapper) => ({
+      key: wrapper.dataset.question!,
+      message: document.getElementById(`error-${wrapper.dataset.question}`)?.textContent ?? '',
+    }));
+
+    const readForm = () => {
+      const data = new FormData(form);
+      return (name: string) => String(data.get(name) ?? '');
+    };
+
+    const currentProblems = (): Problem[] => {
+      const plan = planSafeguardingForm(readForm(), questions);
+      return 'problems' in plan ? plan.problems : [];
+    };
+
+    function show(problems: Problem[]) {
+      showing = [...problems].sort((a, b) => (order.get(a.key) ?? 0) - (order.get(b.key) ?? 0));
+      const messages = new Map(showing.map((problem) => [problem.key, problem.message]));
+      for (const wrapper of form!.querySelectorAll<HTMLElement>('[data-question]')) {
+        const key = wrapper.dataset.question!;
+        const message = messages.get(key);
+        const error = document.getElementById(`error-${key}`);
+        if (error) error.textContent = message ?? '';
+        wrapper.toggleAttribute('data-problem', message !== undefined);
+        for (const input of wrapper.querySelectorAll('input, select, textarea')) {
+          if (message) input.setAttribute('aria-invalid', 'true');
+          else input.removeAttribute('aria-invalid');
+        }
+      }
+      summaryList.replaceChildren(
+        ...showing.map((problem) => {
+          const item = document.createElement('li');
+          const link = document.createElement('a');
+          link.href = `#question-${problem.key}`;
+          link.dataset.problemLink = problem.key;
+          link.className = 'text-red-700 underline';
+          const question = byKey.get(problem.key);
+          link.textContent = `${question ? fullLabel(question) : problem.key}: ${problem.message}`;
+          item.append(link);
+          return item;
+        }),
+      );
+      summary!.hidden = !attempted || showing.length === 0;
+    }
+
+    function goTo(key: string) {
+      const wrapper = document.getElementById(`question-${key}`);
+      if (!wrapper) return;
+      wrapper.scrollIntoView({ block: 'start', behavior: reducedMotion ? 'auto' : 'smooth' });
+      wrapper.querySelector<HTMLElement>('input, select, textarea')?.focus({ preventScroll: true });
+    }
+
+    let sending = false;
+    form.addEventListener('submit', (event) => {
+      const problems = currentProblems();
+      if (problems.length === 0) {
+        sending = true;
+        return;
+      }
+      event.preventDefault();
+      attempted = true;
+      show(problems);
+      goTo(showing[0].key);
+    });
+
+    const recheck = () => {
+      if (showing.length === 0) return;
+      const shown = new Set(showing.map((problem) => problem.key));
+      show(problemsStillShown(shown, currentProblems()));
+    };
+    form.addEventListener('input', recheck);
+    form.addEventListener('change', recheck);
+
+    form.addEventListener('focusout', (event) => {
+      const box = event.target as HTMLInputElement;
+      const question = byKey.get(box.name);
+      if (!question) return;
+      const problem = problemOnLeaving(question, box.value);
+      if (problem) show([...showing.filter((shown) => shown.key !== problem.key), problem]);
+    });
+
+    summary.addEventListener('click', (event) => {
+      const link = (event.target as HTMLElement).closest<HTMLAnchorElement>('[data-problem-link]');
+      if (!link) return;
+      event.preventDefault();
+      goTo(link.dataset.problemLink!);
+    });
+
+    // Sent back by the server with problems: go to the first, as Save would have.
+    if (showing.length > 0) goTo(showing[0].key);
+
+    if (form.hasAttribute('data-warn-on-leave')) {
+      const snapshot = () => JSON.stringify([...new FormData(form).entries()]);
+      const asOpened = snapshot();
+      const unsavedFromTheStart = form.hasAttribute('data-unsaved');
+      window.addEventListener('beforeunload', (event) => {
+        if (sending || (!unsavedFromTheStart && snapshot() === asOpened)) return;
+        event.preventDefault();
+        event.returnValue = '';
+      });
+    }
+  }
+</script>

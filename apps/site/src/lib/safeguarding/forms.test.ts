@@ -3,7 +3,13 @@ import {
   childrenToAsk,
   childrenWithNoForm,
   formStandingOf,
+  formMode,
   formStatusLine,
+  fullLabel,
+  isUnchanged,
+  problemOnLeaving,
+  problemsStillShown,
+  sentLine,
   formsToDelete,
   answeredSections,
   emergencyContactsFrom,
@@ -84,19 +90,19 @@ describe('planSafeguardingForm', () => {
   it('asks for a yes or no that was skipped', () => {
     const plan = planSafeguardingForm(typed({ ...FILLED_IN, consent: '' }), QUESTIONS);
 
-    expect(plan).toEqual({ problem: 'Choose Yes or No for "First aid".' });
+    expect(plan).toEqual({ problems: [{ key: 'consent', message: 'Choose Yes or No.' }] });
   });
 
   it('asks for a required answer left blank', () => {
     const plan = planSafeguardingForm(typed({ ...FILLED_IN, email: '  ' }), QUESTIONS);
 
-    expect(plan).toEqual({ problem: 'Fill in "Email".' });
+    expect(plan).toEqual({ problems: [{ key: 'email', message: 'Enter an email address, like name@example.com.' }] });
   });
 
   it('refuses an email address with no domain', () => {
     const plan = planSafeguardingForm(typed({ ...FILLED_IN, email: 'parent@example' }), QUESTIONS);
 
-    expect(plan).toEqual({ problem: '"parent@example" doesn\'t look like an email address. Check it for "Email".' });
+    expect(plan).toEqual({ problems: [{ key: 'email', message: 'Enter an email address, like name@example.com.' }] });
   });
 
   it('accepts an international phone number', () => {
@@ -109,14 +115,102 @@ describe('planSafeguardingForm', () => {
     const letters = planSafeguardingForm(typed({ ...FILLED_IN, phone: 'ring mum' }), QUESTIONS);
     const short = planSafeguardingForm(typed({ ...FILLED_IN, phone: '12345' }), QUESTIONS);
 
-    expect(letters).toEqual({ problem: '"ring mum" doesn\'t look like a phone number. Check it for "Phone".' });
-    expect(short).toEqual({ problem: '"12345" doesn\'t look like a phone number. Check it for "Phone".' });
+    expect(letters).toEqual({ problems: [{ key: 'phone', message: 'Enter a phone number, like 07700 900123.' }] });
+    expect(short).toEqual({ problems: [{ key: 'phone', message: 'Enter a phone number, like 07700 900123.' }] });
   });
 
   it('refuses free text that is too long', () => {
     const plan = planSafeguardingForm(typed({ ...FILLED_IN, notes: 'x'.repeat(TEXT_ANSWER_MAX + 1) }), QUESTIONS);
 
-    expect(plan).toEqual({ problem: `"Notes" can be up to ${TEXT_ANSWER_MAX} characters. That's ${TEXT_ANSWER_MAX + 1}.` });
+    expect(plan).toEqual({ problems: [{ key: 'notes', message: `Use up to ${TEXT_ANSWER_MAX} characters. This has ${TEXT_ANSWER_MAX + 1}.` }] });
+  });
+});
+
+describe('planSafeguardingForm, several problems', () => {
+  it('lists every problem at once, in the order the form asks them', () => {
+    const plan = planSafeguardingForm(typed({ consent: '', email: 'parent@example', phone: '' }), QUESTIONS);
+
+    expect(plan).toEqual({
+      problems: [
+        { key: 'consent', message: 'Choose Yes or No.' },
+        { key: 'email', message: 'Enter an email address, like name@example.com.' },
+        { key: 'phone', message: 'Enter a phone number, like 07700 900123.' },
+      ],
+    });
+  });
+});
+
+describe('problemsStillShown', () => {
+  const problems = [
+    { key: 'email', message: 'Enter an email address, like name@example.com.' },
+    { key: 'conditions_detail', message: 'Fill this in.' },
+  ];
+
+  it('keeps a problem shown after Save until it is fixed', () => {
+    expect(problemsStillShown(new Set(['email', 'phone']), problems)).toEqual([problems[0]]);
+  });
+
+  it('holds back a new problem until the next Save', () => {
+    expect(problemsStillShown(new Set(['email']), problems).map((problem) => problem.key)).not.toContain('conditions_detail');
+  });
+});
+
+describe('problemOnLeaving', () => {
+  const email: Question = { key: 'email', kind: 'email', label: 'Email' };
+
+  it('says at once when an email address is the wrong shape', () => {
+    expect(problemOnLeaving(email, 'parent@example')).toEqual({ key: 'email', message: 'Enter an email address, like name@example.com.' });
+  });
+
+  it('says nothing about an empty box until Save', () => {
+    expect(problemOnLeaving(email, '  ')).toBeNull();
+  });
+
+  it('says nothing about a good answer, or a box that is not an email or phone', () => {
+    expect(problemOnLeaving(email, 'parent@example.com')).toBeNull();
+    expect(problemOnLeaving({ key: 'school', kind: 'line', label: 'School' }, 'x')).toBeNull();
+  });
+});
+
+describe('fullLabel', () => {
+  it("names a grouped question's group, for reading away from the form", () => {
+    expect(fullLabel({ group: 'First adult', label: 'Emergency phone number' })).toBe("First adult's emergency phone number");
+  });
+
+  it('leaves an ungrouped label as it is', () => {
+    expect(fullLabel({ label: 'School' })).toBe('School');
+  });
+});
+
+describe('formMode', () => {
+  it("opens this season's form as a summary, and as the form when changing it", () => {
+    expect(formMode(formFor('m-aoife', { season: 2027 }), 2027, false)).toBe('view');
+    expect(formMode(formFor('m-aoife', { season: 2027 }), 2027, true)).toBe('change');
+  });
+
+  it("opens last season's form for renewing", () => {
+    expect(formMode(formFor('m-aoife', { season: 2026 }), 2027, false)).toBe('renew');
+  });
+
+  it('opens a new form when there is none, or it answered older questions', () => {
+    expect(formMode(undefined, 2027, false)).toBe('new');
+    expect(formMode(formFor('m-aoife', { questions_version: QUESTIONS_VERSION - 1 }), 2027, false)).toBe('new');
+  });
+});
+
+describe('isUnchanged', () => {
+  it('sees answers exactly as they are on file as unchanged', () => {
+    expect(isUnchanged({ consent: true, email: 'a@b.com' }, { email: 'a@b.com', consent: true })).toBe(true);
+  });
+
+  it('sees a changed, added or removed answer as a change', () => {
+    expect(isUnchanged({ consent: false, email: 'a@b.com' }, { consent: true, email: 'a@b.com' })).toBe(false);
+    expect(isUnchanged({ consent: true, email: 'a@b.com', notes: 'x' }, { consent: true, email: 'a@b.com' })).toBe(false);
+    expect(isUnchanged({ consent: true }, { consent: true, email: 'a@b.com' })).toBe(false);
+  });
+
+  it('sees anything but answers on file as a change', () => {
+    expect(isUnchanged({ consent: true }, null)).toBe(false);
   });
 });
 
@@ -137,25 +231,25 @@ describe('planSafeguardingForm, the other kinds of question', () => {
   it('asks for a one-line answer left blank', () => {
     const plan = planSafeguardingForm(typed({ ...ALL_GIVEN, school: ' ' }), OTHER_KINDS);
 
-    expect(plan).toEqual({ problem: 'Fill in "School".' });
+    expect(plan).toEqual({ problems: [{ key: 'school', message: 'Fill this in.' }] });
   });
 
   it('asks for a choice that was skipped', () => {
     const plan = planSafeguardingForm(typed({ ...ALL_GIVEN, school_year: '' }), OTHER_KINDS);
 
-    expect(plan).toEqual({ problem: 'Choose an answer for "School year".' });
+    expect(plan).toEqual({ problems: [{ key: 'school_year', message: 'Choose one from the list.' }] });
   });
 
   it('refuses a choice the question does not offer', () => {
     const plan = planSafeguardingForm(typed({ ...ALL_GIVEN, school_year: 'Year 14' }), OTHER_KINDS);
 
-    expect(plan).toEqual({ problem: 'Choose an answer for "School year".' });
+    expect(plan).toEqual({ problems: [{ key: 'school_year', message: 'Choose one from the list.' }] });
   });
 
   it('refuses the form until an agreement is ticked', () => {
     const plan = planSafeguardingForm(typed({ ...ALL_GIVEN, training: '' }), OTHER_KINDS);
 
-    expect(plan).toEqual({ problem: 'Tick the box for "Taking part" to send the form.' });
+    expect(plan).toEqual({ problems: [{ key: 'training', message: 'Tick the box to agree.' }] });
   });
 });
 
@@ -176,7 +270,7 @@ describe('planSafeguardingForm, questions shown after an answer', () => {
   it('asks a follow-up after a Yes, and needs it answered', () => {
     const plan = planSafeguardingForm(typed({ conditions: 'yes', consent: 'yes' }), FOLLOW_UPS);
 
-    expect(plan).toEqual({ problem: 'Fill in "Conditions details".' });
+    expect(plan).toEqual({ problems: [{ key: 'conditions_detail', message: 'Fill this in.' }] });
   });
 
   it('keeps a follow-up given after a Yes', () => {
@@ -194,7 +288,7 @@ describe('planSafeguardingForm, questions shown after an answer', () => {
   it('shows a question when any of its triggers is met', () => {
     const plan = planSafeguardingForm(typed({ conditions: 'no', other: 'Wears glasses' }), FOLLOW_UPS);
 
-    expect(plan).toEqual({ problem: 'Tick the box for "Consent" to send the form.' });
+    expect(plan).toEqual({ problems: [{ key: 'consent', message: 'Tick the box to agree.' }] });
   });
 });
 
@@ -266,13 +360,13 @@ describe('revealRules', () => {
     );
   });
 
-  it('counts a choice as answered once anything is picked', () => {
+  it('counts a choice as answered once the dropdown is off its blank first option', () => {
     const questions: Question[] = [
       { key: 'year', kind: 'choice', label: 'Year', options: ['P7', 'Year 8'] },
       { key: 'why', kind: 'line', label: 'Why', shownAfter: [{ anyAnswerTo: 'year' }] },
     ];
 
-    expect(revealRules(questions, 'f')).toBe('#f:not(:has(input[name="year"]:checked)) #question-why { display: none; }');
+    expect(revealRules(questions, 'f')).toBe('#f:not(:has(select[name="year"] option[value=""]:not(:checked))) #question-why { display: none; }');
   });
 
   it('has nothing to hide when nothing follows on', () => {
@@ -345,22 +439,34 @@ describe('reminderLine', () => {
 
 describe('formStatusLine', () => {
   it('says when a current form was sent', () => {
-    expect(formStatusLine(formFor('m-aoife', { season: 2027 }), NOW)).toEqual({ line: 'Sent 20 November 2026', needsDoing: false });
+    expect(formStatusLine(formFor('m-aoife', { season: 2027 }), NOW)).toEqual({ line: 'Sent 20 November 2026', action: 'view' });
   });
 
   it("asks for this season's when last season's is on file", () => {
-    expect(formStatusLine(formFor('m-aoife', { season: 2026 }), NOW)).toEqual({ line: '2026 form on file. Please fill in 2027', needsDoing: true });
+    expect(formStatusLine(formFor('m-aoife', { season: 2026 }), NOW)).toEqual({ line: '2026 form on file. Please renew it for 2027', action: 'renew' });
+  });
+
+  it("renews last season's form even after its grace period", () => {
+    const now = { ...NOW, today: '2027-03-01' };
+
+    expect(formStatusLine(formFor('m-aoife', { season: 2026 }), now)).toEqual({ line: 'Not filled in for 2027 yet', action: 'renew' });
   });
 
   it('says the questions changed when the form answered older ones', () => {
     expect(formStatusLine(formFor('m-aoife', { season: 2027, questions_version: QUESTIONS_VERSION - 1 }), NOW)).toEqual({
       line: 'The questions have changed. Please fill it in again',
-      needsDoing: true,
+      action: 'fill-in',
     });
   });
 
   it('says it has not been filled in for this season', () => {
-    expect(formStatusLine(undefined, NOW)).toEqual({ line: 'Not filled in for 2027 yet', needsDoing: true });
+    expect(formStatusLine(undefined, NOW)).toEqual({ line: 'Not filled in for 2027 yet', action: 'fill-in' });
+  });
+});
+
+describe('sentLine', () => {
+  it('says when a form was sent, and for which season', () => {
+    expect(sentLine(formFor('m-aoife'))).toBe('Sent 20 November 2026, for the 2027 season');
   });
 });
 
@@ -492,6 +598,14 @@ describe('answeredSections', () => {
       { title: 'About Aoife', rows: [{ label: 'School', value: 'St Mary’s PS' }, { label: 'First aid?', value: 'No' }] },
       { title: 'Medical', rows: [{ label: 'Any conditions?', value: 'No' }] },
       { title: 'To take part', rows: [{ label: 'Taking part', value: 'Agreed: Aoife may train.' }] },
+    ]);
+  });
+
+  it("names a grouped question's group", () => {
+    const grouped: Section[] = [{ title: 'Parents', questions: [{ key: 'adult_1_name', group: 'First adult', kind: 'line', label: 'Name' }] }];
+
+    expect(answeredSections(grouped, { adult_1_name: 'Mary Kelly' })).toEqual([
+      { title: 'Parents', rows: [{ label: "First adult's name", value: 'Mary Kelly' }] },
     ]);
   });
 

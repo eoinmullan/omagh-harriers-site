@@ -50,6 +50,9 @@ const switching = appSection !== undefined && switcherIsWorthShowing(heldSection
         <link rel="apple-touch-icon" sizes="180x180" href="/registrar/apple-touch-icon.png" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-title" content="Harriers" />
+        <!-- As every section of the app says, so the status bar doesn't change
+             between them. SiteNav pads its black under it. -->
+        <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
       </>
     )}
     <HeadMarks />

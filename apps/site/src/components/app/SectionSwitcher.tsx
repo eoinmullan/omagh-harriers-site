@@ -50,7 +50,7 @@ export function SectionSwitcher({ current }: { current: SectionKey }) {
         onClick={(event) => {
           if (sheet.current && !sheet.current.open) openSwitcher(event.currentTarget, sheet.current);
         }}
-        className="-mr-2 inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap px-2 text-lg font-semibold text-amber"
+        className="-mr-2 inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap px-2 text-base font-semibold text-amber"
       >
         <span className="hidden min-[360px]:inline">{labelOf(here)}</span>
         <span className="min-[360px]:hidden">{here.shortLabel}</span>

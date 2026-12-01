@@ -26,7 +26,11 @@ const here = sections.find((section) => section.key === current);
     tone === 'dark' ? '-mr-2 text-amber' : tone === 'bar-dark' ? '-ml-2 text-white' : '-ml-2 text-gray-900',
   ]}
 >
-  <span class="app-only">{here?.label ?? 'Home'}</span>
+  <!-- On a narrow phone the short name, as the offline sections' switcher does. -->
+  <span class="app-only">
+    <span class="hidden min-[360px]:inline">{here?.label ?? 'Home'}</span>
+    <span class="min-[360px]:hidden">{here?.shortLabel ?? 'Home'}</span>
+  </span>
   <span class="browser-only">{here?.browserLabel ?? 'Your account'}</span>
   <span aria-hidden="true" class:list={['text-sm', tone === 'light' && 'text-gray-500', tone === 'bar-dark' && 'text-neutral-400']}>▾</span>
 </button>

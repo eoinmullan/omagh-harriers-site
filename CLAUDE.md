@@ -151,6 +151,14 @@ from an icon, at the same addresses: **Home** (`/members`), **Registration**
   since a dialog inside a hidden element can't be shown.
   `components/app/SectionSwitcher.tsx` draws the switcher for Registration
   and Emergency contacts in the app, in their own header
+- **In the app all four sections share one header** (1 December 2026): black,
+  64px, the yellow logo leading Home, the section's name with ▾ at the right.
+  `SiteNav.astro` draws it for Home and Admin, and `AppHeader` in
+  `components/registrar/ui.tsx` draws the same for the offline sections'
+  screens, measured to match, so change one, change the other. Every section
+  says `black-translucent` for the iPhone status bar, and the header's black
+  runs up under it. Registration's attendance list keeps its own compact
+  header instead, for the rows
 - **In a browser all four sections share one frame, at every width**
   (1 December 2026): the site's nav (`components/SiteNav.astro`) and the
   section bar, in the same place, so moving between them never moves the

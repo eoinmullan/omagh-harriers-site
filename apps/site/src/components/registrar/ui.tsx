@@ -3,10 +3,10 @@ import type { SectionKey } from '../../lib/app/sections';
 import { SectionSwitcher } from '../app/SectionSwitcher';
 
 // One frame for every screen, so the gutters never shift as the app moves
-// between them. In the app its header has the logo and, on the main screen,
-// the switcher (`switcher`, naming the section it's in). In a browser that
-// row hides: OfflineSectionLayout.astro draws the site's nav and the section
-// bar above, as Layout.astro does for Home and Admin.
+// between them. In the app it has the club app's header (AppHeader), with the
+// switcher on the main screen (`switcher`, naming the section it's in). In a
+// browser OfflineSectionLayout.astro draws the site's nav and the section bar
+// above instead, as Layout.astro does for Home and Admin.
 export function Screen({
   children,
   title,
@@ -23,23 +23,40 @@ export function Screen({
   logo?: string;
 }) {
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-col gap-6 px-5 py-8">
-      <header>
-        <div className="app-only flex items-center justify-between gap-4">
-          {/* Served from /registrar/, so the service worker keeps it for a
-              phone opened with no signal. */}
-          <img src={logo} alt="Omagh Harriers" width={428} height={167} className="h-8 w-auto" />
-          {switcher && <SectionSwitcher current={switcher} />}
-        </div>
+    <>
+      <AppHeader logo={logo} switcher={switcher} />
+      <main className="mx-auto flex w-full max-w-xl flex-col gap-6 px-5 py-8">
         {title && (
-          <div className="flex items-center [.in-app_&]:mt-4 justify-between gap-4">
+          <header className="flex items-center justify-between gap-4">
             <h1 className="text-3xl font-bold text-white">{title}</h1>
             {status}
-          </div>
+          </header>
         )}
-      </header>
-      {children}
-    </main>
+        {children}
+      </main>
+    </>
+  );
+}
+
+// The club app's header, in the app only, drawn to match the one SiteNav.astro
+// gives Home and Admin there: the same height, gutters, logo and switcher, so
+// switching section never moves them. Change one, change the other. The logo
+// is yellow by SiteNav's duotone filter, which OfflineSectionLayout.astro puts
+// on the page.
+function AppHeader({ logo, switcher }: { logo: string; switcher?: SectionKey }) {
+  return (
+    <header className="app-only bg-black text-white">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="flex h-16 items-center justify-between">
+          {/* Served from the section's own folder, so its worker keeps it
+              for a phone opened with no signal. */}
+          <a href="/members" className="flex items-center">
+            <img src={logo} alt="Omagh Harriers AC, Home" width={428} height={167} className="logo-duotone h-12 w-auto" />
+          </a>
+          {switcher && <SectionSwitcher current={switcher} />}
+        </div>
+      </div>
+    </header>
   );
 }
 

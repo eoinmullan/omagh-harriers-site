@@ -11,9 +11,15 @@ interface Props {
    * logo is there with no signal. The same picture either way.
    */
   logo?: string;
+  /**
+   * The offline sections draw their own header in the app (Screen's
+   * AppHeader, to match this one), so the nav is for the browser only. The
+   * duotone filter stays on the page for theirs.
+   */
+  browserOnly?: boolean;
 }
 
-const { logo = '/omagh-harriers_white.jpg' } = Astro.props;
+const { logo = '/omagh-harriers_white.jpg', browserOnly = false } = Astro.props;
 const link = 'px-3 py-2 rounded-md text-sm font-medium hover:bg-gray-900 text-yellow hover:text-amber transition-colors';
 const menuLink = 'block px-3 py-2 rounded-md text-base font-medium hover:bg-gray-900 hover:text-yellow transition-colors';
 ---
@@ -38,7 +44,9 @@ const menuLink = 'block px-3 py-2 rounded-md text-base font-medium hover:bg-gray
   </defs>
 </svg>
 
-<nav class="relative bg-black text-white">
+<!-- In the app on an iPhone the page runs up under the status bar
+     (black-translucent), so the nav's black does too, its contents below. -->
+<nav class:list={['relative bg-black text-white pt-[env(safe-area-inset-top)]', browserOnly && 'browser-only']}>
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
     <div class="flex items-center justify-between h-16">
       <div class="flex items-center">

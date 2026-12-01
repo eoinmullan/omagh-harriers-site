@@ -15,12 +15,15 @@ import SectionSwitcher from './SectionSwitcher.astro';
 interface Props {
   current: SectionKey;
   sections: AppSection[];
+  /** Dark over a dark app, so it matches what's below it. */
+  tone?: 'light' | 'dark';
 }
 
-const { current, sections } = Astro.props;
+const { current, sections, tone = 'light' } = Astro.props;
+const dark = tone === 'dark';
 ---
 
-<div class="browser-only scheme-light bg-gray-50 border-b border-gray-200">
+<div class:list={['browser-only border-b', dark ? 'bg-black border-neutral-800' : 'scheme-light bg-gray-50 border-gray-200']}>
   <!-- The page's own width (PageContainer), so the links line up with what they lead to. -->
   <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
     <nav aria-label="Your sections" class="hidden sm:block">
@@ -33,8 +36,8 @@ const { current, sections } = Astro.props;
               class:list={[
                 'inline-flex items-center min-h-11 px-3 text-sm border-b-2 transition-colors',
                 section.key === current
-                  ? 'border-amber font-semibold text-gray-900'
-                  : 'border-transparent text-gray-500 hover:text-gray-900',
+                  ? ['border-amber font-semibold', dark ? 'text-white' : 'text-gray-900']
+                  : ['border-transparent', dark ? 'text-neutral-400 hover:text-white' : 'text-gray-500 hover:text-gray-900'],
               ]}
             >
               <!-- The bold label's width is kept for every link, so the links
@@ -49,7 +52,7 @@ const { current, sections } = Astro.props;
       </ul>
     </nav>
     <div class="sm:hidden">
-      <SectionSwitcher current={current} sections={sections} tone="light" />
+      <SectionSwitcher current={current} sections={sections} tone={dark ? 'bar-dark' : 'light'} />
     </div>
   </div>
 </div>

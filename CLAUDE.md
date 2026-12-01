@@ -161,7 +161,10 @@ from an icon, at the same addresses: **Home** (`/members`), **Registration**
   says on `<html>` which are held (`data-app-held`, `useMarkHeldSections`),
   as `Layout.astro` does from the server; `global.css` shows only those. Each
   link keeps room for its bold label, so the links don't shift as the
-  current one changes
+  current one changes. The bar is light over Home and Admin and dark over the two apps
+  (`tone`). The change is a snap: a fade between sections (a view
+  transition) was tried on 1 December 2026, of the whole page and then of
+  the bar alone, and wasn't worth it
 - **Inside the app, switching section replaces the page, never adds to
   history** (`lib/app/open-section.ts`), as switching tabs does in a native
   app. The launch page replaces itself too, so the app's history only ever

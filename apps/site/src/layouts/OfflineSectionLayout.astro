@@ -56,7 +56,7 @@ const { section, description, logo } = Astro.props;
     <div class="browser-only">
       <SiteNav logo={logo} />
     </div>
-    <SectionBar current={section} sections={[...SECTIONS]} />
+    <SectionBar current={section} sections={[...SECTIONS]} tone="dark" />
     <SectionSheet current={section} sections={[...SECTIONS]} />
 
     <slot />

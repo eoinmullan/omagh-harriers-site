@@ -9,7 +9,8 @@ import type { AppSection, SectionKey } from '../../lib/app/sections';
 interface Props {
   current: SectionKey;
   sections: AppSection[];
-  tone: 'dark' | 'light';
+  /** `dark` in the app's header; `light` or `bar-dark` in the section bar. */
+  tone: 'dark' | 'light' | 'bar-dark';
 }
 
 const { current, sections, tone } = Astro.props;
@@ -22,10 +23,10 @@ const here = sections.find((section) => section.key === current);
   aria-haspopup="dialog"
   class:list={[
     'inline-flex items-center gap-1.5 min-h-11 px-2 text-base font-semibold whitespace-nowrap',
-    tone === 'dark' ? '-mr-2 text-amber' : '-ml-2 text-gray-900',
+    tone === 'dark' ? '-mr-2 text-amber' : tone === 'bar-dark' ? '-ml-2 text-white' : '-ml-2 text-gray-900',
   ]}
 >
   <span class="app-only">{here?.label ?? 'Home'}</span>
   <span class="browser-only">{here?.browserLabel ?? 'Your account'}</span>
-  <span aria-hidden="true" class:list={['text-sm', tone === 'light' && 'text-gray-500']}>▾</span>
+  <span aria-hidden="true" class:list={['text-sm', tone === 'light' && 'text-gray-500', tone === 'bar-dark' && 'text-neutral-400']}>▾</span>
 </button>

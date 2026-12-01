@@ -204,17 +204,21 @@ Each step lands on its own, tested, behind the WIP flag until step 6.
    raised, `QUESTIONS_ARE_PLACEHOLDERS` false, `EMERGENCY_CONTACT` pointed at
    both adults
 6. **Go-live.** Reviews done 30 Nov 2026 (`roadmap/reviews/phase-8-*.md`).
-   In order:
+   The members' area itself isn't public yet: only the superuser, the chair
+   and the vice chair know where it is. So the form's WIP flags came off
+   first, and the rest of this list must be done before the members' area
+   opens to parents, not before the form switches on. In order:
    - [x] Apply migration `0039` (D8-2), then push (30 Nov 2026)
+   - [x] Take the WIP flag off the Home banner and link, the admin row, the
+     Members tile, the Settings group and the registrar shield (1 Dec 2026)
    - [ ] Committee: approve the privacy notice's new section (P8-1, draft in
      `phase-8-privacy.md`), the log retention (P8-4) and who holds the
      Emergency contacts flag (P8-3); 3 logins hold it today
    - [ ] The DPIA: drafted 30 Nov 2026 in `roadmap/committee/dpia-safeguarding-form.md`, for the committee to complete and sign off
    - [ ] Publish the privacy notice change
-   - [ ] Run `clear-safeguarding-test-data.sql` (D8-3), dry run first
-   - [ ] Take the WIP flag off the Home banner, the admin row, the Members
-     tile, the Membership seasons sections and the registrar shield
-     (`wipIsShownHere` in `AttendanceView.tsx`)
+   - [ ] Run `clear-safeguarding-test-data.sql` (D8-3), dry run first. Any
+     form the chair or vice chair fills in before then is test data and goes
+     with it
 
 Added by the decisions above, **built 30 Nov 2026** (migration `0038`):
 medical answers and a No to first aid in Emergency contacts (photos left

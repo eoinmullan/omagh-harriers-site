@@ -615,10 +615,12 @@ one outbox. Migration `0026`.
 Phase 8's form, one per member under 18, filled in and changed by whoever signs
 in to their account. **The questions are the club's 2027 Junior Academy
 registration form** (`questions.ts`, version 2, 30 November 2026), with the
-decisions behind them in `roadmap/safeguarding-form.md`. Until go-live,
-after Phase 8's reviews and the DPIA, the banner on Home, the row on a
-member's admin page, the Members tile and the lapsed-forms step carry
-`data-wip`.
+decisions behind them in `roadmap/safeguarding-form.md`. Its own WIP flags
+came off on 1 December 2026, while the members' area was still known only
+to the superuser, the chair and the vice chair, so the form is on in
+production wherever the members' area is. What's left before parents see
+it (the committee, the privacy notice, the DPIA, clearing test answers) is
+in that file's go-live list.
 
 - **The questions are data** (`lib/safeguarding/questions.ts`), and the rules
   are in `forms.ts`. The page draws whatever the list holds, and the answers
@@ -677,8 +679,7 @@ member's admin page, the Members tile and the lapsed-forms step carry
   but without a date of birth it can't tell a child with no form from an
   adult who needs none. Under 18 is worked out in SQL there and in
   `isJunior`, and the two must agree. A failed answer leaves the night
-  without warnings rather than failing it. Work in progress: the island asks
-  only when `wipIsShownHere()` (`lib/wip.ts`, the same rule as `data-wip`)
+  without warnings rather than failing it
 - **The form names its emergency contacts** (`EMERGENCY_CONTACTS` in
   `questions.ts`, at most two), which Emergency contacts shows first. See *Emergency
   contacts*

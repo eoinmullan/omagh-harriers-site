@@ -144,10 +144,8 @@ if (holdsAdmin) {
       </form>
     </div>
 
-    {/* Hidden in production by the WIP flag until the real questions arrive. */}
     {stillToDo.length > 0 && (
       <a
-        data-wip
         href="/members/safeguarding"
         class="flex items-center justify-between gap-4 bg-amber-50 border border-amber-300 rounded-lg px-5 py-4 mb-4 hover:border-amber-500 active:bg-amber-100 transition-colors"
       >
@@ -242,7 +240,7 @@ if (holdsAdmin) {
       )}
 
       {children.length > 0 && (
-        <a data-wip href="/members/safeguarding" class="mt-3 inline-flex items-center gap-1 min-h-11 text-sm font-medium underline">
+        <a href="/members/safeguarding" class="mt-3 inline-flex items-center gap-1 min-h-11 text-sm font-medium underline">
           Safeguarding forms <span aria-hidden="true" class="no-underline text-gray-400">›</span>
         </a>
       )}

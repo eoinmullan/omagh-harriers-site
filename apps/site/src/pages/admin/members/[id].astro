@@ -319,7 +319,7 @@ const history = recentAttendance(
         {describeContactSources(storedContacts ?? []) ?? <span class="text-gray-400">None on file</span>}
       </SummaryRow>
       {(needsAForm(member, today) || safeguardingForm) && (
-        <SummaryRow label="Safeguarding form" wip>
+        <SummaryRow label="Safeguarding form">
           {formStanding === 'current' ? (
             `On file for ${safeguardingForm!.season} · sent ${formatClubDate(safeguardingForm!.updated_at)}`
           ) : formStanding === 'due' ? (

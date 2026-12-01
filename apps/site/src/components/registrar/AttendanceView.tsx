@@ -21,7 +21,6 @@ import {
 import { describeLostWrite, type Names } from '../../lib/training/lost-write';
 import { createSupabaseBrowserClient } from '../../lib/supabase/browser';
 import { QUESTIONS_VERSION } from '../../lib/safeguarding/questions';
-import { wipIsShownHere } from '../../lib/wip';
 import { moneyCaveat, syncStatus } from '../../lib/training/queue';
 import { safeToRefresh, WATCH_INTERVAL_MS } from '../../lib/training/watching';
 import { sessionChannel } from '../../lib/training/nudge';
@@ -236,11 +235,8 @@ export function AttendanceView({
               .eq('session_id', session.id),
             supabase.from('guests').select('id, first_name, surname'),
             // Which children have no safeguarding form, as ids and nothing
-            // else (migration 0032). Work in progress until the real
-            // questions are settled, so production doesn't ask.
-            wipIsShownHere()
-              ? supabase.rpc('members_with_no_safeguarding_form', { p_questions_version: QUESTIONS_VERSION })
-              : Promise.resolve({ data: [] as string[], error: null }),
+            // else (migration 0032).
+            supabase.rpc('members_with_no_safeguarding_form', { p_questions_version: QUESTIONS_VERSION }),
             // Who is lapsed, and who is a member only through the grace
             // period (Phase 13). A failure reads as everybody a member, as
             // before seasons existed, rather than failing the night.

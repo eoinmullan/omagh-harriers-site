@@ -2,7 +2,7 @@
 import AdminLayout from '../../layouts/AdminLayout.astro';
 import { nudgeTheRegistrarApp } from '../../lib/training/admin-nudge';
 import { createSupabaseAdminClientFromLocals } from '../../lib/supabase/admin';
-import { ageOn, isJunior, planMember } from '../../lib/people';
+import { ageOn, isJunior, planAssociateName, planMember } from '../../lib/people';
 import { redirectAfterPost, takeFlash } from '../../lib/http/after-post';
 import { newFormId, submittedFormId } from '../../lib/http/form-id';
 import { orThrow } from '../../lib/supabase/or-throw';
@@ -29,6 +29,7 @@ import { planSeasonRecord } from '../../lib/membership/record';
 import { SEASONS, seasonOnSale } from '../../lib/membership/seasons';
 import { isListedWithoutSearch, seenByGuest } from '../../lib/training/guest-records';
 import { formatClubDate } from '../../lib/training/club-time';
+import { addAssociate } from '../../lib/auth/associate-login';
 
 const { login: actingLogin } = whoIsSignedIn(Astro.locals);
 
@@ -39,6 +40,7 @@ const isSuperuser = actingLogin.role === 'superuser';
 
 let error: string | null = null;
 let success: string | null = null;
+let failedAction: string | null = null;
 
 if (Astro.request.method === 'POST') {
   const formData = await Astro.request.formData();
@@ -79,6 +81,32 @@ if (Astro.request.method === 'POST') {
       }
     }
   }
+
+  // Somebody who isn't a member, by name alone (0041): most often a coach
+  // who'll never sign in. A login can be added on an account later.
+  if (action === 'add_associate') {
+    const name = planAssociateName(field('name'));
+    // Inserted under the id the form was drawn with, so a double click adds
+    // them once.
+    const id = submittedFormId(formData.get('form_id')) ?? crypto.randomUUID();
+    const already = orThrow(await adminClient.from('associates').select('name').eq('id', id).maybeSingle());
+    if ('problem' in name) {
+      error = name.problem;
+      failedAction = action;
+    } else if (already) {
+      success = `${already.name} added.`;
+    } else {
+      const { error: e } = await adminClient.from('associates').insert({ id, name: name.name });
+      const { error: coachError } =
+        e || field('coach') !== 'yes' ? { error: null } : await adminClient.from('coaches').insert({ associate_id: id });
+      if (e || coachError) {
+        error = (e ?? coachError)!.message;
+        failedAction = action;
+      } else {
+        success = `${name.name} added${field('coach') === 'yes' ? ' as a coach' : ''}.`;
+      }
+    }
+  }
 }
 
 // Succeeded: send the browser back here as a GET, so a reload can't
@@ -102,15 +130,19 @@ const principals = orThrow(await adminClient
   .order('display_name'));
 
 // Every active login that's one person's: a member's own, for the badges, and
-// a named one for somebody who isn't a member, who is listed after the members.
+// an associate's, for theirs. Associates are listed after the members, with a
+// login or without (0041).
 const ownLogins = orThrow(await adminClient
   .from('logins')
-  .select('id, principal_id, member_id, person_name, role, registers_runners, opens_emergency_contacts, emergency_contacts_reason')
+  .select('id, principal_id, member_id, associate_id, role, registers_runners, opens_emergency_contacts, emergency_contacts_reason')
   .eq('is_active', true)
-  .or('member_id.not.is.null,person_name.not.is.null')) ?? [];
+  .or('member_id.not.is.null,associate_id.not.is.null')) ?? [];
+const associates = orThrow(await adminClient.from('associates').select('id, name').eq('is_active', true)) ?? [];
+const coachRows = orThrow(await adminClient.from('coaches').select('member_id, associate_id').eq('is_active', true)) ?? [];
+const coaching = new Set(coachRows.flatMap((row) => [row.member_id, row.associate_id].filter((id): id is string => id !== null)));
 
 const loginByMember = new Map(ownLogins.flatMap((login) => (login.member_id ? [[login.member_id, login] as const] : [])));
-const notMembers = peopleWhoAreNotMembers(ownLogins, {
+const notMembers = peopleWhoAreNotMembers(associates, ownLogins, {
   namesById: new Map((principals ?? []).map((p) => [p.id, p.display_name])),
   withMembers: new Set((members ?? []).filter((m) => m.is_active).map((m) => m.principal_id)),
 });
@@ -238,6 +270,7 @@ function tagsOf(m: { id: string; date_of_birth: string; is_active: boolean }): s
     trainedRecently.has(m.id) && 'trained-recently',
     withNoForm.has(m.id) && 'no-safeguarding-form',
     standingOfMember(m.id).kind !== 'member' && 'unpaid',
+    coaching.has(m.id) && 'coach',
     ...(login ? accessOf(holdsOf(login)) : []),
   ]
     .filter(Boolean)
@@ -250,7 +283,9 @@ function tagsOf(m: { id: string; date_of_birth: string; is_active: boolean }): s
     title="Members"
     subtitle={`${members?.length ?? 0} members · the people who train, each on an account${notMembers.length > 0 ? ` · and ${notMembers.length} ${notMembers.length === 1 ? 'associate' : 'associates'}` : ''}${listedGuests > 0 ? ` · ${listedGuests} ${listedGuests === 1 ? 'guest' : 'guests'} in the last year` : ''}`}
     primary={isSuperuser ? { label: 'Add member', dialog: 'new-member' } : undefined}
-  />
+  >
+    <button slot="actions" type="button" data-open-dialog="new-associate" class="btn btn-secondary">Add associate</button>
+  </PageHeader>
 
   <Flash success={success} />
 
@@ -290,6 +325,7 @@ function tagsOf(m: { id: string; date_of_birth: string; is_active: boolean }): s
       <option value="registrar">Registration</option>
       <option value="emergency">Emergency contacts</option>
       <option value="admin">Admins</option>
+      <option value="coach">Coaches</option>
     </select>
   </ListToolbar>
 
@@ -319,6 +355,7 @@ function tagsOf(m: { id: string; date_of_birth: string; is_active: boolean }): s
               <span class="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
                 <a href={`/admin/members/${m.id}`} class="row-link">{m.first_name} {m.surname}</a>
                 {m.trains_free && <Pill tone="amber">Trains free</Pill>}
+                {coaching.has(m.id) && <Pill tone="green">Coach</Pill>}
                 {loginByMember.get(m.id) && <AccessPills holds={holdsOf(loginByMember.get(m.id)!)} viewer={actingLogin.role} />}
               </span>
             </td>
@@ -347,18 +384,19 @@ function tagsOf(m: { id: string; date_of_birth: string; is_active: boolean }): s
         </tr>
         {notMembers.map((person) => (
           <tr
-            data-href={`/admin/volunteers/${person.loginId}`}
+            data-href={`/admin/associates/${person.associateId}`}
             data-search={`${person.name} ${person.householdName ?? ''}`.toLowerCase()}
-            data-tags={['not-member', ...accessOf(person.holds)].join(' ')}
+            data-tags={['not-member', coaching.has(person.associateId) && 'coach', ...(person.holds ? accessOf(person.holds) : [])].filter(Boolean).join(' ')}
             data-under-heading="not-member"
           >
             <td class="cell-primary">
               <span class="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                <a href={`/admin/volunteers/${person.loginId}`} class="row-link">{person.name}</a>
-                <AccessPills holds={person.holds} viewer={actingLogin.role} />
+                <a href={`/admin/associates/${person.associateId}`} class="row-link">{person.name}</a>
+                {coaching.has(person.associateId) && <Pill tone="green">Coach</Pill>}
+                {person.holds && <AccessPills holds={person.holds} viewer={actingLogin.role} />}
               </span>
             </td>
-            <td class="mobile-only cell-secondary">Associate{person.householdName && ` · ${person.householdName}`}</td>
+            <td class="mobile-only cell-secondary">Associate{person.householdName && ` · ${person.householdName}`}{!person.holds && ' · doesn’t sign in'}</td>
             <td class="mobile-only cell-trailing"></td>
             <td class="text-gray-500">Associate</td>
             <td class="text-gray-600">{person.householdName ?? <span class="text-gray-400">—</span>}</td>
@@ -402,8 +440,22 @@ function tagsOf(m: { id: string; date_of_birth: string; is_active: boolean }): s
   </ResourceTable>
   {(!members || members.length === 0) && <p class="text-gray-500 text-sm py-8 text-center">No members found.</p>}
 
+  <FormDialog id="new-associate" title="Add associate" submitLabel="Add associate" error={error} reopen={failedAction === 'add_associate'}>
+    <input type="hidden" name="action" value="add_associate" />
+    <input type="hidden" name="form_id" value={newFormId()} />
+    <p class="text-sm text-gray-600">Somebody who isn’t a member, such as a coach. They don’t need an email unless they’ll sign in.</p>
+    <div>
+      <label class="field-label" for="associate-name">Name</label>
+      <input id="associate-name" type="text" name="name" required class="field" autocomplete="off" />
+    </div>
+    <label class="flex items-center gap-3 min-h-11">
+      <input type="checkbox" name="coach" value="yes" checked class="size-5" />
+      They coach
+    </label>
+  </FormDialog>
+
   {isSuperuser && (
-    <FormDialog id="new-member" title="Add member" submitLabel="Add member" error={error} reopen wide>
+    <FormDialog id="new-member" title="Add member" submitLabel="Add member" error={error} reopen={failedAction !== 'add_associate'} wide>
       <input type="hidden" name="action" value="add" />
       <input type="hidden" name="form_id" value={newFormId()} />
       <div>

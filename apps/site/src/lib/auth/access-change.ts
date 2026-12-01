@@ -18,7 +18,7 @@ export interface LoginWithAccess {
   id: string;
   role: LoginRole;
   member_id: string | null;
-  person_name: string | null;
+  associate_id: string | null;
 }
 
 export type AccessChange = { update: LoginUpdate; success: string } | { problem: string };

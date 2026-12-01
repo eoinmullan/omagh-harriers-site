@@ -7,6 +7,9 @@ import { redirectAfterPost, takeFlash } from '../../../lib/http/after-post';
 import { formatBalance, formatPounds } from '../../../lib/credits/money';
 import { formatClubDateTime } from '../../../lib/training/club-time';
 import { orThrow } from '../../../lib/supabase/or-throw';
+import { whoIsSignedIn } from '../../../lib/auth/signed-in';
+import { describeCoachChanges, fullName, listCoaches, sessionCoachChanges } from '../../../lib/training/coaches';
+import { loadCoachChoices, loadSessionCoaches, saveSessionCoaches } from '../../../lib/training/coach-page';
 import RecordHeader from '../../../components/admin/RecordHeader.astro';
 import Figure from '../../../components/admin/Figure.astro';
 import Flash from '../../../components/admin/Flash.astro';
@@ -37,6 +40,7 @@ if (!id) return Astro.redirect('/admin/sessions');
 // The middleware has already checked who this is; see lib/auth/signed-in.ts.
 
 const adminClient = createSupabaseAdminClientFromLocals(Astro.locals);
+const { login: actingLogin } = whoIsSignedIn(Astro.locals);
 
 
 async function loadSession(sessionId: string) {
@@ -92,6 +96,19 @@ if (Astro.request.method === 'POST') {
     let plan: SessionChange | undefined;
     let confirmation = '';
 
+    // Its coaches (0041), usually set by the registrar on the night; here to
+    // put one right afterwards.
+    if (postedAction === 'coaches') {
+      const changes = sessionCoachChanges({
+        recorded: (await loadSessionCoaches(adminClient, [id])).get(id)?.map((coach) => coach.id) ?? [],
+        chosen: formData.getAll('coach_id').map(String),
+        coaches: new Set((await loadCoachChoices(adminClient)).map((coach) => coach.id)),
+      });
+      const failed = await saveSessionCoaches(adminClient, id, changes, actingLogin.id);
+      if (failed) error = failed;
+      else success = describeCoachChanges(changes);
+    }
+
     switch (field('action')) {
       case 'edit': {
         plan = planSessionEdit({
@@ -115,7 +132,9 @@ if (Astro.request.method === 'POST') {
       }
     }
 
-    if (!plan) {
+    if (postedAction === 'coaches') {
+      // Handled above.
+    } else if (!plan) {
       error = 'Unknown action.';
     } else if ('problem' in plan) {
       error = plan.problem;
@@ -148,10 +167,18 @@ success = takeFlash(Astro.cookies);
 const session = await loadSession(id);
 if (!session) return Astro.redirect('/admin/sessions');
 
+const [sessionCoaches, coachChoices] = await Promise.all([
+  loadSessionCoaches(adminClient, [id]).then((bySession) => bySession.get(id) ?? []),
+  loadCoachChoices(adminClient),
+]);
+const coachingIds = new Set(sessionCoaches.map((coach) => coach.id));
+// Whoever coached it stays choosable, even if they've since stopped.
+const coachOptions = [...sessionCoaches, ...coachChoices.filter((coach) => !coachingIds.has(coach.id))];
+
 const attendanceRows = orThrow(await adminClient
   .from('attendance')
   .select(
-    'id, member_id, guest_id, amount_paid_pence, created_at, member:member_id(first_name, surname, principal:principal_id(display_name)), guest:guest_id(first_name, surname), recorder:logins!recorded_by(person_name, member:member_id(first_name, surname), household:principal_id(display_name))',
+    'id, member_id, guest_id, amount_paid_pence, created_at, member:member_id(first_name, surname, principal:principal_id(display_name)), guest:guest_id(first_name, surname), recorder:logins!recorded_by(associate:associate_id(name), member:member_id(first_name, surname), household:principal_id(display_name))',
   )
   .eq('session_id', id));
 
@@ -175,7 +202,7 @@ const attendanceDetail = (attendanceRows ?? []) satisfies AttendanceDetailRow[];
 const ledgerRows = orThrow(await adminClient
   .from('credit_transactions')
   .select(
-    'id, type, amount_pence, member_id, notes, created_at, principal:principals!principal_id(display_name), recorder:logins!created_by(person_name, member:member_id(first_name, surname), household:principal_id(display_name))',
+    'id, type, amount_pence, member_id, notes, created_at, principal:principals!principal_id(display_name), recorder:logins!created_by(associate:associate_id(name), member:member_id(first_name, surname), household:principal_id(display_name))',
   )
   .eq('session_id', id)
   .order('created_at'));
@@ -255,7 +282,7 @@ const hasStarted = session.starts_at <= new Date().toISOString();
 ---
 
 <AdminLayout section="sessions" title={session.group?.name ?? 'Session'} breadcrumb={[{ label: 'Sessions', href: '/admin/sessions' }, { label: session.group?.name ?? 'Session' }]}>
-  <Flash success={success} error={failedAction === 'edit' ? null : error} />
+  <Flash success={success} error={failedAction === 'edit' || failedAction === 'coaches' ? null : error} />
 
   <RecordHeader title={session.group?.name ?? 'Session'} struck={session.isCancelled}>
     <Fragment slot="pills">
@@ -268,6 +295,7 @@ const hasStarted = session.starts_at <= new Date().toISOString();
       )}
     </Fragment>
     <p>{formatClubDateTime(session.starts_at)}</p>
+    {sessionCoaches.length > 0 && <p class="text-gray-700">Coached by {listCoaches(sessionCoaches)}</p>}
     {session.note && <p class="text-gray-700">{session.note}</p>}
     <Fragment slot="actions">
       <a href={`/admin/sessions/${id}/sheet`} class="btn btn-secondary btn-sm">Printable sign-in sheet</a>
@@ -303,6 +331,10 @@ const hasStarted = session.starts_at <= new Date().toISOString();
         {!hasAttendance && (
           <button slot="action" type="button" data-open-dialog="edit-session" class="btn-link text-sm">Change</button>
         )}
+      </SummaryRow>
+      <SummaryRow label={sessionCoaches.length === 1 ? 'Coach' : 'Coaches'}>
+        {sessionCoaches.length > 0 ? listCoaches(sessionCoaches) : <span class="text-gray-400">None recorded</span>}
+        <button slot="action" type="button" data-open-dialog="session-coaches" class="btn-link text-sm">Change</button>
       </SummaryRow>
       <SummaryRow label="Note">
         {session.note ?? <span class="text-gray-400">None</span>}
@@ -460,6 +492,24 @@ const hasStarted = session.starts_at <= new Date().toISOString();
       </DangerAction>
     </DangerZone>
   )}
+
+  <FormDialog id="session-coaches" title="Coaches" submitLabel="Save" error={error} reopen={failedAction === 'coaches'}>
+    <input type="hidden" name="action" value="coaches" />
+    {coachOptions.length > 0 ? (
+      <fieldset class="space-y-1 max-h-[50dvh] overflow-y-auto">
+        <legend class="sr-only">Who coached this session</legend>
+        {coachOptions.map((coach) => (
+          <label class="flex items-center gap-3 min-h-11">
+            <input type="checkbox" name="coach_id" value={coach.id} checked={coachingIds.has(coach.id)} class="h-5 w-5" />
+            <span>{fullName(coach)}</span>
+          </label>
+        ))}
+      </fieldset>
+    ) : (
+      <p class="text-sm text-gray-600">Nobody is marked as a coach yet. Mark them on their page under Members.</p>
+    )}
+    <p class="text-xs text-gray-500">The registrar usually records these at the session.</p>
+  </FormDialog>
 
   <FormDialog id="edit-session" title="Edit session" submitLabel="Save" error={error} reopen={failedAction === 'edit'}>
     <input type="hidden" name="action" value="edit" />

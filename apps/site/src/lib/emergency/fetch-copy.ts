@@ -49,6 +49,15 @@ export async function fetchCopy(supabase: SupabaseClient<Database>, authUserId: 
           .in('session_id', sessionIds);
   if (attendance.error) throw new Error(attendance.error.message);
 
+  const sessionCoaches =
+    sessionIds.length === 0
+      ? { data: [], error: null }
+      : await supabase
+          .from('session_coaches')
+          .select('session_id, coach:coach_id(id, member:member_id(first_name, surname), associate:associate_id(name))')
+          .in('session_id', sessionIds);
+  if (sessionCoaches.error) throw new Error(sessionCoaches.error.message);
+
   // Only tonight's guests' contacts reach the phone, never every guest's.
   const guestIds = (attendance.data ?? []).flatMap((row) => (row.guest ? [row.guest.id] : []));
   const guestContacts =
@@ -65,5 +74,6 @@ export async function fetchCopy(supabase: SupabaseClient<Database>, authUserId: 
     sessions: sessions.data ?? [],
     attendance: attendance.data ?? [],
     guestContacts: guestContacts.data ?? [],
+    sessionCoaches: sessionCoaches.data ?? [],
   });
 }

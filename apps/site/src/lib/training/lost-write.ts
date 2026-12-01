@@ -18,6 +18,8 @@ export interface Names {
   member(id: string): string | undefined;
   household(id: string): string | undefined;
   guest(id: string): string | undefined;
+  /** Absent where no coach is ever shown, as in Emergency contacts. */
+  coach?(id: string): string | undefined;
 }
 
 const NOTE_IT = 'Note it on paper.';
@@ -54,6 +56,16 @@ export function describeLostWrite(write: Write, names: Names): string {
     case 'emergency_opening': {
       const who = write.memberId ? names.member(write.memberId) : write.guestId ? names.guest(write.guestId) : undefined;
       return `The record of opening ${who ? `${who}'s` : write.memberId ? "a member's" : "a guest's"} emergency contact wasn't saved.`;
+    }
+
+    case 'coach_add': {
+      const who = names.coach?.(write.coachId);
+      return `${who ?? 'A coach'} wasn't saved as coaching this session.`;
+    }
+
+    case 'coach_remove': {
+      const who = names.coach?.(write.coachId);
+      return `${who ?? 'A coach'} wasn't taken off this session, so they're still recorded as coaching it.`;
     }
 
     case 'cash': {

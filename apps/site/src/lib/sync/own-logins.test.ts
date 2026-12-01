@@ -14,7 +14,7 @@ function member(id: string, principal_id: string, first_name: string, surname: s
 }
 
 function login(id: string, principal_id: string, overrides: Partial<Parameters<typeof planOwnLogins>[0]['logins'][number]> = {}) {
-  return { id, principal_id, member_id: null, person_name: null, source: 'klubfunder' as const, is_active: true, ...overrides };
+  return { id, principal_id, member_id: null, associate_id: null, source: 'klubfunder' as const, is_active: true, ...overrides };
 }
 
 const CLUB = {
@@ -56,7 +56,7 @@ describe('planOwnLogins', () => {
   });
 
   it('leaves alone a login that already says whose it is', () => {
-    const club = { ...CLUB, logins: [login('l-doyle', DOYLE, { person_name: 'Somebody Else' })] };
+    const club = { ...CLUB, logins: [login('l-doyle', DOYLE, { associate_id: 'a-somebody-else' })] };
 
     expect(planOwnLogins(club)).toEqual([]);
   });

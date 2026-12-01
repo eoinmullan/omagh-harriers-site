@@ -300,6 +300,20 @@ neutrals for everything else.
 - **The header's figures are all about tonight**: Usuals, tonight's guests,
   signed in, paid. Everyone shows a search glyph rather than the size of the
   club
+- **Who's coaching is a line under the session's time** (Phase 15,
+  migration `0041`), on every view: a dashed *+ Add coach*, or the name, and
+  *+1* for more (`describeCoaches`). The pill is smaller than its 44px button,
+  so the header grows by less than a row. It opens a sheet (`CoachSheet.tsx`)
+  that behaves as the cash sheet does, listing tonight's coaches, then who
+  has coached this squad in the last eight weeks, and a search reaching every
+  coach (`coachesToOffer` in `lib/training/coaches.ts`). The search isn't
+  focused on opening, since the usual tap is a name already there. Each tick
+  queues at once (`coach_add`, `coach_remove`), keyed on the session and the
+  coach rather than an id minted on the phone: two phones adding the same
+  coach is one fact. A tick and its untick inside the two seconds cancel.
+  There are no coaches per squad, because they change too often. Putting it
+  on today's session list was turned down: several sessions meant several
+  links
 - **A runner's line leaves the account's name off when the runner is the
   account's contact** (`householdNameToShow`), rather than saying their own
   name twice
@@ -648,6 +662,8 @@ one outbox. Migration `0026`.
   else of the form. A "no" to photos is left out on purpose: it isn't for an
   incident, and it's more common than a no to first aid, so it would be
   noise. Left out, like a form contact, once the questions change
+- **Each of today's sessions says who's coaching** (Phase 15), from
+  `session_coaches`
 - **Tonight's guests are listed under their session, with the contact they
   gave** (Phase 14), and nowhere else: search covers members only, and the
   phone's copy holds only today's guests' contacts. An opening of a guest's
@@ -670,7 +686,8 @@ one outbox. Migration `0026`.
   switcher (`components/app/SectionSwitcher.tsx`) marks Home and Admin *needs
   signal* when offline, and says "Emergency ▾" below 360px
 - **Test data**: `remove-zz-test-data.sql` removes openings of ZZ members,
-  of ZZ guests and by ZZ logins too. Nothing else can, since the log refuses
+  of ZZ guests and by ZZ logins too, and ZZ associates (named "ZZ …" or with
+  a "ZZ-" surname), their coaching and who coached ZZ sessions. Nothing else can, since the log refuses
   DELETE. `clear-training-data.sql`, at go-live, clears every guest with
   their contact, and any contact a linked guest brought to a member
 
@@ -786,7 +803,8 @@ in that file's go-live list.
 
 ## The paper fallback
 
-`/admin/sessions/[id]/sheet` prints the night: the session's Usuals ordered by
+`/admin/sessions/[id]/sheet` prints the night: who's coaching (or a line to
+write them on), the session's Usuals ordered by
 surname, a tick box, each account's credit so the registrar knows who needs
 asking, a column to write cash in, and spare lines for whoever turns up who is
 not on the list.
@@ -948,13 +966,18 @@ overwrite, was dropped in `0034`.
   superuser records one by hand or takes away one recorded by hand. One from
   Klubfunder stays. Adding a member by hand records no season unless one is
   chosen
-- **Associates** are people who sign in but aren't members: a parent who
-  coaches or registers, a paid coach. Phase 12's login with a person's name
-  on an account, listed after the members on Members. "Volunteer" was
-  dropped because some are paid. On a parent's account (a shared Klubfunder
-  login, an account name that isn't one of its members) the superuser gets
-  **Make Mary Kelly an associate** (`associateToOffer` in `whose.ts`), which
-  warns that it's only for an email that's theirs alone
+- **Associates** are people who aren't members: a parent who coaches or
+  registers, a paid coach. Since `0041` an associate is a person in
+  `associates`, not a login, because a coach may never sign in: any admin
+  adds one by name alone (**Add associate** on Members), and a login may
+  belong to one as a login may belong to a member. Listed after the members
+  on Members, with a page at `/admin/associates/[id]`; the old
+  `/admin/volunteers/[id]` redirects, since each named login became an
+  associate under its own id. "Volunteer" was dropped because some are
+  paid. On a parent's account (a shared Klubfunder login, an account name
+  that isn't one of its members) the superuser gets **Make Mary Kelly an
+  associate** (`associateToOffer` in `whose.ts`), which warns that it's only
+  for an email that's theirs alone
 
 ## Training credits
 
@@ -1332,6 +1355,25 @@ page, `/admin/guests/[id]`. Rules in `lib/training/guest-records.ts`.
   page tags it *As a guest* (`wasSignedInAsGuest`)
 - **The sync removes the `guest` contact** when it writes Klubfunder's
 
+## Coaches in the admin area
+
+Phase 15, migration `0041`. Rules in `lib/training/coaches.ts`, the reads and
+writes in `lib/training/coach-page.ts`.
+
+- **A coach is a member or an associate marked as one** (`coaches`, one row
+  each), by any admin, on their page: a Coach pill, a Coach row with Change,
+  and *Sessions coached*. Taking it away clears `is_active`, so the sessions
+  they coached keep their name. Members has a *Coaches* filter. Being a coach
+  opens nothing: Registration and Emergency contacts are flags of their own
+- **A session's coaches** (`session_coaches`, keyed on the pair) are usually
+  recorded by the registrar on the night. An admin can tick them in New
+  session, under *Coaches (optional)*, and change them on the session's page,
+  which says *Coached by* in its header. The Sessions list shows them beside
+  the time
+- **Taking an associate off the list** takes them off the coaches the
+  registrar is offered too. One who still signs in can't be: their login is
+  stopped on its account first
+
 ## Admin session management
 
 **`/admin/sessions` shows the past twelve weeks at a time.** `pastWindow` in
@@ -1457,8 +1499,20 @@ nearly every account they're 1:1. The superuser adds more on an account's
 page, for a volunteer who shares a family email, or a second parent.
 
 - **A login is shared unless it's one person's**: it names a member
-  (`member_id`) or carries a person's name (`person_name`) for somebody who
-  isn't one. `whoseLogin` in `lib/auth/whose.ts`
+  (`member_id`) or an associate (`associate_id`, 0041) for somebody who
+  isn't one. `whoseLogin` in `lib/auth/whose.ts`. Saying a login is an
+  associate's offers those on file with no login yet, or somebody new by
+  name (`AssociatePicker.astro`, `setWhose` and `addLogin` in
+  `lib/auth/associate-login.ts`), so an associate a coach was added as
+  isn't added twice. A superuser can also add a login from an associate's
+  own page, **Add a login**, on an account on file (a parent's) or on a new
+  one of their own named after them (`planAssociateLogin`,
+  `addAssociateLogin`), and **Add account** on Accounts offers associates
+  with no login too, naming the account after the one chosen
+  (`planHousehold`). Adding an associate is any admin's, since a name
+  alone opens nothing; adding a login, which makes a sign-in, stays the
+  superuser's. Renaming an associate is on their page. `logins.person_name` is what named them
+  before `0041`: nothing reads or writes it, and a later migration drops it
 - **A Klubfunder login is the member's own when the account is named after
   them.** Klubfunder names an account after whoever signed up with its email,
   so Pat Doyle's account, named Pat Doyle, has Pat's email, and the sync
@@ -1477,7 +1531,8 @@ page, for a volunteer who shares a family email, or a second parent.
 - **"My account" is the login's** (`current_household_id()`), for every RLS
   policy that reads a member's own rows
 - **People who aren't members** are listed after the members on Members,
-  under *Associates*, never counted as members (`peopleWhoAreNotMembers`)
+  under *Associates*, never counted as members (`peopleWhoAreNotMembers`),
+  with a login or without
 - **The sync** lapses every login with its account, moves a member's own
   hand-added login with them, and lapses it when they leave. Reactivating a
   account opens only its Klubfunder login
@@ -1505,8 +1560,9 @@ rename a group or re-price a session.
 **A login reads columns, not rows.** RLS decides which rows; column privileges
 decide which columns, for every login alike. Through anything but the service
 role, `logins` exposes only `id, principal_id, auth_user_id, member_id,
-person_name, role, registers_runners, opens_emergency_contacts, is_active,
-terms_accepted_at` (never the email), `principals` only its account
+associate_id, role, registers_runners, opens_emergency_contacts, is_active,
+terms_accepted_at` (never the email), `associates` only `id, name,
+is_active`, `principals` only its account
 columns, and `members` only `id, principal_id, first_name, surname, is_active,
 trains_free`. A registrar can read every name in the club
 and no date of birth, gender, Athletics NI number or email. A page that needs a

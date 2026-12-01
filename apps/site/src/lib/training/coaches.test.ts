@@ -1,0 +1,143 @@
+import { describe, expect, it } from 'vitest';
+import {
+  coachFrom,
+  coachesToOffer,
+  describeCoachChanges,
+  describeCoaches,
+  listCoaches,
+  planCoach,
+  recentCoaches,
+  sessionCoachChanges,
+  type Coach,
+} from './coaches';
+
+const mary: Coach = { id: 'c-mary', firstName: 'Mary', surname: 'Kelly' };
+const sean: Coach = { id: 'c-sean', firstName: 'Seán', surname: "O'Neill" };
+const pat: Coach = { id: 'c-pat', firstName: 'Pat', surname: 'Doyle' };
+const coaches = [mary, sean, pat];
+
+describe('coachFrom', () => {
+  it("takes a member's names as they are", () => {
+    expect(coachFrom({ id: 'c-1', member: { first_name: 'Mary', surname: 'Kelly' }, associate: null })).toEqual({
+      id: 'c-1',
+      firstName: 'Mary',
+      surname: 'Kelly',
+    });
+  });
+
+  it("takes an associate's last word as their surname", () => {
+    expect(coachFrom({ id: 'c-2', member: null, associate: { name: ' Mary Ann  Kelly ' } })).toEqual({
+      id: 'c-2',
+      firstName: 'Mary Ann',
+      surname: 'Kelly',
+    });
+  });
+});
+
+describe('recentCoaches', () => {
+  it('lists each coach once, most recent first', () => {
+    const recent = recentCoaches([
+      { coachId: 'c-mary', startsAt: '2026-11-03T18:45:00Z' },
+      { coachId: 'c-sean', startsAt: '2026-11-17T18:45:00Z' },
+      { coachId: 'c-mary', startsAt: '2026-11-24T18:45:00Z' },
+      { coachId: 'c-pat', startsAt: '2026-11-10T18:45:00Z' },
+    ]);
+
+    expect(recent).toEqual(['c-mary', 'c-sean', 'c-pat']);
+  });
+});
+
+describe('coachesToOffer', () => {
+  it("offers the squad's recent coaches, leaving out tonight's", () => {
+    const offer = coachesToOffer({ coaches, tonight: new Set(['c-sean']), recent: ['c-sean', 'c-mary'], term: '' });
+
+    expect(offer).toEqual({ tonight: [sean], recent: [mary], found: [] });
+  });
+
+  it('searches every coach, keeping tonight’s in view', () => {
+    const offer = coachesToOffer({ coaches, tonight: new Set(['c-mary']), recent: ['c-sean'], term: 'oneill' });
+
+    expect(offer).toEqual({ tonight: [mary], recent: [], found: [sean] });
+  });
+
+  it('lists tonight’s coaches by surname', () => {
+    const offer = coachesToOffer({ coaches, tonight: new Set(['c-mary', 'c-pat']), recent: [], term: '' });
+
+    expect(offer.tonight).toEqual([pat, mary]);
+  });
+
+  it('ignores a recent coach who no longer coaches', () => {
+    const offer = coachesToOffer({ coaches: [mary], tonight: new Set(), recent: ['c-gone', 'c-mary'], term: '' });
+
+    expect(offer.recent).toEqual([mary]);
+  });
+});
+
+describe('describeCoaches', () => {
+  it('says nothing when nobody is recorded', () => {
+    expect(describeCoaches([])).toBeUndefined();
+  });
+
+  it('names one coach', () => {
+    expect(describeCoaches([mary])).toBe('Mary Kelly');
+  });
+
+  it('names the first by surname and counts the rest', () => {
+    expect(describeCoaches([sean, mary, pat])).toBe('Pat Doyle +2');
+  });
+});
+
+describe('listCoaches', () => {
+  it('names everybody, by surname', () => {
+    expect(listCoaches([sean, mary, pat])).toBe("Pat Doyle, Mary Kelly and Seán O'Neill");
+  });
+
+  it('names one coach alone', () => {
+    expect(listCoaches([mary])).toBe('Mary Kelly');
+  });
+});
+
+describe('planCoach', () => {
+  it('marks somebody as a coach', () => {
+    expect(planCoach({ coach: 'yes', name: 'Mary Kelly' })).toEqual({ isCoach: true, success: 'Mary Kelly is a coach.' });
+  });
+
+  it('takes it away', () => {
+    expect(planCoach({ coach: 'no', name: 'Mary Kelly' })).toEqual({
+      isCoach: false,
+      success: 'Mary Kelly is no longer a coach.',
+    });
+  });
+
+  it('asks for an answer', () => {
+    expect(planCoach({ coach: '', name: 'Mary Kelly' })).toEqual({ problem: 'Choose whether they coach.' });
+  });
+});
+
+describe('sessionCoachChanges', () => {
+  it('adds the newly ticked and removes the unticked', () => {
+    const changes = sessionCoachChanges({
+      recorded: ['c-mary', 'c-sean'],
+      chosen: ['c-mary', 'c-pat'],
+      coaches: new Set(['c-mary', 'c-sean', 'c-pat']),
+    });
+
+    expect(changes).toEqual({ add: ['c-pat'], remove: ['c-sean'] });
+  });
+
+  it('ignores a tick for somebody who is no longer a coach', () => {
+    const changes = sessionCoachChanges({ recorded: [], chosen: ['c-gone'], coaches: new Set(['c-mary']) });
+
+    expect(changes).toEqual({ add: [], remove: [] });
+  });
+});
+
+describe('describeCoachChanges', () => {
+  it('says when nothing changed', () => {
+    expect(describeCoachChanges({ add: [], remove: [] })).toBe('No change to the coaches.');
+  });
+
+  it('confirms a change', () => {
+    expect(describeCoachChanges({ add: ['c-pat'], remove: [] })).toBe('Coaches saved.');
+  });
+});

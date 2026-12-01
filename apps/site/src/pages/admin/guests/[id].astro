@@ -116,7 +116,7 @@ success = takeFlash(Astro.cookies);
 const guest = orThrow(
   await adminClient
     .from('guests')
-    .select('id, first_name, surname, under_18, created_at, creator:logins!created_by(person_name, member:member_id(first_name, surname), household:principal_id(display_name))')
+    .select('id, first_name, surname, under_18, created_at, creator:logins!created_by(associate:associate_id(name), member:member_id(first_name, surname), household:principal_id(display_name))')
     .eq('id', id)
     .maybeSingle(),
 );

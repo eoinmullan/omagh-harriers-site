@@ -9,13 +9,13 @@ import { loginName } from './whose';
 // reaches the database.
 
 export const ACCESS_LOGIN_COLUMNS =
-  'id, role, member_id, person_name, registers_runners, opens_emergency_contacts, emergency_contacts_reason, is_active' as const;
+  'id, role, member_id, associate_id, registers_runners, opens_emergency_contacts, emergency_contacts_reason, is_active' as const;
 
 export interface AccessLogin {
   id: string;
   role: LoginRole;
   member_id: string | null;
-  person_name: string | null;
+  associate_id: string | null;
   registers_runners: boolean;
   opens_emergency_contacts: boolean;
   emergency_contacts_reason: string | null;
@@ -27,7 +27,7 @@ export async function loadSuperuserNames(adminClient: SupabaseAdminClient): Prom
   const superusers = orThrow(
     await adminClient
       .from('logins')
-      .select('person_name, member:member_id(first_name, surname), household:principal_id(display_name)')
+      .select('associate:associate_id(name), member:member_id(first_name, surname), household:principal_id(display_name)')
       .eq('role', 'superuser')
       .eq('is_active', true),
   );

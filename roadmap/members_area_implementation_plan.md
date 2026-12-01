@@ -1394,6 +1394,48 @@ and when one joins the club, their history follows them.
 - [ ] Clear the guests on file before `0040` (SQL in the Supabase console)
 - [ ] The privacy notice: guests' contacts, who sees them and how long they're kept (with Phase 8's revision). Retention isn't built yet: the proposal is a year after the guest was last seen
 
+## Phase 15 — Coaches
+
+Who coached each session, recorded on the night. Unrelated to Emergency
+contacts, which a coach is given as a flag when they need it.
+
+### Decisions (1 Dec 2026)
+
+- **A coach is a member or an associate marked as one**, by any admin, on
+  their page. Paid or unpaid doesn't matter
+- **Adding an associate is any admin's, adding a login stays the superuser's.**
+  A name alone opens nothing; a login makes a sign-in (Phase 12)
+- **An associate is a person, not a login.** A coach may never sign in, so an
+  associate is a name in a table of their own (`associates`), and a login may
+  belong to one, as a login may belong to a member. No email is needed to add
+  one. Each named login became an associate under its own id, so the old
+  `/admin/volunteers/[id]` addresses redirect to `/admin/associates/[id]`
+- **The registrar records the coaches on the night**, since the coaches sort
+  among themselves who takes which night. An admin can set them when creating
+  a session too, or put them right afterwards
+- **No coaches per squad.** They change too often. The coach sheet offers
+  whoever has coached this squad in the last eight weeks instead, and a search
+  reaches every coach
+- **In the registrar app it's a line under the session's time**, on every
+  view: *+ Add coach*, or the name (and *+1* for more). It opens a sheet like
+  the cash sheet. Putting it on today's session list was turned down: several
+  sessions meant several links, which cluttered the list
+
+### Work
+
+- [x] Migration `0041`: `associates`, `logins.associate_id`, `coaches`, `session_coaches`, with the RLS a registrar and an Emergency contacts flag holder need
+- [x] Associates move from `logins.person_name` to `associates` everywhere: the account page's login forms, a hand-added account, the Members list, the sync, "who did it" names
+- [x] Admin: **Add associate** on Members (a name, and whether they coach); an associate's page (name, coach, sign-in, access if they have a login, sessions coached, take off the list)
+- [x] A login for an associate already on file: **Add a login** on their page (superuser), on a parent's account or a new one of their own, and a choice of associates with no login wherever the superuser says whose a login is or adds an account, so nobody is added twice
+- [x] Admin: Coach on a member's page and an associate's, a Coach pill and a *Coaches* filter on Members, *Sessions coached*
+- [x] Admin: a session's coaches on its page (with Change), on the Sessions list, and optionally in New session
+- [x] Registrar app: the coach line and sheet, queued writes that cancel within the two seconds, caught up from the other phone, kept in the phone's snapshot
+- [x] Emergency contacts: each of today's sessions says who's coaching
+- [x] The printed sheet says who's coaching, or has a line to write them in
+- [x] The ZZ and go-live scripts cover associates, coaches and session coaches
+- [x] `CLAUDE.md`
+- [ ] A later migration drops `logins.person_name` once this code is live (nothing reads or writes it now; the old middleware did), and the policy names `0041` truncated
+
 ## Phase summary
 
 | Phase | What ships | Key dependency |
@@ -1413,3 +1455,4 @@ and when one joins the club, their history follows them.
 | 12 | Logins of their own: an account (a household until 28 Nov 2026) can have several, access only on one person's, club admin and site admin split; who pays is called an account (built) | Before go-live and before Phase 8's flag is given |
 | 13 | Membership by season: memberships recorded per season and never removed, the season on sale stated in code, a grace period set by the superuser, renewal prompts, and lapsed members kept from training as members (built) | Before the next Klubfunder sync |
 | 14 | Guests: under 18 and an emergency contact at Add guest, shown in Emergency contacts while signed in; a Guests list and page in admin; linking a guest to the member they became (built) | Committee: privacy notice |
+| 15 | Coaches: members and associates marked as coaches, an associate who needn't sign in, a session's coaches recorded in the registrar app's header and shown in admin, Emergency contacts and the printed sheet (built) | — |

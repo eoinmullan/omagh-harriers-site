@@ -35,7 +35,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
     const login = orThrow(await context.locals.supabase
       .from('logins')
       .select(
-        'id, role, registers_runners, opens_emergency_contacts, is_active, terms_accepted_at, person_name, member:member_id(first_name, surname), household:principal_id(id, display_name, is_active)',
+        'id, role, registers_runners, opens_emergency_contacts, is_active, terms_accepted_at, associate:associate_id(name), member:member_id(first_name, surname), household:principal_id(id, display_name, is_active)',
       )
       .eq('auth_user_id', user.id)
       .maybeSingle());

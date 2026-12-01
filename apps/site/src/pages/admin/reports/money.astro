@@ -31,7 +31,7 @@ if ('range' in request) {
     everyRow((from, to) =>
       adminClient
         .from('credit_transactions')
-        .select('id, type, amount_pence, household:principals!principal_id(display_name), recorder:logins!created_by(person_name, member:member_id(first_name, surname), household:principal_id(display_name)), session:session_id!inner(starts_at, group:group_id(name))')
+        .select('id, type, amount_pence, household:principals!principal_id(display_name), recorder:logins!created_by(associate:associate_id(name), member:member_id(first_name, surname), household:principal_id(display_name)), session:session_id!inner(starts_at, group:group_id(name))')
         .in('type', MONEY_TYPES)
         .gte('session.starts_at', fromInstant)
         .lt('session.starts_at', untilInstant)
@@ -42,7 +42,7 @@ if ('range' in request) {
     everyRow((from, to) =>
       adminClient
         .from('credit_transactions')
-        .select('id, type, amount_pence, created_at, household:principals!principal_id(display_name), recorder:logins!created_by(person_name, member:member_id(first_name, surname), household:principal_id(display_name))')
+        .select('id, type, amount_pence, created_at, household:principals!principal_id(display_name), recorder:logins!created_by(associate:associate_id(name), member:member_id(first_name, surname), household:principal_id(display_name))')
         .in('type', MONEY_TYPES)
         .is('session_id', null)
         .gte('created_at', fromInstant)
@@ -55,7 +55,7 @@ if ('range' in request) {
     everyRow((from, to) =>
       adminClient
         .from('attendance')
-        .select('id, amount_paid_pence, guest:guest_id(first_name, surname), member:member_id(first_name, surname), recorder:logins!recorded_by(person_name, member:member_id(first_name, surname), household:principal_id(display_name)), session:session_id!inner(starts_at, group:group_id(name))')
+        .select('id, amount_paid_pence, guest:guest_id(first_name, surname), member:member_id(first_name, surname), recorder:logins!recorded_by(associate:associate_id(name), member:member_id(first_name, surname), household:principal_id(display_name)), session:session_id!inner(starts_at, group:group_id(name))')
         .not('amount_paid_pence', 'is', null)
         .gte('session.starts_at', fromInstant)
         .lt('session.starts_at', untilInstant)

@@ -1,4 +1,5 @@
 import { clubDayKey, formatClubNight, formatClubTime } from '../training/club-time';
+import { bySurname as byCoachSurname, coachFrom, fullName, type CoachNamed } from '../training/coaches';
 import { matchesName } from '../training/names';
 import { QUESTIONS_VERSION } from '../safeguarding/questions';
 import type { EmergencyContactSource } from '../supabase/types';
@@ -54,6 +55,8 @@ export interface SessionToday {
   groupName: string;
   isCancelled: boolean;
   signedIn: SignedInRunner[];
+  /** Who is coaching it, by surname (0041). Absent from copies saved before. */
+  coaches?: string[];
 }
 
 export interface EmergencyCopy {
@@ -207,6 +210,8 @@ export interface CopyRows {
   }[];
   /** The contacts of guests signed in today (0040). */
   guestContacts: { guest_id: string; contact_name: string; contact_phone: string }[];
+  /** Today's sessions' coaches (0041). */
+  sessionCoaches: { session_id: string; coach: CoachNamed | null }[];
 }
 
 /**
@@ -247,6 +252,10 @@ export function assembleCopy(rows: CopyRows): EmergencyCopy {
     startsAt: session.starts_at,
     groupName: session.group?.name ?? 'A session',
     isCancelled: session.is_cancelled,
+    coaches: [...rows.sessionCoaches]
+      .flatMap((row) => (row.session_id === session.id && row.coach ? [coachFrom(row.coach)] : []))
+      .sort(byCoachSurname)
+      .map(fullName),
     signedIn: bySurname(
       rows.attendance
         .filter((row) => row.session_id === session.id)

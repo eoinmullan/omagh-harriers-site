@@ -5,9 +5,22 @@ const names: Names = {
   member: (id) => ({ m1: 'Jack Kelly' })[id],
   household: (id) => ({ p1: 'the Kellys' })[id],
   guest: (id) => ({ g1: 'Sam Doyle' })[id],
+  coach: (id) => ({ c1: 'Mary Kelly' })[id],
 };
 
 describe('describeLostWrite', () => {
+  it('names the coach who was not saved', () => {
+    const text = describeLostWrite({ kind: 'coach_add', sessionId: 's', coachId: 'c1' }, names);
+
+    expect(text).toBe("Mary Kelly wasn't saved as coaching this session.");
+  });
+
+  it('says a coach is still recorded when taking them off was lost', () => {
+    const text = describeLostWrite({ kind: 'coach_remove', sessionId: 's', coachId: 'c1' }, names);
+
+    expect(text).toBe("Mary Kelly wasn't taken off this session, so they're still recorded as coaching it.");
+  });
+
   it('names the runner whose sign-in was lost', () => {
     const text = describeLostWrite(
       { kind: 'sign_in', memberId: 'm1', sessionId: 's', attendanceId: 'a' },

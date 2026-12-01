@@ -22,7 +22,7 @@ export interface LoginToLink {
 
 type Household = Pick<PrincipalRow, 'id' | 'display_name'>;
 type Member = Pick<MemberRow, 'id' | 'principal_id' | 'first_name' | 'surname' | 'is_active'>;
-type Login = Pick<LoginOnFile, 'id' | 'principal_id' | 'member_id' | 'person_name' | 'source' | 'is_active'>;
+type Login = Pick<LoginOnFile, 'id' | 'principal_id' | 'member_id' | 'associate_id' | 'source' | 'is_active'>;
 
 export function planOwnLogins(state: { principals: Household[]; members: Member[]; logins: Login[] }): LoginToLink[] {
   const membersWithALogin = new Set(state.logins.map((login) => login.member_id).filter(Boolean));
@@ -50,7 +50,7 @@ export function planOwnLogins(state: { principals: Household[]; members: Member[
 }
 
 function isAnUnclaimedKlubfunderLogin(login: Login): boolean {
-  return login.source === 'klubfunder' && login.is_active && !login.member_id && !login.person_name;
+  return login.source === 'klubfunder' && login.is_active && !login.member_id && !login.associate_id;
 }
 
 export function describeOwnLoginPlan(links: readonly LoginToLink[]): string {
@@ -65,7 +65,7 @@ export async function applyOwnLoginPlan(links: readonly LoginToLink[], supabase:
       .update({ member_id: link.memberId })
       .eq('id', link.loginId)
       .is('member_id', null)
-      .is('person_name', null);
+      .is('associate_id', null);
     if (error) errors.push(`${link.label}: ${error.message}`);
   }
   return errors;

@@ -8,7 +8,8 @@ import { planDisplayName } from '../../../lib/people';
 import { redirectAfterPost, takeFlash } from '../../../lib/http/after-post';
 import { holdsOf } from '../../../lib/auth/roles';
 import { associateToOffer, isOnePersons, planNewLogin, planWhose, whoseLogin } from '../../../lib/auth/whose';
-import { loginFor } from '../../../lib/auth/logins';
+import { addLogin, loadAssociatesWithNoLogin, setWhose } from '../../../lib/auth/associate-login';
+import AssociatePicker from '../../../components/admin/AssociatePicker.astro';
 import { contactEmailOf } from '../../../lib/people';
 import { formatBalance, formatPounds } from '../../../lib/credits/money';
 import { householdHistory } from '../../../lib/credits/history';
@@ -59,7 +60,7 @@ const BAN_FOR_GOOD = '876000h';
 async function loadLogins(principalId: string) {
   return orThrow(await adminClient
     .from('logins')
-    .select('id, principal_id, email, auth_user_id, member_id, person_name, role, registers_runners, opens_emergency_contacts, is_active, source, terms_accepted_at')
+    .select('id, principal_id, email, auth_user_id, member_id, associate_id, associate:associate_id(name), role, registers_runners, opens_emergency_contacts, is_active, source, terms_accepted_at')
     .eq('principal_id', principalId)
     .order('created_at')) ?? [];
 }
@@ -186,27 +187,17 @@ async function changeLogins(action: string, field: Field): Promise<Outcome> {
       householdId,
       email: field('email'),
       choice: field('whose'),
-      personName: field('person_name'),
+      personName: field('associate_name'),
+      associateId: field('associate_id'),
+      associatesFree: (await loadAssociatesWithNoLogin(adminClient)).map((associate) => associate.id),
       householdMemberIds,
       membersWithALogin: (orThrow(await adminClient.from('logins').select('member_id').in('member_id', householdMemberIds)) ?? [])
         .flatMap((row) => (row.member_id ? [row.member_id] : [])),
     });
     if ('problem' in plan) return { error: plan.problem };
 
-    const taken = orThrow(await adminClient.from('logins').select('id').eq('email', plan.insert.email).maybeSingle());
-    if (taken) return { error: `${plan.insert.email} already signs in to an account.` };
-
-    try {
-      const authUser = await loginFor(adminClient.auth.admin, plan.insert.email);
-      const { error } = await adminClient.from('logins').insert({ id, ...plan.insert, auth_user_id: authUser.id });
-      if (error) {
-        if (authUser.created) await adminClient.auth.admin.deleteUser(authUser.id);
-        return { error: error.message };
-      }
-    } catch (e) {
-      return { error: e instanceof Error ? e.message : String(e) };
-    }
-    return { success: `${plan.insert.email} can sign in to this account.` };
+    const failed = await addLogin(adminClient, { id, ...plan });
+    return failed ? { error: failed } : { success: `${plan.insert.email} can sign in to this account.` };
   }
 
   const login = logins.find((candidate) => candidate.id === field('login_id'));
@@ -222,7 +213,12 @@ async function changeLogins(action: string, field: Field): Promise<Outcome> {
 
   const whose = planWhose({
     choice: field('whose'),
-    personName: field('person_name'),
+    personName: field('associate_name'),
+    associateId: field('associate_id'),
+    associatesFree: [
+      ...(await loadAssociatesWithNoLogin(adminClient)).map((associate) => associate.id),
+      ...(login.associate_id ? [login.associate_id] : []),
+    ],
     householdMemberIds,
     membersWithAnotherLogin: (orThrow(
       await adminClient.from('logins').select('member_id').in('member_id', householdMemberIds).neq('id', login.id),
@@ -231,8 +227,8 @@ async function changeLogins(action: string, field: Field): Promise<Outcome> {
   });
   if ('problem' in whose) return { error: whose.problem };
 
-  const { error } = await adminClient.from('logins').update(whose).eq('id', login.id);
-  return error ? { error: error.message } : { success: `Saved whose ${login.email} is.` };
+  const failed = await setWhose(adminClient, login, whose);
+  return failed ? { error: failed } : { success: `Saved whose ${login.email} is.` };
 }
 
 async function recordLedgerEntry(action: string, field: Field): Promise<Outcome> {
@@ -347,6 +343,7 @@ function describeWhose(login: (typeof logins)[number]): string {
   return 'Shared';
 }
 const addLoginFormId = newFormId();
+const associatesWithNoLogin = isSuperuser ? await loadAssociatesWithNoLogin(adminClient) : [];
 const radioClass =
   'flex items-start gap-3 border border-gray-200 rounded-md px-3 py-2.5 min-h-11 cursor-pointer has-[:checked]:border-gray-900 has-[:checked]:bg-gray-50';
 
@@ -359,7 +356,7 @@ const otherHouseholds = orThrow(await adminClient
 const rows = orThrow(await adminClient
   .from('credit_transactions')
   .select(
-    'id, type, amount_pence, notes, created_at, recorder:logins!created_by(person_name, member:member_id(first_name, surname), household:principal_id(display_name)), member:member_id(first_name, surname), session:session_id(starts_at, group:group_id(name)), counterparty:principals!counterparty_principal_id(display_name)',
+    'id, type, amount_pence, notes, created_at, recorder:logins!created_by(associate:associate_id(name), member:member_id(first_name, surname), household:principal_id(display_name)), member:member_id(first_name, surname), session:session_id(starts_at, group:group_id(name)), counterparty:principals!counterparty_principal_id(display_name)',
   )
   .eq('principal_id', householdId)
   .order('created_at', { ascending: false }));
@@ -683,6 +680,7 @@ const reopenDialog = error ? DIALOG_FOR_ACTION[postedAction] : undefined;
         <label class="field-label" for="add-login-email">The email they’ll sign in with</label>
         <input id="add-login-email" type="email" name="email" required autocomplete="off" class="field" />
       </div>
+      <div class="whose space-y-4">
       <fieldset class="space-y-2">
         <legend class="field-label">Whose login is it?</legend>
         {activeMembers.filter((m) => !loginIdOfMember.has(m.id)).map((m) => (
@@ -693,13 +691,15 @@ const reopenDialog = error ? DIALOG_FOR_ACTION[postedAction] : undefined;
         ))}
         <label class={radioClass}>
           <input type="radio" name="whose" value="person" class="mt-1" required />
-          <span class="block font-medium">An associate</span>
-          <span class="block text-sm text-gray-500">Somebody who isn’t a member, such as a parent who coaches</span>
+          <span>
+            <span class="block font-medium">An associate</span>
+            <span class="block text-sm text-gray-500">Somebody who isn’t a member, such as a parent who coaches</span>
+          </span>
         </label>
       </fieldset>
-      <div>
-        <label class="field-label" for="add-login-name">Their name, if they’re an associate</label>
-        <input id="add-login-name" type="text" name="person_name" class="field" />
+      <div class="associate-choice">
+        <AssociatePicker id="add-login" free={associatesWithNoLogin} />
+      </div>
       </div>
       <p class="text-xs text-gray-500">
         They sign in to this account: the same balance, statement and members. No email is sent.
@@ -712,7 +712,7 @@ const reopenDialog = error ? DIALOG_FOR_ACTION[postedAction] : undefined;
       <input type="hidden" name="action" value="login_whose" />
       <input type="hidden" name="login_id" value={associate.loginId} />
       <input type="hidden" name="whose" value="person" />
-      <input type="hidden" name="person_name" value={associate.name} />
+      <input type="hidden" name="associate_name" value={associate.name} />
       <p class="text-sm text-gray-600">
         This account’s Klubfunder email becomes {associate.name}’s own, so it can be given access.
       </p>
@@ -727,6 +727,7 @@ const reopenDialog = error ? DIALOG_FOR_ACTION[postedAction] : undefined;
     <FormDialog id={`login-${login.id}`} title={login.email} submitLabel="Save whose it is" wide>
       <input type="hidden" name="action" value="login_whose" />
       <input type="hidden" name="login_id" value={login.id} />
+      <div class="whose space-y-4">
       <fieldset class="space-y-2">
         <legend class="field-label">Whose login is it?</legend>
         <label class={radioClass}>
@@ -743,20 +744,21 @@ const reopenDialog = error ? DIALOG_FOR_ACTION[postedAction] : undefined;
           </label>
         ))}
         <label class={radioClass}>
-          <input type="radio" name="whose" value="person" checked={Boolean(login.person_name)} class="mt-1" />
-          <span class="block font-medium">An associate</span>
-          <span class="block text-sm text-gray-500">Somebody who isn’t a member, such as a parent who coaches</span>
+          <input type="radio" name="whose" value="person" checked={Boolean(login.associate_id)} class="mt-1" />
+          <span>
+            <span class="block font-medium">An associate</span>
+            <span class="block text-sm text-gray-500">Somebody who isn’t a member, such as a parent who coaches</span>
+          </span>
         </label>
       </fieldset>
-      <div>
-        <label class="field-label" for={`login-name-${login.id}`}>Their name, if they’re an associate</label>
-        <input
-          id={`login-name-${login.id}`}
-          type="text"
-          name="person_name"
-          value={login.person_name ?? (login.member_id ? '' : principal.display_name)}
-          class="field"
+      <div class="associate-choice">
+        <AssociatePicker
+          id={`login-${login.id}`}
+          free={associatesWithNoLogin}
+          current={login.associate_id && login.associate ? { id: login.associate_id, name: login.associate.name } : null}
+          newName={login.associate_id || login.member_id ? '' : principal.display_name}
         />
+      </div>
       </div>
       <div class="pt-3 border-t border-gray-200 text-sm">
         {login.id === actingLogin.id ? (
@@ -778,3 +780,15 @@ const reopenDialog = error ? DIALOG_FOR_ACTION[postedAction] : undefined;
     </form>
   ))}
 </AdminLayout>
+
+<style>
+  /* Which associate, and a new one's name, only once "An associate" is
+     chosen: they mean nothing for a member's login or a shared one. */
+  .whose:not(:has(input[name='whose'][value='person']:checked)) .associate-choice {
+    display: none;
+  }
+  .associate-choice {
+    border-left: 2px solid rgb(229 231 235);
+    padding-left: 1rem;
+  }
+</style>

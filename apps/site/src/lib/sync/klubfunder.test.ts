@@ -73,7 +73,7 @@ function loginOf(household: HouseholdOnFile, overrides: Partial<LoginOnFile> = {
     email: household.email,
     auth_user_id: household.auth_user_id,
     member_id: null,
-    person_name: null,
+    associate_id: null,
     source: household.source,
     is_active: household.is_active,
     ...overrides,

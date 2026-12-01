@@ -50,6 +50,8 @@ export function channelsToNudge(writes: Write[]): string[] {
       case 'sign_in':
       case 'guest_sign_in':
       case 'guest_undo':
+      case 'coach_add':
+      case 'coach_remove':
         channels.add(sessionChannel(write.sessionId));
         break;
       case 'undo_sign_in':

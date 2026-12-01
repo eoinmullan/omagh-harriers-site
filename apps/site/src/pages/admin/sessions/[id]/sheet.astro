@@ -4,6 +4,8 @@ import { formatPounds } from '../../../../lib/credits/money';
 import { formatClubDateTime } from '../../../../lib/training/club-time';
 import { bySurname, type RosterMember } from '../../../../lib/training/usuals';
 import { orThrow } from '../../../../lib/supabase/or-throw';
+import { listCoaches } from '../../../../lib/training/coaches';
+import { loadSessionCoaches } from '../../../../lib/training/coach-page';
 
 // The night a phone dies.
 //
@@ -30,6 +32,7 @@ const session = orThrow(await admin
 if (!session) return Astro.redirect('/admin/sessions');
 
 const groupName = (session.group as { name: string } | null)?.name ?? '';
+const coaches = (await loadSessionCoaches(admin, [session.id])).get(session.id) ?? [];
 
 const membership = orThrow(await admin
   .from('member_groups')
@@ -98,6 +101,11 @@ const spareLines = Array.from({ length: 8 });
           {` · ${formatPounds(session.price_pence)} a runner`}
         </p>
         {session.note && <p class="session-note">{session.note}</p>}
+        {/* Whoever's coaching, or a line to write them on: the app records
+            them, so the paper should too (0041). */}
+        <p class="coaches">
+          {coaches.length > 0 ? `Coached by ${listCoaches(coaches)}` : <>Coach: <span class="write-in"></span></>}
+        </p>
         {roster.some((member) => member.trainsFree) && <p class="key">∞ trains free: nothing to pay or collect.</p>}
         {session.is_cancelled && <p class="cancelled">This session is cancelled.</p>}
       </header>
@@ -179,6 +187,8 @@ const spareLines = Array.from({ length: 8 });
       .when { margin: 0.25rem 0 0; font-size: 0.95rem; }
       .cancelled { margin: 0.5rem 0 0; font-weight: 700; }
       .session-note { margin: 0.4rem 0 0; font-size: 0.95rem; font-weight: 600; }
+      .coaches { margin: 0.4rem 0 0; font-size: 0.95rem; }
+      .write-in { display: inline-block; width: 16rem; max-width: 60%; border-bottom: 1px solid #000; vertical-align: bottom; }
       .key { margin: 0.3rem 0 0; font-size: 0.85rem; }
 
       .note {

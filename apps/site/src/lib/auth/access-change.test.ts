@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { planAccessChange, type LoginWithAccess } from './access-change';
 
-const AOIFES_OWN: LoginWithAccess = { id: 'l-aoife', role: 'member', member_id: 'm-aoife', person_name: null };
-const SHARED: LoginWithAccess = { id: 'l-kellys', role: 'member', member_id: null, person_name: null };
+const AOIFES_OWN: LoginWithAccess = { id: 'l-aoife', role: 'member', member_id: 'm-aoife', associate_id: null };
+const SHARED: LoginWithAccess = { id: 'l-kellys', role: 'member', member_id: null, associate_id: null };
 const ADMIN = { id: 'l-admin', role: 'admin' as const };
 const SUPERUSER = { id: 'l-super', role: 'superuser' as const };
 

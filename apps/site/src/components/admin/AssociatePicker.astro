@@ -1,0 +1,45 @@
+---
+// Which associate a login is for (0041): one already on file who has no
+// login, or somebody new by name. Used where the superuser says whose a
+// login is, on an account's page. Without a choice on file it's the name
+// alone; with one, the name shows only for somebody new.
+
+interface Props {
+  /** Ids prefix, unique on the page. */
+  id: string;
+  /** Associates with no login yet. */
+  free: readonly { id: string; name: string }[];
+  /** The associate the login is already for, kept choosable. */
+  current?: { id: string; name: string } | null;
+  /** The name filled in for somebody new. */
+  newName?: string;
+}
+
+const { id, free, current, newName = '' } = Astro.props;
+const onFile = [...(current ? [current] : []), ...free.filter((associate) => associate.id !== current?.id)];
+---
+
+<div class="who space-y-4">
+  {onFile.length > 0 && (
+    <div>
+      <label class="field-label" for={`${id}-associate`}>Which associate</label>
+      <select id={`${id}-associate`} name="associate_id" class="field">
+        <option value="" selected={!current}>Somebody new</option>
+        {onFile.map((associate) => (
+          <option value={associate.id} selected={associate.id === current?.id}>{associate.name}</option>
+        ))}
+      </select>
+    </div>
+  )}
+  <div class="new-name">
+    <label class="field-label" for={`${id}-name`}>Their name</label>
+    <input id={`${id}-name`} type="text" name="associate_name" value={newName} class="field" />
+  </div>
+</div>
+
+<style>
+  /* Choosing an associate on file hides the name: theirs is used. */
+  .who:has(option:not([value='']):checked) .new-name {
+    display: none;
+  }
+</style>

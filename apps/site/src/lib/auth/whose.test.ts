@@ -5,6 +5,7 @@ import {
   isOnePersons,
   loginName,
   needsALoginOfTheirOwn,
+  planAssociateLogin,
   planNewLogin,
   planWhose,
   theirLoginIsStopped,
@@ -19,6 +20,8 @@ function whoseRequest(overrides: Partial<Parameters<typeof planWhose>[0]> = {}) 
   return {
     choice: AOIFE,
     personName: '',
+    associateId: '',
+    associatesFree: ['a-pat'],
     householdMemberIds: [AOIFE, NIALL],
     membersWithAnotherLogin: [],
     holdsAccess: false,
@@ -32,6 +35,8 @@ function newLoginRequest(overrides: Partial<Parameters<typeof planNewLogin>[0]> 
     email: ' Aoife.Kelly@Work.com ',
     choice: AOIFE,
     personName: '',
+    associateId: '',
+    associatesFree: ['a-pat'],
     householdMemberIds: [AOIFE, NIALL],
     membersWithALogin: [],
     ...overrides,
@@ -40,32 +45,36 @@ function newLoginRequest(overrides: Partial<Parameters<typeof planNewLogin>[0]> 
 
 describe('whoseLogin', () => {
   it('names the member', () => {
-    expect(whoseLogin({ member_id: AOIFE, person_name: null })).toEqual({ kind: 'member', memberId: AOIFE });
+    expect(whoseLogin({ member_id: AOIFE, associate_id: null })).toEqual({ kind: 'member', memberId: AOIFE });
   });
 
   it('names somebody who is not a member', () => {
-    expect(whoseLogin({ member_id: null, person_name: 'Pat Doyle' })).toEqual({ kind: 'person', name: 'Pat Doyle' });
+    expect(whoseLogin({ member_id: null, associate_id: 'a-pat', associate: { name: 'Pat Doyle' } })).toEqual({
+      kind: 'person',
+      associateId: 'a-pat',
+      name: 'Pat Doyle',
+    });
   });
 
   it('calls a login with neither shared', () => {
-    expect(whoseLogin({ member_id: null, person_name: null })).toEqual({ kind: 'shared' });
-    expect(isOnePersons({ member_id: null, person_name: null })).toBe(false);
+    expect(whoseLogin({ member_id: null, associate_id: null })).toEqual({ kind: 'shared' });
+    expect(isOnePersons({ member_id: null, associate_id: null })).toBe(false);
   });
 });
 
 describe('loginName', () => {
   it('names the person whose login it is', () => {
-    const name = loginName({ person_name: null, member: { first_name: 'Aoife', surname: 'Kelly' }, household: { display_name: 'Kellys' } });
+    const name = loginName({ associate: null, member: { first_name: 'Aoife', surname: 'Kelly' }, household: { display_name: 'Kellys' } });
 
     expect(name).toBe('Aoife Kelly');
   });
 
   it('names somebody who is not a member by their own name', () => {
-    expect(loginName({ person_name: 'Pat Doyle', member: null, household: { display_name: 'Pat Doyle' } })).toBe('Pat Doyle');
+    expect(loginName({ associate: { name: 'Pat Doyle' }, member: null, household: { display_name: 'Pat Doyle' } })).toBe('Pat Doyle');
   });
 
   it('names the household for a shared login', () => {
-    expect(loginName({ person_name: null, member: null, household: { display_name: 'Kellys' } })).toBe('Kellys');
+    expect(loginName({ associate: null, member: null, household: { display_name: 'Kellys' } })).toBe('Kellys');
   });
 
   it('says somebody when there is nothing to name', () => {
@@ -109,13 +118,26 @@ describe('theirLoginIsStopped', () => {
 
 describe('planWhose', () => {
   it('links the login to a member of the household', () => {
-    expect(planWhose(whoseRequest())).toEqual({ member_id: AOIFE, person_name: null });
+    expect(planWhose(whoseRequest())).toEqual({ member_id: AOIFE, associate: null });
   });
 
   it('names somebody who is not a member, tidied', () => {
     expect(planWhose(whoseRequest({ choice: 'person', personName: '  Pat   Doyle ' }))).toEqual({
       member_id: null,
-      person_name: 'Pat Doyle',
+      associate: { name: 'Pat Doyle' },
+    });
+  });
+
+  it('gives it to an associate already on file', () => {
+    expect(planWhose(whoseRequest({ choice: 'person', associateId: 'a-pat' }))).toEqual({
+      member_id: null,
+      associate: { id: 'a-pat' },
+    });
+  });
+
+  it('refuses an associate who already has a login of their own', () => {
+    expect(planWhose(whoseRequest({ choice: 'person', associateId: 'a-mary' }))).toEqual({
+      problem: 'That associate already has a login of their own.',
     });
   });
 
@@ -124,7 +146,7 @@ describe('planWhose', () => {
   });
 
   it('makes it shared again', () => {
-    expect(planWhose(whoseRequest({ choice: 'shared' }))).toEqual({ member_id: null, person_name: null });
+    expect(planWhose(whoseRequest({ choice: 'shared' }))).toEqual({ member_id: null, associate: null });
   });
 
   it('refuses to make it shared while it holds access', () => {
@@ -144,17 +166,46 @@ describe('planWhose', () => {
   });
 });
 
+describe('planAssociateLogin', () => {
+  it('adds a login on a new account of their own', () => {
+    expect(planAssociateLogin({ email: ' Pat@Example.com ', account: '', accountIds: [HOUSEHOLD] })).toEqual({
+      email: 'pat@example.com',
+      accountId: null,
+    });
+  });
+
+  it('adds one on an account already on file', () => {
+    expect(planAssociateLogin({ email: 'pat@example.com', account: HOUSEHOLD, accountIds: [HOUSEHOLD] })).toEqual({
+      email: 'pat@example.com',
+      accountId: HOUSEHOLD,
+    });
+  });
+
+  it('refuses an account that is not on file', () => {
+    expect(planAssociateLogin({ email: 'pat@example.com', account: 'gone', accountIds: [HOUSEHOLD] })).toEqual({
+      problem: 'Choose an account, or a new one of their own.',
+    });
+  });
+
+  it('asks for an email', () => {
+    expect(planAssociateLogin({ email: 'pat', account: '', accountIds: [] })).toEqual({
+      problem: 'Enter the email address they’ll sign in with.',
+    });
+  });
+});
+
 describe('planNewLogin', () => {
   it('adds a login for a member, the email tidied', () => {
     expect(planNewLogin(newLoginRequest())).toEqual({
-      insert: { principal_id: HOUSEHOLD, email: 'aoife.kelly@work.com', source: 'manual', member_id: AOIFE, person_name: null },
+      insert: { principal_id: HOUSEHOLD, email: 'aoife.kelly@work.com', source: 'manual', member_id: AOIFE },
+      associate: null,
     });
   });
 
   it('adds one for somebody who is not a member', () => {
     const plan = planNewLogin(newLoginRequest({ choice: 'person', personName: 'Pat Doyle' }));
 
-    expect(plan).toEqual({ insert: expect.objectContaining({ member_id: null, person_name: 'Pat Doyle' }) });
+    expect(plan).toEqual({ insert: expect.objectContaining({ member_id: null }), associate: { name: 'Pat Doyle' } });
   });
 
   it('refuses something that is not an email', () => {
@@ -173,7 +224,7 @@ describe('planNewLogin', () => {
 });
 
 describe('associateToOffer', () => {
-  const shared = { id: 'l-kelly', source: 'klubfunder', is_active: true, member_id: null, person_name: null };
+  const shared = { id: 'l-kelly', source: 'klubfunder', is_active: true, member_id: null, associate_id: null };
   const children = [
     { first_name: 'Ciara', surname: 'Kelly', is_active: true },
     { first_name: 'Sean', surname: 'Kelly', is_active: true },
@@ -188,7 +239,7 @@ describe('associateToOffer', () => {
   });
 
   it('offers nobody once the login is one person’s, or stopped', () => {
-    expect(associateToOffer('Mary Kelly', [{ ...shared, person_name: 'Mary Kelly' }], children)).toBeUndefined();
+    expect(associateToOffer('Mary Kelly', [{ ...shared, associate_id: 'a-mary' }], children)).toBeUndefined();
     expect(associateToOffer('Mary Kelly', [{ ...shared, is_active: false }], children)).toBeUndefined();
   });
 

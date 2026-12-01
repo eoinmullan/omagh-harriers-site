@@ -28,6 +28,10 @@ import SummaryRow from '../../../components/admin/SummaryRow.astro';
 import ResourceTable from '../../../components/admin/ResourceTable.astro';
 import FormDialog from '../../../components/admin/FormDialog.astro';
 import DangerZone from '../../../components/admin/DangerZone.astro';
+import CoachDialog from '../../../components/admin/CoachDialog.astro';
+import SessionsCoached from '../../../components/admin/SessionsCoached.astro';
+import { planCoach } from '../../../lib/training/coaches';
+import { loadCoach, loadSessionsCoached, setCoach } from '../../../lib/training/coach-page';
 import DangerAction from '../../../components/admin/DangerAction.astro';
 import AccessPills from '../../../components/admin/AccessPills.astro';
 import AccessSection from '../../../components/admin/AccessSection.astro';
@@ -87,6 +91,17 @@ if (Astro.request.method === 'POST') {
       const { error: e } = await adminClient.from('members').update(plan.update).eq('id', id);
       if (e) error = e.message;
       else success = plan.update.trains_free ? 'They now train free.' : 'They now pay for sessions.';
+    }
+  } else if (action === 'set_coach') {
+    // Any admin, as free training is: it's about the club's sessions, not
+    // who the member is.
+    const plan = planCoach({ coach: field('coach'), name: 'They' });
+    if ('problem' in plan) {
+      error = plan.problem;
+    } else {
+      const failed = await setCoach(adminClient, { member_id: id }, plan.isCoach);
+      if (failed) error = failed;
+      else success = plan.isCoach ? 'They’re now a coach.' : 'They’re no longer a coach.';
     }
   } else if (!isSuperuser) {
     error = 'Only a superuser can change that.';
@@ -184,6 +199,8 @@ const [principal, ownLogin, householdMembers, balance, storedContacts, safeguard
   loadSeasons(),
   standingsOf(adminClient, [id]),
 ]);
+const coach = await loadCoach(adminClient, { member_id: id });
+const sessionsCoached = await loadSessionsCoached(adminClient, coach?.id);
 const standing = standings.get(member.id) ?? NEVER_A_MEMBER;
 const standingPill = memberPill(standing);
 const formStanding = formStandingOf(safeguardingForm ?? undefined, await seasonsNow(adminClient));
@@ -245,7 +262,7 @@ const freeTrainingForm = typedFreeTraining ?? {
 };
 
 // A refused form opens its dialog again rather than showing the error above.
-const DIALOG_ACTIONS = ['update', 'free_training', 'set_registration', 'set_emergency', 'set_role', 'record_season', 'remove_season'];
+const DIALOG_ACTIONS = ['update', 'free_training', 'set_coach', 'set_registration', 'set_emergency', 'set_role', 'record_season', 'remove_season'];
 
 const history = recentAttendance(
   (attendanceRows satisfies AttendanceWithSession[]).flatMap((row) =>
@@ -271,6 +288,7 @@ const history = recentAttendance(
       <Pill tone={standingPill.tone}>{standingPill.label}</Pill>
       {!member.is_active && <Pill tone="gray">Inactive</Pill>}
       {member.trains_free && <Pill tone="amber">Trains free</Pill>}
+      {coach?.is_active && <Pill tone="green">Coach</Pill>}
       {ownLogin?.is_active && <AccessPills holds={holdsOf(ownLogin)} viewer={actingLogin.role} />}
     </Fragment>
     {principal && (
@@ -318,6 +336,10 @@ const history = recentAttendance(
           "Paid from the account's credit"
         )}
         <button slot="action" type="button" data-open-dialog="free-training" class="btn-link text-sm">Change</button>
+      </SummaryRow>
+      <SummaryRow label="Coach">
+        {coach?.is_active ? 'Coaches' : <span class="text-gray-400">Doesn’t coach</span>}
+        <button slot="action" type="button" data-open-dialog="coach" class="btn-link text-sm">Change</button>
       </SummaryRow>
       <SummaryRow label="Emergency contact">
         {describeContactSources(storedContacts ?? []) ?? <span class="text-gray-400">None on file</span>}
@@ -440,6 +462,8 @@ const history = recentAttendance(
     )}
   </Section>
 
+  {sessionsCoached.total > 0 && <SessionsCoached sessions={sessionsCoached} />}
+
   {isSuperuser && member.is_active && (
     <DangerZone>
       <DangerAction
@@ -453,6 +477,8 @@ const history = recentAttendance(
       </DangerAction>
     </DangerZone>
   )}
+
+  <CoachDialog isCoach={coach?.is_active ?? false} error={error} reopen={failedAction === 'set_coach'} />
 
   <FormDialog
     id="free-training"

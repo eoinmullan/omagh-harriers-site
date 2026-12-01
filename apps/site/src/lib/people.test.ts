@@ -3,6 +3,7 @@ import {
   ageOn,
   FREE_TRAINING_REASON_MAX,
   isJunior,
+  planAssociateName,
   planDisplayName,
   planFreeTraining,
   contactEmailOf,
@@ -117,7 +118,8 @@ describe('planHousehold', () => {
     expect(plan).toEqual({
       rows: {
         household: { display_name: 'Mary Kelly', source: 'manual' },
-        login: { email: 'mary.kelly@example.com', person_name: 'Mary Kelly', source: 'manual' },
+        login: { email: 'mary.kelly@example.com', source: 'manual' },
+        associate: { name: 'Mary Kelly' },
       },
     });
   });
@@ -135,6 +137,29 @@ describe('planHousehold', () => {
     expect(problemOf(planHousehold({ email: 'mary@example.com', displayName: '  ' }))).toBe(
       'Display name is required.',
     );
+  });
+
+  it("is for an associate already on file, named after them", () => {
+    const plan = planHousehold({
+      email: 'mark@example.com',
+      displayName: '',
+      associateId: 'a-mark',
+      associatesFree: [{ id: 'a-mark', name: 'Mark McConnell' }],
+    });
+
+    expect(plan).toEqual({
+      rows: {
+        household: { display_name: 'Mark McConnell', source: 'manual' },
+        login: { email: 'mark@example.com', source: 'manual' },
+        associate: { id: 'a-mark' },
+      },
+    });
+  });
+
+  it('refuses an associate who already has a login', () => {
+    const plan = planHousehold({ email: 'mark@example.com', displayName: '', associateId: 'a-mark', associatesFree: [] });
+
+    expect(problemOf(plan)).toBe('That associate already has a login of their own.');
   });
 });
 
@@ -232,5 +257,15 @@ describe('describeMembers', () => {
 
   it('counts the rest of a large household', () => {
     expect(describeMembers(['A', 'B', 'C', 'D', 'E'])).toBe('A, B, C and 2 more');
+  });
+});
+
+describe('planAssociateName', () => {
+  it('takes a tidied name', () => {
+    expect(planAssociateName('  Seán   O’Neill ')).toEqual({ name: 'Seán O’Neill' });
+  });
+
+  it('asks for one', () => {
+    expect(planAssociateName(' ')).toEqual({ problem: 'Enter their name.' });
   });
 });

@@ -35,6 +35,10 @@ export interface SessionParts {
   guestPayments: (number | null)[];
   memberCash: Map<string, number>;
   cash: CashRow[];
+  /** The session's coaches (0041). */
+  coachesTonight: string[];
+  /** Who has coached this squad lately, which the coach sheet offers first. */
+  recentCoaches: string[];
 }
 
 /**
@@ -45,7 +49,7 @@ export interface SessionParts {
  * if it's the same squad.
  */
 export function newSessionParts(
-  last: Pick<SessionParts, 'inGroup' | 'attendedBefore'>,
+  last: Pick<SessionParts, 'inGroup' | 'attendedBefore'> & { recentCoaches?: string[] },
   sameSquad: boolean,
 ): SessionParts {
   return {
@@ -56,5 +60,7 @@ export function newSessionParts(
     guestPayments: [],
     memberCash: new Map(),
     cash: [],
+    coachesTonight: [],
+    recentCoaches: sameSquad ? (last.recentCoaches ?? []) : [],
   };
 }

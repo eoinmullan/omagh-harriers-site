@@ -123,6 +123,10 @@ describe('assembleCopy', () => {
       { session_id: 's-1', member_id: null, guest: { id: 'g-2', first_name: 'Orla', surname: 'Burns' } },
     ],
     guestContacts: [{ guest_id: 'g-1', contact_name: 'Mary Doyle', contact_phone: '07700 900789' }],
+    sessionCoaches: [
+      { session_id: 's-1', coach: { id: 'c-2', member: null, associate: { name: 'Seán O’Neill' } } },
+      { session_id: 's-1', coach: { id: 'c-1', member: { first_name: 'Mary', surname: 'Kelly' }, associate: null } },
+    ],
   };
 
   it('lists active members with their contact, or none on file', () => {
@@ -167,6 +171,12 @@ describe('assembleCopy', () => {
       { memberId: null, guestId: 'g-2', firstName: 'Orla', surname: 'Burns', contacts: [] },
       { memberId: null, guestId: 'g-1', firstName: 'Sam', surname: 'Doyle', contacts: [{ name: 'Mary Doyle', phone: '07700 900789' }] },
     ]);
+  });
+
+  it("names each session's coaches, by surname", () => {
+    const copy = assembleCopy(rows);
+
+    expect(copy.sessions[0]!.coaches).toEqual(['Mary Kelly', 'Seán O’Neill']);
   });
 
   it('keeps guests out of the search', () => {

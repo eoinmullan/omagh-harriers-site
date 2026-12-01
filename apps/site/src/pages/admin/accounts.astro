@@ -2,6 +2,7 @@
 import AdminLayout from '../../layouts/AdminLayout.astro';
 import { nudgeTheRegistrarApp } from '../../lib/training/admin-nudge';
 import { createSupabaseAdminClientFromLocals } from '../../lib/supabase/admin';
+import { loadAssociatesWithNoLogin } from '../../lib/auth/associate-login';
 import { planHousehold } from '../../lib/people';
 import { loginFor } from '../../lib/auth/logins';
 import { redirectAfterPost, takeFlash } from '../../lib/http/after-post';
@@ -42,12 +43,14 @@ if (Astro.request.method === 'POST') {
     const plan = planHousehold({
       email: ((formData.get('email') as string) ?? '').toString(),
       displayName: ((formData.get('display_name') as string) ?? '').toString(),
+      associateId: ((formData.get('associate_id') as string) ?? '').toString(),
+      associatesFree: await loadAssociatesWithNoLogin(adminClient),
     });
 
     if ('problem' in plan) {
       error = plan.problem;
     } else {
-      const { household, login: loginRow } = plan.rows;
+      const { household, login: loginRow, associate } = plan.rows;
 
       // Checked before any login is touched. loginFor finds an existing login
       // for this address, and if that login is already somebody's here, the
@@ -65,13 +68,23 @@ if (Astro.request.method === 'POST') {
           const authUser = await loginFor(adminClient.auth.admin, loginRow.email);
           const id = crypto.randomUUID();
           const { error: householdError } = await adminClient.from('principals').insert({ id, ...household });
-          const { error: loginError } = householdError
-            ? { error: householdError }
-            : await adminClient.from('logins').insert({ id, principal_id: id, auth_user_id: authUser.id, ...loginRow });
+          // The login is the associate's own (0041): one on file, or
+          // somebody new, added under the account's id.
+          const associateId = 'id' in associate ? associate.id : id;
+          const { error: associateError } =
+            householdError || 'id' in associate
+              ? { error: householdError }
+              : await adminClient.from('associates').insert({ id, name: associate.name });
+          const { error: loginError } = associateError
+            ? { error: associateError }
+            : await adminClient
+                .from('logins')
+                .insert({ id, principal_id: id, associate_id: associateId, auth_user_id: authUser.id, ...loginRow });
 
           if (loginError) {
             // Only undo what this request made. A login that was found is
             // left for the next attempt to pick up.
+            if (!associateError && !('id' in associate)) await adminClient.from('associates').delete().eq('id', id);
             if (!householdError) await adminClient.from('principals').delete().eq('id', id);
             if (authUser.created) await adminClient.auth.admin.deleteUser(authUser.id);
             error = loginError.message;
@@ -94,6 +107,8 @@ if (success) {
   return redirectAfterPost(Astro, success);
 }
 success = takeFlash(Astro.cookies);
+
+const associatesWithNoLogin = isSuperuser ? await loadAssociatesWithNoLogin(adminClient) : [];
 
 const [principals, logins, activeMembers, balances] = await Promise.all([
   adminClient.from('principals').select('id, display_name, is_active, source').order('display_name').then(orThrow),
@@ -209,9 +224,26 @@ function tagsOf(h: (typeof households)[number]): string {
         For somebody Klubfunder doesn't list, usually an associate: somebody who isn't a member, such as a paid coach.
         The login is theirs, so it can be given access on Members. A family Klubfunder lists arrives with the sync.
       </p>
-      <div>
-        <label class="field-label" for="account-name">Their name</label>
-        <input id="account-name" type="text" name="display_name" required class="field" />
+      {/* Choosing an associate on file hides the name: the account takes
+          theirs. Done with :has() rather than a script, as the safeguarding
+          form's follow-ups are. */}
+      <div class="who space-y-4">
+        {associatesWithNoLogin.length > 0 && (
+          <div>
+            <label class="field-label" for="account-associate">Who it’s for</label>
+            <select id="account-associate" name="associate_id" class="field">
+              <option value="">Somebody new</option>
+              {associatesWithNoLogin.map((associate) => <option value={associate.id}>{associate.name}</option>)}
+            </select>
+            <p class="on-file text-xs text-gray-500 mt-1">
+              The account is named after them, and they keep their coaching.
+            </p>
+          </div>
+        )}
+        <div class="new-name">
+          <label class="field-label" for="account-name">Their name</label>
+          <input id="account-name" type="text" name="display_name" required={associatesWithNoLogin.length === 0} class="field" />
+        </div>
       </div>
       <div>
         <label class="field-label" for="account-email">The email they’ll sign in with</label>
@@ -256,3 +288,10 @@ function tagsOf(h: (typeof households)[number]): string {
   // The shared script may have applied a ?filter= before this one ran.
   sortFor(document.querySelector<HTMLElement>('[data-list-for="accounts"][aria-pressed="true"]')?.dataset.listFilter ?? null);
 </script>
+
+<style>
+  .who:has(option[value='']:checked) .on-file,
+  .who:has(option:not([value='']):checked) .new-name {
+    display: none;
+  }
+</style>

@@ -113,7 +113,34 @@ export interface EmergencyOpening {
   openedAt: string;
 }
 
-export type Write = CreateSession | SignIn | UndoSignIn | GuestSignIn | GuestUndo | Cash | EmergencyOpening;
+/**
+ * A coach added to a session, or taken off it (migration 0041). Keyed on the
+ * pair, not on an id minted here: two phones adding the same coach is one
+ * fact, and taking them off should take them off whichever phone added them.
+ * Who recorded it is the token's, as the sign-in functions' is.
+ */
+export interface CoachAdd {
+  kind: 'coach_add';
+  sessionId: string;
+  coachId: string;
+}
+
+export interface CoachRemove {
+  kind: 'coach_remove';
+  sessionId: string;
+  coachId: string;
+}
+
+export type Write =
+  | CreateSession
+  | SignIn
+  | UndoSignIn
+  | GuestSignIn
+  | GuestUndo
+  | Cash
+  | EmergencyOpening
+  | CoachAdd
+  | CoachRemove;
 
 export interface Queued {
   /** Stable across retries, and what the store keys on. */
@@ -156,6 +183,13 @@ function whatItCancels(write: Write): ((pending: Write) => boolean) | undefined 
       (write.attendanceId && pending.attendanceId
         ? pending.attendanceId === write.attendanceId
         : pending.guestId === write.guestId && pending.sessionId === write.sessionId);
+  }
+
+  // A coach ticked and unticked before either was sent is nothing at all.
+  if (write.kind === 'coach_add' || write.kind === 'coach_remove') {
+    const opposite = write.kind === 'coach_add' ? 'coach_remove' : 'coach_add';
+    return (pending) =>
+      pending.kind === opposite && pending.sessionId === write.sessionId && pending.coachId === write.coachId;
   }
 
   // Cash is never cancelled. Each entry is a difference from the figure that

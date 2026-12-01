@@ -87,6 +87,23 @@ export async function send(
       return failureFrom(response);
     }
 
+    case 'coach_add': {
+      // The pair is the key, so a retry, or the other phone's tick, lands once.
+      const response = await supabase
+        .from('session_coaches')
+        .upsert({ session_id: write.sessionId, coach_id: write.coachId }, { onConflict: 'session_id,coach_id', ignoreDuplicates: true });
+      return failureFrom(response);
+    }
+
+    case 'coach_remove': {
+      const response = await supabase
+        .from('session_coaches')
+        .delete()
+        .eq('session_id', write.sessionId)
+        .eq('coach_id', write.coachId);
+      return failureFrom(response);
+    }
+
     case 'cash': {
       const response = await supabase.from('credit_transactions').insert(write.row);
 

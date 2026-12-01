@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { peopleWhoAreNotMembers } from './not-members';
 
-const login = (overrides: Partial<Parameters<typeof peopleWhoAreNotMembers>[0][number]>) => ({
-  id: 'l-1',
+const login = (overrides: Partial<Parameters<typeof peopleWhoAreNotMembers>[1][number]>) => ({
   principal_id: 'h-1',
-  member_id: null,
-  person_name: null,
+  associate_id: null,
   role: 'member' as const,
   registers_runners: false,
   opens_emergency_contacts: false,
@@ -21,19 +19,16 @@ const households = {
 };
 
 describe('peopleWhoAreNotMembers', () => {
-  it('lists a named login, leaving out members and shared logins', () => {
+  it('lists an associate with what their login holds', () => {
     const people = peopleWhoAreNotMembers(
-      [
-        login({ id: 'l-pat', principal_id: 'h-pat', person_name: 'Pat Doyle', registers_runners: true }),
-        login({ id: 'l-aoife', principal_id: 'h-kellys', member_id: 'm-aoife' }),
-        login({ id: 'l-kellys', principal_id: 'h-kellys' }),
-      ],
+      [{ id: 'a-pat', name: 'Pat Doyle' }],
+      [login({ principal_id: 'h-pat', associate_id: 'a-pat', registers_runners: true })],
       households,
     );
 
     expect(people).toEqual([
       {
-        loginId: 'l-pat',
+        associateId: 'a-pat',
         name: 'Pat Doyle',
         householdName: null,
         holds: { role: 'member', registersRunners: true, opensEmergencyContacts: false },
@@ -41,8 +36,18 @@ describe('peopleWhoAreNotMembers', () => {
     ]);
   });
 
+  it('lists an associate with no login, holding nothing', () => {
+    const people = peopleWhoAreNotMembers([{ id: 'a-sean', name: 'Seán O’Neill' }], [], households);
+
+    expect(people).toEqual([{ associateId: 'a-sean', name: 'Seán O’Neill', householdName: null, holds: null }]);
+  });
+
   it("names a parent's household, which has members", () => {
-    const people = peopleWhoAreNotMembers([login({ principal_id: 'h-kellys', person_name: 'Jane Kelly' })], households);
+    const people = peopleWhoAreNotMembers(
+      [{ id: 'a-jane', name: 'Jane Kelly' }],
+      [login({ principal_id: 'h-kellys', associate_id: 'a-jane' })],
+      households,
+    );
 
     expect(people[0]!.householdName).toBe('Kellys');
   });
@@ -50,10 +55,11 @@ describe('peopleWhoAreNotMembers', () => {
   it('orders them by surname, as members are', () => {
     const people = peopleWhoAreNotMembers(
       [
-        login({ id: 'a', person_name: 'Zoe Adams' }),
-        login({ id: 'b', person_name: 'Alan Young' }),
-        login({ id: 'c', person_name: 'Mary Brennan' }),
+        { id: 'a', name: 'Zoe Adams' },
+        { id: 'b', name: 'Alan Young' },
+        { id: 'c', name: 'Mary Brennan' },
       ],
+      [],
       households,
     );
 

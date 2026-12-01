@@ -36,7 +36,7 @@ const [rows, members] = await Promise.all([
   everyRow((from, to) =>
     adminClient
       .from('credit_transactions')
-      .select('id, type, amount_pence, notes, created_at, member_id, recorder:logins!created_by(person_name, member:member_id(first_name, surname), household:principal_id(display_name)), member:member_id(first_name, surname), session:session_id(starts_at, group:group_id(name))')
+      .select('id, type, amount_pence, notes, created_at, member_id, recorder:logins!created_by(associate:associate_id(name), member:member_id(first_name, surname), household:principal_id(display_name)), member:member_id(first_name, surname), session:session_id(starts_at, group:group_id(name))')
       .eq('principal_id', household.id)
       .order('id')
       .range(from, to),

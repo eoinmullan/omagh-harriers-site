@@ -9,6 +9,15 @@ describe('channelsToNudge', () => {
     expect(channelsToNudge([tick])).toEqual([sessionChannel('s1')]);
   });
 
+  it("nudges the session a coach was added to or taken off", () => {
+    const writes: Write[] = [
+      { kind: 'coach_add', sessionId: 's1', coachId: 'c1' },
+      { kind: 'coach_remove', sessionId: 's2', coachId: 'c1' },
+    ];
+
+    expect(channelsToNudge(writes)).toEqual([sessionChannel('s1'), sessionChannel('s2')]);
+  });
+
   it('nudges nobody for an emergency contact opening, which no other phone shows', () => {
     const opening: Write = { kind: 'emergency_opening', openingId: 'o', memberId: 'm', openedBy: 'p', openedAt: '2026-11-28T19:00:00Z' };
 

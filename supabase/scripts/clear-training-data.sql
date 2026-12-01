@@ -1,7 +1,9 @@
 -- Clear every training session, sign-in, guest and ledger row before go-live.
 -- Since 0040 that includes every guest's contact, the contacts that came to a
 -- member when a test guest was linked to them, and the date each link
--- recorded on the member, since the nights it moved are cleared too.
+-- recorded on the member, since the nights it moved are cleared too. Since
+-- 0041, who coached each session goes with the sessions; who is a coach, and
+-- the associates, are people and stay.
 --
 -- Run once, in the Supabase SQL Editor, when the test nights are over and before
 -- the club relies on any of it. It keeps everything that is real: households,
@@ -37,6 +39,7 @@ SELECT format(
 TRUNCATE public.attendance_aliases,
          public.attendance,
          public.credit_transactions,
+         public.session_coaches,
          public.training_sessions,
          public.guest_contacts,
          public.guests;

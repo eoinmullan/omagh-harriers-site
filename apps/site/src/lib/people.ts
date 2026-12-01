@@ -47,18 +47,39 @@ export function planMemberEdit(request: PersonFields, today: string): Plan<'upda
 }
 
 // A household added by hand, for somebody Klubfunder doesn't list: usually a
-// volunteer who isn't a member. Its login is that person's own, so it carries
-// their name (Phase 12) and can be given access.
+// volunteer who isn't a member. Its login is that person's own, an
+// associate's (0041), so it can be given access: one already on file with no
+// login, such as a coach, whose name the account takes, or somebody new.
 export function planHousehold(request: {
   email: string;
   displayName: string;
+  /** An associate on file, or empty for somebody new called `displayName`. */
+  associateId?: string;
+  /** Associates with no login yet. */
+  associatesFree?: readonly { id: string; name: string }[];
 }): Plan<
   'rows',
-  { household: { display_name: string; source: 'manual' }; login: { email: string; person_name: string; source: 'manual' } }
+  {
+    household: { display_name: string; source: 'manual' };
+    login: { email: string; source: 'manual' };
+    associate: { id: string } | { name: string };
+  }
 > {
   const email = request.email.trim().toLowerCase();
   if (!email) return { problem: 'Enter the email address they’ll sign in with.' };
   if (!LOOKS_LIKE_EMAIL.test(email)) return { problem: "That doesn't look like an email address." };
+
+  if (request.associateId) {
+    const associate = request.associatesFree?.find((candidate) => candidate.id === request.associateId);
+    if (!associate) return { problem: 'That associate already has a login of their own.' };
+    return {
+      rows: {
+        household: { display_name: associate.name, source: 'manual' },
+        login: { email, source: 'manual' },
+        associate: { id: associate.id },
+      },
+    };
+  }
 
   const name = planDisplayName(request.displayName);
   if ('problem' in name) return name;
@@ -66,7 +87,8 @@ export function planHousehold(request: {
   return {
     rows: {
       household: { display_name: name.displayName, source: 'manual' },
-      login: { email, person_name: name.displayName, source: 'manual' },
+      login: { email, source: 'manual' },
+      associate: { name: name.displayName },
     },
   };
 }
@@ -93,6 +115,12 @@ export function planFreeTraining(request: {
 export function planDisplayName(value: string): Plan<'displayName', string> {
   const displayName = value.trim();
   return displayName ? { displayName } : { problem: 'Display name is required.' };
+}
+
+/** An associate's name (0041): one line, as they're known at the club. */
+export function planAssociateName(value: string): Plan<'name', string> {
+  const name = value.trim().replace(/\s+/g, ' ');
+  return name ? { name } : { problem: 'Enter their name.' };
 }
 
 // Deliberately loose: something, an @, something with a dot in it. A sign-in

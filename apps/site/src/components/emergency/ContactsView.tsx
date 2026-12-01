@@ -230,6 +230,7 @@ function HomeScreen({
                 <span className="block text-lg font-semibold text-white">{session.groupName}</span>
                 <span className="block text-sm text-neutral-400">
                   {formatClubTime(session.startsAt)} · {session.signedIn.length} signed in
+                  {session.coaches && session.coaches.length > 0 && ` · Coached by ${session.coaches.join(', ')}`}
                 </span>
               </span>
               <span aria-hidden="true" className="text-2xl text-neutral-500">
@@ -285,7 +286,15 @@ function SessionScreen({
 }) {
   return (
     <Screen logo={logo}>
-      <BackHeader onBack={onBack} title={session.groupName} subtitle={formatClubTime(session.startsAt)} />
+      <BackHeader
+        onBack={onBack}
+        title={session.groupName}
+        subtitle={
+          session.coaches && session.coaches.length > 0
+            ? `${formatClubTime(session.startsAt)} · Coached by ${session.coaches.join(', ')}`
+            : formatClubTime(session.startsAt)
+        }
+      />
       {age && <p className="-mt-3 text-sm text-amber">Who's signed in may have changed. {age}</p>}
       {session.signedIn.length === 0 ? (
         <p className="text-lg text-neutral-400">Nobody signed in yet.</p>

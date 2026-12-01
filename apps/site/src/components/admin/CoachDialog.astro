@@ -1,0 +1,32 @@
+---
+import FormDialog from './FormDialog.astro';
+
+// Whether somebody coaches (0041), on a member's page and an associate's. Any
+// admin sets it. Coaches are who the registrar app offers for a session.
+
+interface Props {
+  isCoach: boolean;
+  error: string | null;
+  reopen: boolean;
+}
+
+const { isCoach, error, reopen } = Astro.props;
+---
+
+<FormDialog id="coach" title="Coaching" submitLabel="Save" error={error} reopen={reopen}>
+  <input type="hidden" name="action" value="set_coach" />
+  <fieldset class="space-y-1">
+    <legend class="sr-only">Whether they coach</legend>
+    <label class="flex items-center gap-3 min-h-11">
+      <input type="radio" name="coach" value="yes" checked={isCoach} class="h-5 w-5" />
+      <span>Coaches</span>
+    </label>
+    <label class="flex items-center gap-3 min-h-11">
+      <input type="radio" name="coach" value="no" checked={!isCoach} class="h-5 w-5" />
+      <span>Doesn’t coach</span>
+    </label>
+  </fieldset>
+  <p class="text-xs text-gray-500">
+    The registrar app offers coaches for each session. Sessions already coached keep their name.
+  </p>
+</FormDialog>

@@ -14,6 +14,31 @@ export type Database = {
   }
   public: {
     Tables: {
+      associates: {
+        Row: {
+          created_at: string
+          id: string
+          is_active: boolean
+          name: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       attendance: {
         Row: {
           amount_paid_pence: number | null
@@ -97,6 +122,49 @@ export type Database = {
             columns: ["attendance_id"]
             isOneToOne: false
             referencedRelation: "attendance"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      coaches: {
+        Row: {
+          associate_id: string | null
+          created_at: string
+          id: string
+          is_active: boolean
+          member_id: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          associate_id?: string | null
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          member_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          associate_id?: string | null
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          member_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "coaches_associate_id_fkey"
+            columns: ["associate_id"]
+            isOneToOne: true
+            referencedRelation: "associates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "coaches_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: true
+            referencedRelation: "members"
             referencedColumns: ["id"]
           },
         ]
@@ -396,6 +464,7 @@ export type Database = {
       }
       logins: {
         Row: {
+          associate_id: string | null
           auth_user_id: string | null
           created_at: string
           email: string
@@ -414,6 +483,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          associate_id?: string | null
           auth_user_id?: string | null
           created_at?: string
           email: string
@@ -431,6 +501,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          associate_id?: string | null
           auth_user_id?: string | null
           created_at?: string
           email?: string
@@ -448,6 +519,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "logins_associate_id_fkey"
+            columns: ["associate_id"]
+            isOneToOne: true
+            referencedRelation: "associates"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "logins_member_id_fkey"
             columns: ["member_id"]
@@ -747,6 +825,50 @@ export type Database = {
           },
         ]
       }
+      session_coaches: {
+        Row: {
+          coach_id: string
+          created_at: string
+          recorded_by: string
+          session_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          coach_id: string
+          created_at?: string
+          recorded_by?: string
+          session_id: string
+        }
+        Update: {
+          coach_id?: string
+          created_at?: string
+          recorded_by?: string
+          session_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_coaches_coach_id_fkey"
+            columns: ["coach_id"]
+            isOneToOne: false
+            referencedRelation: "coaches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "session_coaches_recorded_by_fkey"
+            columns: ["recorded_by"]
+            isOneToOne: false
+            referencedRelation: "logins"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "session_coaches_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "training_sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       training_sessions: {
         Row: {
           created_at: string
@@ -850,6 +972,10 @@ export type Database = {
       }
       can_run_a_session: { Args: Record<PropertyKey, never>; Returns: boolean }
       current_app_role: { Args: Record<PropertyKey, never>; Returns: string }
+      current_associate_id: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       current_household_id: {
         Args: Record<PropertyKey, never>
         Returns: string

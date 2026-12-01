@@ -35,14 +35,16 @@ export type PrincipalInsert = {
 export type PrincipalUpdate = Partial<PrincipalInsert>;
 
 // Migration 0028. An email that signs into one household. One person's when
-// it names a member or carries a person's name; shared otherwise, and then it
-// can hold no access.
+// it names a member or an associate (0041); shared otherwise, and then it can
+// hold no access. `person_name` is what named an associate before 0041:
+// nothing reads or writes it, and a later migration drops it.
 export type LoginRow = {
   id: string;
   principal_id: string;
   email: string;
   auth_user_id: string | null;
   member_id: string | null;
+  associate_id: string | null;
   person_name: string | null;
   role: LoginRole;
   registers_runners: boolean;
@@ -61,7 +63,7 @@ export type LoginInsert = {
   email: string;
   auth_user_id?: string | null;
   member_id?: string | null;
-  person_name?: string | null;
+  associate_id?: string | null;
   role?: LoginRole;
   registers_runners?: boolean;
   opens_emergency_contacts?: boolean;
@@ -275,6 +277,57 @@ export type GuestUpdate = {
 // Migration 0040. A guest's emergency contact, required for one under 18. A
 // registrar adds one through add_guest; only Emergency contacts flag holders
 // read it. Admin pages use the service role.
+// Migration 0041. Somebody who isn't a member, who may have a login.
+export type AssociateRow = {
+  id: string;
+  name: string;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type AssociateInsert = {
+  id?: string;
+  name: string;
+  is_active?: boolean;
+  created_at?: string;
+  updated_at?: string;
+};
+
+// Migration 0041. A member or an associate who coaches; exactly one is set.
+export type CoachRow = {
+  id: string;
+  member_id: string | null;
+  associate_id: string | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type CoachInsert = {
+  id?: string;
+  member_id?: string | null;
+  associate_id?: string | null;
+  is_active?: boolean;
+  created_at?: string;
+  updated_at?: string;
+};
+
+// Migration 0041. Who coached a session, keyed on the pair.
+export type SessionCoachRow = {
+  session_id: string;
+  coach_id: string;
+  recorded_by: string;
+  created_at: string;
+};
+
+export type SessionCoachInsert = {
+  session_id: string;
+  coach_id: string;
+  recorded_by?: string;
+  created_at?: string;
+};
+
 export type GuestContactRow = {
   guest_id: string;
   contact_name: string;
@@ -489,6 +542,65 @@ export type Database = {
             foreignKeyName: 'logins_member_id_fkey';
             columns: ['member_id'];
             referencedRelation: 'members';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'logins_associate_id_fkey';
+            columns: ['associate_id'];
+            isOneToOne: true;
+            referencedRelation: 'associates';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      associates: {
+        Row: AssociateRow;
+        Insert: AssociateInsert;
+        Update: Partial<AssociateInsert>;
+        Relationships: [];
+      };
+      coaches: {
+        Row: CoachRow;
+        Insert: CoachInsert;
+        Update: Partial<CoachInsert>;
+        Relationships: [
+          {
+            foreignKeyName: 'coaches_member_id_fkey';
+            columns: ['member_id'];
+            isOneToOne: true;
+            referencedRelation: 'members';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'coaches_associate_id_fkey';
+            columns: ['associate_id'];
+            isOneToOne: true;
+            referencedRelation: 'associates';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      session_coaches: {
+        Row: SessionCoachRow;
+        Insert: SessionCoachInsert;
+        Update: Partial<SessionCoachInsert>;
+        Relationships: [
+          {
+            foreignKeyName: 'session_coaches_session_id_fkey';
+            columns: ['session_id'];
+            referencedRelation: 'training_sessions';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'session_coaches_coach_id_fkey';
+            columns: ['coach_id'];
+            referencedRelation: 'coaches';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'session_coaches_recorded_by_fkey';
+            columns: ['recorded_by'];
+            referencedRelation: 'logins';
             referencedColumns: ['id'];
           },
         ];

@@ -15,7 +15,7 @@ if (!user) {
 
 const login = orThrow(await Astro.locals.supabase
   .from('logins')
-  .select('id, terms_accepted_at, person_name, member:member_id(first_name, surname), household:principal_id(display_name)')
+  .select('id, terms_accepted_at, associate:associate_id(name), member:member_id(first_name, surname), household:principal_id(display_name)')
   .eq('auth_user_id', user.id)
   .maybeSingle());
 

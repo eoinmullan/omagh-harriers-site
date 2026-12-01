@@ -61,6 +61,21 @@ describe('enqueue', () => {
     expect(queue).toEqual([]);
   });
 
+  it('cancels a coach ticked and unticked before either was sent', () => {
+    const add: Write = { kind: 'coach_add', sessionId: 's1', coachId: 'c1' };
+    const remove: Write = { kind: 'coach_remove', sessionId: 's1', coachId: 'c1' };
+
+    expect(enqueue(enqueue([], queued(add)), queued(remove))).toEqual([]);
+    expect(enqueue(enqueue([], queued(remove)), queued(add))).toEqual([]);
+  });
+
+  it('only cancels the coach it undoes', () => {
+    const add: Write = { kind: 'coach_add', sessionId: 's1', coachId: 'c1' };
+    const otherRemove: Write = { kind: 'coach_remove', sessionId: 's1', coachId: 'c2' };
+
+    expect(enqueue(enqueue([], queued(add)), queued(otherRemove))).toHaveLength(2);
+  });
+
   it('leaves an untick that has nothing to cancel, so it is a real reversal', () => {
     const queue = enqueue([], queued(undoSignIn));
 

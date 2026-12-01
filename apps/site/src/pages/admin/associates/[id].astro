@@ -1,0 +1,272 @@
+---
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { nudgeTheRegistrarApp } from '../../../lib/training/admin-nudge';
+import { createSupabaseAdminClientFromLocals } from '../../../lib/supabase/admin';
+import { redirectAfterPost, takeFlash } from '../../../lib/http/after-post';
+import { orThrow } from '../../../lib/supabase/or-throw';
+import { whoIsSignedIn } from '../../../lib/auth/signed-in';
+import { ACCESS_LOGIN_COLUMNS, changeAccess } from '../../../lib/auth/access-page';
+import { askTheSuperusers, planAssociateLogin } from '../../../lib/auth/whose';
+import { addAssociateLogin } from '../../../lib/auth/associate-login';
+import { newFormId, submittedFormId } from '../../../lib/http/form-id';
+import { loadSuperuserNames } from '../../../lib/auth/access-page';
+import { holdsOf } from '../../../lib/auth/roles';
+import { planAssociateName } from '../../../lib/people';
+import { planCoach } from '../../../lib/training/coaches';
+import { loadCoach, loadSessionsCoached, setCoach } from '../../../lib/training/coach-page';
+import RecordHeader from '../../../components/admin/RecordHeader.astro';
+import Flash from '../../../components/admin/Flash.astro';
+import Pill from '../../../components/admin/Pill.astro';
+import AccessPills from '../../../components/admin/AccessPills.astro';
+import AccessSection from '../../../components/admin/AccessSection.astro';
+import CoachDialog from '../../../components/admin/CoachDialog.astro';
+import DangerAction from '../../../components/admin/DangerAction.astro';
+import DangerZone from '../../../components/admin/DangerZone.astro';
+import FormDialog from '../../../components/admin/FormDialog.astro';
+import Section from '../../../components/admin/Section.astro';
+import SessionsCoached from '../../../components/admin/SessionsCoached.astro';
+import SummaryList from '../../../components/admin/SummaryList.astro';
+import SummaryRow from '../../../components/admin/SummaryRow.astro';
+
+// Somebody who isn't a member (0041): a coach, or a parent who coaches or
+// registers. Listed after the members, under Associates, with a page that
+// holds only what applies to them: their name, whether they coach, and, when
+// they have a login of their own, their email and what they can open. No
+// squads, sessions or balance, because those belong to members and accounts.
+
+const { id } = Astro.params;
+if (!id) return Astro.redirect('/admin/members');
+
+const { login: actingLogin } = whoIsSignedIn(Astro.locals);
+const adminClient = createSupabaseAdminClientFromLocals(Astro.locals);
+
+const loadAssociate = async () =>
+  orThrow(await adminClient.from('associates').select('id, name, is_active').eq('id', id).maybeSingle()) ?? undefined;
+const loadLogin = async () =>
+  orThrow(
+    await adminClient.from('logins').select(`${ACCESS_LOGIN_COLUMNS}, principal_id, email`).eq('associate_id', id).maybeSingle(),
+  ) ?? undefined;
+
+const loadAccounts = async () =>
+  orThrow(await adminClient.from('principals').select('id, display_name').eq('is_active', true).order('display_name'));
+
+let error: string | null = null;
+let success: string | null = null;
+let failedAction: string | null = null;
+let typedEmergency: { opens: boolean; reason: string } | undefined;
+
+if (Astro.request.method === 'POST') {
+  const formData = await Astro.request.formData();
+  const field = (name: string) => ((formData.get(name) as string) ?? '').toString();
+  const action = field('action');
+
+  if (action === 'add_login') {
+    // The superuser's, as every login is: it makes a sign-in (Phase 12).
+    // Inserted under the id the form was drawn with, so a double click adds
+    // one login.
+    const loginId = submittedFormId(formData.get('form_id')) ?? crypto.randomUUID();
+    const associate = await loadAssociate();
+    const existing = await loadLogin();
+    if (actingLogin.role !== 'superuser') error = 'Only a superuser can add a login.';
+    else if (!associate) error = 'That associate is no longer on file.';
+    else if (existing?.id === loginId) success = `${existing.email} can sign in.`;
+    else if (existing) error = `They already sign in with ${existing.email}.`;
+    else {
+      const plan = planAssociateLogin({
+        email: field('email'),
+        account: field('account'),
+        accountIds: ((await loadAccounts()) ?? []).map((account) => account.id),
+      });
+      if ('problem' in plan) error = plan.problem;
+      else {
+        const failed = await addAssociateLogin(adminClient, { id: loginId, associate, ...plan });
+        if (failed) error = failed;
+        else success = `${plan.email} can sign in. Give them access below if they need it.`;
+      }
+    }
+  } else if (action === 'rename') {
+    const name = planAssociateName(field('name'));
+    if ('problem' in name) error = name.problem;
+    else {
+      const { error: e } = await adminClient.from('associates').update({ name: name.name }).eq('id', id);
+      if (e) error = e.message;
+      else success = 'Name saved.';
+    }
+  } else if (action === 'set_coach') {
+    const plan = planCoach({ coach: field('coach'), name: 'They' });
+    if ('problem' in plan) error = plan.problem;
+    else {
+      const failed = await setCoach(adminClient, { associate_id: id }, plan.isCoach);
+      if (failed) error = failed;
+      else success = plan.isCoach ? 'They’re now a coach.' : 'They’re no longer a coach.';
+    }
+  } else if (action === 'set_active') {
+    const active = field('active') === 'yes';
+    if (!active && (await loadLogin())?.is_active) {
+      error = 'They still sign in. Stop their login on its account first.';
+    } else {
+      const { error: e } = await adminClient.from('associates').update({ is_active: active }).eq('id', id);
+      // Off the list is off the coaches the registrar app offers too.
+      const coachError = e || active ? undefined : await setCoach(adminClient, { associate_id: id }, false);
+      if (e) error = e.message;
+      else if (coachError) error = coachError;
+      else success = active ? 'They’re back on the list.' : 'They’re off the list.';
+    }
+  } else {
+    const outcome = await changeAccess({ adminClient, action, field, login: await loadLogin(), acting: actingLogin });
+    if (!outcome) error = 'Unknown action.';
+    else if ('error' in outcome) error = outcome.error;
+    else success = outcome.success;
+    if (action === 'set_emergency') {
+      typedEmergency = { opens: field('opens_emergency_contacts') === 'yes', reason: field('emergency_contacts_reason') };
+    }
+  }
+
+  if (error) failedAction = action;
+}
+
+if (success) {
+  await nudgeTheRegistrarApp(adminClient);
+  return redirectAfterPost(Astro, success);
+}
+success = takeFlash(Astro.cookies);
+
+const associate = await loadAssociate();
+if (!associate) return Astro.redirect('/admin/members');
+
+const [login, coach] = await Promise.all([loadLogin(), loadCoach(adminClient, { associate_id: id })]);
+const [household, membersOfHousehold, sessionsCoached, superusers] = await Promise.all([
+  login
+    ? adminClient.from('principals').select('id, display_name').eq('id', login.principal_id).maybeSingle().then(orThrow)
+    : Promise.resolve(null),
+  login
+    ? adminClient.from('members').select('id').eq('principal_id', login.principal_id).eq('is_active', true).then(orThrow)
+    : Promise.resolve([]),
+  loadSessionsCoached(adminClient, coach?.id),
+  login ? Promise.resolve([]) : loadSuperuserNames(adminClient),
+]);
+const signsInForAFamily = (membersOfHousehold ?? []).length > 0;
+const name = associate.name;
+
+const isSuperuser = actingLogin.role === 'superuser';
+const accounts = isSuperuser && !login ? ((await loadAccounts()) ?? []) : [];
+
+const DIALOG_ACTIONS = ['add_login', 'rename', 'set_coach', 'set_registration', 'set_emergency', 'set_role'];
+---
+
+<AdminLayout section="members" title={name} breadcrumb={[{ label: 'Members', href: '/admin/members' }, { label: name }]}>
+  <Flash success={success} error={failedAction && DIALOG_ACTIONS.includes(failedAction) ? null : error} />
+
+  <RecordHeader title={name}>
+    <Fragment slot="pills">
+      <Pill tone="gray">Associate</Pill>
+      {!associate.is_active && <Pill tone="gray">Off the list</Pill>}
+      {coach?.is_active && <Pill tone="green">Coach</Pill>}
+      {login?.is_active && <AccessPills holds={holdsOf(login)} viewer={actingLogin.role} />}
+    </Fragment>
+    {login && signsInForAFamily && household ? (
+      <p>
+        An associate, not a member. Signs in to
+        <a href={`/admin/accounts/${household.id}`} class="underline hover:text-gray-700">{household.display_name}</a>.
+      </p>
+    ) : (
+      <p>An associate, not a member.</p>
+    )}
+  </RecordHeader>
+
+  <Section title="Details">
+    <SummaryList>
+      <SummaryRow label="Name">
+        {name}
+        <button slot="action" type="button" data-open-dialog="rename" class="btn-link text-sm">Change</button>
+      </SummaryRow>
+      <SummaryRow label="Coach">
+        {coach?.is_active ? 'Coaches' : <span class="text-gray-400">Doesn’t coach</span>}
+        <button slot="action" type="button" data-open-dialog="coach" class="btn-link text-sm">Change</button>
+      </SummaryRow>
+      <SummaryRow label="Signs in">
+        {login ? (
+          <span class="break-all">{login.email}{!login.is_active && <span class="text-gray-500"> · stopped</span>}</span>
+        ) : isSuperuser ? (
+          <span class="text-gray-500">Doesn’t sign in</span>
+        ) : (
+          <span class="text-gray-500">Doesn’t sign in. {askTheSuperusers(superusers)} if they need to.</span>
+        )}
+        {!login && isSuperuser && (
+          <button slot="action" type="button" data-open-dialog="add-login" class="btn-link text-sm">Add a login</button>
+        )}
+      </SummaryRow>
+    </SummaryList>
+  </Section>
+
+  {login && (
+    <AccessSection
+      login={login}
+      name={name}
+      noLoginOfTheirOwn="This login is no longer active."
+      viewerRole={actingLogin.role}
+      error={error}
+      failedAction={failedAction}
+      typedEmergency={typedEmergency}
+    />
+  )}
+
+  {sessionsCoached.total > 0 && <SessionsCoached sessions={sessionsCoached} />}
+
+  {!login?.is_active && (
+    <DangerZone>
+      {associate.is_active ? (
+        <DangerAction title="Take them off the list" description="They leave Members and the coaches the registrar app offers. The sessions they coached keep their name.">
+          <form method="POST">
+            <input type="hidden" name="action" value="set_active" />
+            <input type="hidden" name="active" value="no" />
+            <button type="submit" class="btn btn-danger">Take off the list</button>
+          </form>
+        </DangerAction>
+      ) : (
+        <DangerAction title="Put them back on the list" description="They're listed under Associates again.">
+          <form method="POST">
+            <input type="hidden" name="action" value="set_active" />
+            <input type="hidden" name="active" value="yes" />
+            <button type="submit" class="btn btn-secondary">Put back</button>
+          </form>
+        </DangerAction>
+      )}
+    </DangerZone>
+  )}
+
+  <FormDialog id="rename" title="Name" submitLabel="Save" error={error} reopen={failedAction === 'rename'}>
+    <input type="hidden" name="action" value="rename" />
+    <div>
+      <label class="field-label" for="associate-name">Their name</label>
+      <input id="associate-name" type="text" name="name" value={name} required class="field" autocomplete="off" />
+    </div>
+  </FormDialog>
+
+  {!login && isSuperuser && (
+    <FormDialog id="add-login" title={`A login for ${name}`} submitLabel="Add login" error={error} reopen={failedAction === 'add_login'} wide>
+      <input type="hidden" name="action" value="add_login" />
+      <input type="hidden" name="form_id" value={newFormId()} />
+      <div>
+        <label class="field-label" for="add-login-email">The email they’ll sign in with</label>
+        <input id="add-login-email" type="email" name="email" required autocomplete="off" class="field" />
+      </div>
+      <div>
+        <label class="field-label" for="add-login-account">The account they sign in to</label>
+        <select id="add-login-account" name="account" class="field">
+          <option value="">A new account of their own</option>
+          {accounts.map((account) => <option value={account.id}>{account.display_name}</option>)}
+        </select>
+        <p class="text-xs text-gray-500 mt-1">
+          A parent signs in to their family’s account, and sees its balance, statement and members. A coach with no
+          family in the club gets one of their own, named after them.
+        </p>
+      </div>
+      <p class="text-sm text-gray-600">
+        Only an email that’s theirs alone: access given to it reaches whoever reads it. No email is sent.
+      </p>
+    </FormDialog>
+  )}
+
+  <CoachDialog isCoach={coach?.is_active ?? false} error={error} reopen={failedAction === 'set_coach'} />
+</AdminLayout>

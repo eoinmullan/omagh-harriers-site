@@ -21,6 +21,8 @@ import {
 } from '../../lib/training/sessions';
 import { formatClubDate } from '../../lib/training/club-time';
 import { orThrow } from '../../lib/supabase/or-throw';
+import { fullName, listCoaches, sessionCoachChanges } from '../../lib/training/coaches';
+import { loadCoachChoices, loadSessionCoaches, saveSessionCoaches } from '../../lib/training/coach-page';
 import PageHeader from '../../components/admin/PageHeader.astro';
 import Flash from '../../components/admin/Flash.astro';
 import StatTiles from '../../components/admin/StatTiles.astro';
@@ -93,10 +95,23 @@ if (Astro.request.method === 'POST') {
   } else {
     // Inserted under the id the form was drawn with, ignoring a conflict, so
     // a double click or a resubmitted form makes one session, not two.
-    const id = submittedFormId(formData.get('form_id'));
-    const { error: insertError } = await adminClient
+    const id = submittedFormId(formData.get('form_id')) ?? crypto.randomUUID();
+    const { error: sessionError } = await adminClient
       .from('training_sessions')
-      .upsert({ ...plan.insert, ...(id ? { id } : {}) }, { onConflict: 'id', ignoreDuplicates: true });
+      .upsert({ ...plan.insert, id }, { onConflict: 'id', ignoreDuplicates: true });
+    // Coaches are optional here: they're usually recorded on the night (0041).
+    const insertError =
+      sessionError ??
+      (await saveSessionCoaches(
+        adminClient,
+        id,
+        sessionCoachChanges({
+          recorded: [],
+          chosen: formData.getAll('coach_id').map(String),
+          coaches: new Set((await loadCoachChoices(adminClient)).map((coach) => coach.id)),
+        }),
+        actingLogin.id,
+      ).then((message) => (message ? { message } : null)));
 
     if (insertError) {
       console.error('[admin/sessions] session insert failed:', insertError);
@@ -120,6 +135,7 @@ success = takeFlash(Astro.cookies);
 
 const groups = await loadGroups();
 const runningGroups = groups.filter((group) => group.isActive);
+const coachChoices = await loadCoachChoices(adminClient);
 
 // Upcoming sessions are always shown; the past is shown twelve weeks at a
 // time (pastWindow), so this page does the same work however long the club
@@ -169,6 +185,11 @@ const sessions = ((sessionRows ?? []) satisfies SessionListRow[]).map((row) => (
 }));
 
 const { upcoming, past } = partitionByStart(sessions);
+const coachesOf = await loadSessionCoaches(adminClient, sessions.map((session) => session.id));
+const coachesLine = (sessionId: string) => {
+  const coaches = coachesOf.get(sessionId) ?? [];
+  return coaches.length > 0 ? ` · ${listCoaches(coaches)}` : '';
+};
 
 // Headcount and cash for the past sessions on screen, which is the view the
 // committee actually reads. The money rule stays in session-cash.ts, which is
@@ -311,7 +332,7 @@ const untilParam = pastRange.isRecent ? '' : `&until=${Astro.url.searchParams.ge
                 </a>
               </td>
               <td class="mobile-only cell-secondary">
-                {formatClubNight(session.startsAt)} · {formatClubTime(session.startsAt)}{session.note && ` · ${session.note}`}
+                {formatClubNight(session.startsAt)} · {formatClubTime(session.startsAt)}{coachesLine(session.id)}{session.note && ` · ${session.note}`}
               </td>
               <td class="mobile-only cell-trailing text-sm">
                 {session.is_cancelled ? <Pill tone="gray">Cancelled</Pill> : session.price_pence === 0 ? 'Free' : formatPounds(session.price_pence)}
@@ -322,7 +343,7 @@ const untilParam = pastRange.isRecent ? '' : `&until=${Astro.url.searchParams.ge
                   {session.group?.name}
                 </a>
                 <p class="text-xs text-gray-500">
-                  {formatClubTime(session.startsAt)}{session.note && ` · ${session.note}`}
+                  {formatClubTime(session.startsAt)}{coachesLine(session.id)}{session.note && ` · ${session.note}`}
                 </p>
               </td>
               <td class="num">{session.price_pence === 0 ? 'Free' : formatPounds(session.price_pence)}</td>
@@ -390,7 +411,7 @@ const untilParam = pastRange.isRecent ? '' : `&until=${Astro.url.searchParams.ge
                           {session.group?.name}
                         </a>
                         <p class="text-xs text-gray-500">
-                          {formatClubTime(session.startsAt)}{session.note && ` · ${session.note}`}
+                          {formatClubTime(session.startsAt)}{coachesLine(session.id)}{session.note && ` · ${session.note}`}
                         </p>
                       </td>
                       <td class="num">
@@ -481,6 +502,22 @@ const untilParam = pastRange.isRecent ? '' : `&until=${Astro.url.searchParams.ge
           <input id="session-price" type="text" name="price" inputmode="decimal" value={draft.price} class="field" />
         </div>
       </div>
+      {coachChoices.length > 0 && (
+        <details class="group">
+          <summary class="field-label cursor-pointer min-h-11 flex items-center">
+            Coaches <span class="text-gray-400 font-normal ml-1">(optional, usually set on the night)</span>
+          </summary>
+          <fieldset class="space-y-1 max-h-[40dvh] overflow-y-auto">
+            <legend class="sr-only">Who is coaching</legend>
+            {coachChoices.map((coach) => (
+              <label class="flex items-center gap-3 min-h-11">
+                <input type="checkbox" name="coach_id" value={coach.id} class="h-5 w-5" />
+                <span>{fullName(coach)}</span>
+              </label>
+            ))}
+          </fieldset>
+        </details>
+      )}
     </FormDialog>
   )}
 </AdminLayout>

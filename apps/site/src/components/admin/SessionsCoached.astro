@@ -1,0 +1,38 @@
+---
+import Section from './Section.astro';
+import ResourceTable from './ResourceTable.astro';
+import { formatClubDateTime } from '../../lib/training/club-time';
+import type { SessionCoached } from '../../lib/training/coach-page';
+
+// The sessions somebody coached (0041), most recent first.
+
+interface Props {
+  sessions: { shown: SessionCoached[]; total: number };
+}
+
+const { sessions } = Astro.props;
+---
+
+<Section title="Sessions coached" count={sessions.total}>
+  <ResourceTable>
+    <thead>
+      <tr>
+        <th>Session</th>
+        <th>When</th>
+        <th><span class="sr-only">Open</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      {sessions.shown.map((session) => (
+        <tr data-href={`/admin/sessions/${session.sessionId}`}>
+          <td class="cell-primary"><a href={`/admin/sessions/${session.sessionId}`} class="row-link">{session.squad}</a></td>
+          <td class="cell-secondary text-gray-600 whitespace-nowrap">{formatClubDateTime(session.startsAt)}</td>
+          <td class="row-chevron" aria-hidden="true"></td>
+        </tr>
+      ))}
+    </tbody>
+  </ResourceTable>
+  {sessions.total > sessions.shown.length && (
+    <p class="text-xs text-gray-500 mt-2">The {sessions.shown.length} most recent of {sessions.total} sessions.</p>
+  )}
+</Section>

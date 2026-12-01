@@ -39,7 +39,17 @@ import {
 } from '../../lib/training/night';
 import { guestsFound, guestsTab, guestsToShow, type Guest } from '../../lib/training/guests';
 import type { SelectableSession } from '../../lib/training/tonight';
+import {
+  coachFrom,
+  describeCoaches,
+  listCoaches,
+  recentCoaches,
+  RECENT_COACH_DAYS,
+  type Coach,
+  type CoachNamed,
+} from '../../lib/training/coaches';
 import { AddGuestSheet } from './AddGuest';
+import { CoachSheet } from './CoachSheet';
 import { CashSheet } from './CashSheet';
 import { GuestRow } from './GuestRow';
 import { LapsedMemberRow } from './LapsedMemberRow';
@@ -79,6 +89,16 @@ interface Loaded extends NightState {
    * lapsed one shows under Guests without a search, as a recent guest does.
    */
   recentMembers?: string[];
+  /**
+   * Every coach, and anybody coaching tonight who has since stopped (0041).
+   * Optional, like the rest of what came after: a snapshot taken before has
+   * none.
+   */
+  coaches?: Coach[];
+  /** The session's coaches, by coach id. */
+  coachesTonight?: string[];
+  /** Who has coached this squad lately, most recent first. */
+  recentCoaches?: string[];
 }
 
 type State =
@@ -136,6 +156,24 @@ function isRenewingInGrace(standing: Standing | undefined): boolean {
   return standing?.kind === 'due' && standing.inGrace;
 }
 
+type TonightCoachRow = { coach_id: string; coach: CoachNamed | null };
+
+/** Tonight's coaches by id, and the names to show them by. */
+function coachesOf(rows: readonly TonightCoachRow[]): { ids: string[]; named: Coach[] } {
+  return {
+    ids: rows.map((row) => row.coach_id),
+    named: rows.flatMap((row) => (row.coach ? [coachFrom(row.coach)] : [])),
+  };
+}
+
+/** Every coach once, those already known first. */
+function withCoaches(known: readonly Coach[], more: readonly Coach[]): Coach[] {
+  const ids = new Set(known.map((coach) => coach.id));
+  return [...known, ...more.filter((coach) => !ids.has(coach.id))];
+}
+
+const COACH_NAMES = 'id, member:member_id(first_name, surname), associate:associate_id(name)' as const;
+
 /** One per session, so last Monday's list is never mistaken for tonight's. */
 function snapshotKey(sessionId: string): string {
   return `night:${sessionId}`;
@@ -175,6 +213,9 @@ export function AttendanceView({
   const [addingGuest, setAddingGuest] = useState(false);
   const closeAddGuest = useHistoryLayer('registrarSheet', addingGuest, () => setAddingGuest(false));
   const [guestProblem, setGuestProblem] = useState<string | null>(null);
+  // The coach sheet shares the same history key: one sheet at a time.
+  const [choosingCoaches, setChoosingCoaches] = useState(false);
+  const closeCoaches = useHistoryLayer('registrarSheet', choosingCoaches, () => setChoosingCoaches(false));
   const [showingSnapshotFrom, setShowingSnapshotFrom] = useState<number | null>(null);
 
   const [problem, setProblem] = useState<string | null>(null);
@@ -217,7 +258,22 @@ export function AttendanceView({
     try {
       const supabase = createSupabaseBrowserClient();
 
-      const [members, balances, groupRows, attendanceRows, historyRows, cashRows, guestRows, noFormRows, standings, recentGuestRows, recentMemberRows] =
+      const [
+        members,
+        balances,
+        groupRows,
+        attendanceRows,
+        historyRows,
+        cashRows,
+        guestRows,
+        noFormRows,
+        standings,
+        recentGuestRows,
+        recentMemberRows,
+        coachRows,
+        tonightCoachRows,
+        recentCoachRows,
+      ] =
         await within(
           LOAD_DEADLINE_MS,
           Promise.all([
@@ -268,6 +324,16 @@ export function AttendanceView({
               (rows) => ({ data: rows, error: null }),
               (error: Error) => ({ data: undefined, error }),
             ),
+            // Coaches (0041): every one, tonight's, and who has coached this
+            // squad in the Usuals' window. A failure leaves the night without
+            // them rather than failing it.
+            supabase.from('coaches').select(COACH_NAMES).eq('is_active', true),
+            supabase.from('session_coaches').select(`coach_id, coach:coach_id(${COACH_NAMES})`).eq('session_id', session.id),
+            supabase
+              .from('session_coaches')
+              .select('coach_id, session:session_id!inner(starts_at, group_id)')
+              .eq('session.group_id', session.groupId)
+              .gte('session.starts_at', new Date(Date.now() - RECENT_COACH_DAYS * DAY_MS).toISOString()),
           ]),
         );
 
@@ -347,9 +413,20 @@ export function AttendanceView({
             .maybeSingle()
         ).data?.id ?? '';
 
+      const tonightsCoaches = tonightCoachRows.error ? undefined : coachesOf(tonightCoachRows.data ?? []);
+
       setState({
         phase: 'ready',
         data: {
+          coaches: coachRows.error ? undefined : withCoaches((coachRows.data ?? []).map(coachFrom), tonightsCoaches?.named ?? []),
+          coachesTonight: tonightsCoaches?.ids,
+          recentCoaches: recentCoachRows.error
+            ? undefined
+            : recentCoaches(
+                (recentCoachRows.data ?? []).flatMap((row) =>
+                  row.session ? [{ coachId: row.coach_id, startsAt: row.session.starts_at }] : [],
+                ),
+              ),
           cash: (cashRows.data ?? []).map((row): CashRow => ({
             principalId: row.principal_id,
             type: row.type,
@@ -429,7 +506,7 @@ export function AttendanceView({
     const supabase = createSupabaseBrowserClient();
 
     try {
-      const [attendanceRows, cashRows, balances] = await Promise.all([
+      const [attendanceRows, cashRows, balances, tonightCoachRows] = await Promise.all([
         supabase
           .from('attendance')
           .select('id, member_id, guest_id, amount_paid_pence')
@@ -439,9 +516,11 @@ export function AttendanceView({
           .select('principal_id, type, amount_pence')
           .eq('session_id', session.id),
         supabase.from('principal_balances').select('principal_id, balance_pence'),
+        supabase.from('session_coaches').select(`coach_id, coach:coach_id(${COACH_NAMES})`).eq('session_id', session.id),
       ]);
 
       if (attendanceRows.error || cashRows.error || balances.error) return;
+      const tonightsCoaches = tonightCoachRows.error ? undefined : coachesOf(tonightCoachRows.data ?? []);
 
       setState((current) => {
         if (current.phase !== 'ready') return current;
@@ -465,6 +544,10 @@ export function AttendanceView({
             guestPayments,
             memberCash,
             households,
+            ...(tonightsCoaches && {
+              coachesTonight: tonightsCoaches.ids,
+              coaches: withCoaches(current.data.coaches ?? [], tonightsCoaches.named),
+            }),
             cash: (cashRows.data ?? []).map((row): CashRow => ({
               principalId: row.principal_id,
               type: row.type,
@@ -502,7 +585,7 @@ export function AttendanceView({
       const conditions = {
         online: outbox.online,
         pending: outbox.pending,
-        busy: cashFor !== undefined || addingGuest,
+        busy: cashFor !== undefined || addingGuest || choosingCoaches,
         visible: typeof document === 'undefined' || document.visibilityState === 'visible',
       };
       if (!safeToRefresh(conditions)) return;
@@ -528,6 +611,7 @@ export function AttendanceView({
     outbox.pending,
     cashFor,
     addingGuest,
+    choosingCoaches,
     catchUpOnTheOtherPhone,
     nudges,
   ]);
@@ -562,6 +646,11 @@ export function AttendanceView({
   );
 
   const present = useMemo(() => new Set(data ? data.here.keys() : []), [data]);
+
+  const coachingTonight = useMemo(
+    () => (data?.coachesTonight ?? []).flatMap((id) => data?.coaches?.find((coach) => coach.id === id) ?? []),
+    [data],
+  );
 
   // The Paid view, by household, so its rows add up to the header's figure.
   const paidByHousehold = useMemo(
@@ -711,6 +800,28 @@ export function AttendanceView({
     });
 
     outbox.add({ kind: 'cash', row });
+  }
+
+  // A coach on or off the session (0041): the line in the header changes at
+  // once, and the write queues like a tick.
+  function toggleCoach(coach: Coach) {
+    if (!data) return;
+    const wasCoaching = (data.coachesTonight ?? []).includes(coach.id);
+
+    setProblem(null);
+    setState((current) => {
+      if (current.phase !== 'ready') return current;
+      const tonight = current.data.coachesTonight ?? [];
+      return {
+        phase: 'ready',
+        data: {
+          ...current.data,
+          coachesTonight: wasCoaching ? tonight.filter((id) => id !== coach.id) : [...tonight, coach.id],
+        },
+      };
+    });
+
+    outbox.add({ kind: wasCoaching ? 'coach_remove' : 'coach_add', sessionId: session.id, coachId: coach.id });
   }
 
   function toggleGuest(guest: Guest) {
@@ -865,6 +976,10 @@ export function AttendanceView({
               </p>
               <SyncStatus status={syncStatus({ pending: outbox.pending, online: outbox.online })} />
             </div>
+            {/* Who's coaching (0041), on every view, out of the runners' way.
+                The button is a full tap target; the pill inside is smaller,
+                so the header grows by less than a row. */}
+            <CoachLine coaches={coachingTonight} onOpen={() => setChoosingCoaches(true)} />
           </div>
         </div>
 
@@ -1161,6 +1276,16 @@ export function AttendanceView({
           </div>
         )}
 
+        {choosingCoaches && (
+          <CoachSheet
+            coaches={data!.coaches ?? []}
+            tonight={new Set(data!.coachesTonight ?? [])}
+            recent={data!.recentCoaches ?? []}
+            onToggle={toggleCoach}
+            onClose={closeCoaches}
+          />
+        )}
+
         {addingGuest && (
           <AddGuestSheet
             guests={data!.guests}
@@ -1213,6 +1338,34 @@ function GuestsSection({ title, children }: { title: string; children: ReactNode
 function removeOne(payments: (number | null)[], pence: number | null): (number | null)[] {
   const at = payments.indexOf(pence);
   return at === -1 ? payments : [...payments.slice(0, at), ...payments.slice(at + 1)];
+}
+
+/** The session's coaches, under its time, opening the coach sheet. */
+function CoachLine({ coaches, onOpen }: { coaches: readonly Coach[]; onOpen: () => void }) {
+  const shown = describeCoaches(coaches);
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-label={shown ? `${coaches.length === 1 ? 'Coach' : 'Coaches'}: ${listCoaches(coaches)}. Change` : 'Add a coach'}
+      className="group -my-1.5 flex min-h-11 max-w-full items-center"
+    >
+      <span
+        className={`inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-full border px-3 text-sm group-active:bg-neutral-800 ${
+          shown ? 'border-neutral-700 text-neutral-200' : 'border-dashed border-neutral-600 text-neutral-400'
+        }`}
+      >
+        {shown ? (
+          <>
+            <span className="shrink-0 text-neutral-400">{coaches.length === 1 ? 'Coach' : 'Coaches'}</span>
+            <span className="truncate">{shown}</span>
+          </>
+        ) : (
+          '+ Add coach'
+        )}
+      </span>
+    </button>
+  );
 }
 
 /** A figure in the header, and the names behind it, as one control. */
@@ -1290,6 +1443,10 @@ function namesFrom(data: Loaded | undefined): Names {
     guest: (id) => {
       const guest = data?.guests.find((candidate) => candidate.id === id);
       return guest ? `${guest.firstName} ${guest.surname}` : undefined;
+    },
+    coach: (id) => {
+      const coach = data?.coaches?.find((candidate) => candidate.id === id);
+      return coach ? `${coach.firstName} ${coach.surname}`.trim() : undefined;
     },
   };
 }

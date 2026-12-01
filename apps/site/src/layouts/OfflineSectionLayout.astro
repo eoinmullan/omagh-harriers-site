@@ -38,13 +38,14 @@ const { section, description, logo } = Astro.props;
 
     <!-- The club app's manifest, "Harriers", which this is a section of. Only
          the app's sections link it, so Add to Home Screen from a public page
-         bookmarks an ordinary page. manifest-v2.webmanifest, the registrar's
-         own, stays in public/registrar for the icons already installed from
-         it: they keep working until they're replaced. -->
-    <link rel="manifest" href="/app/manifest.webmanifest" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/registrar/apple-touch-icon.png" />
-    <link rel="icon" type="image/png" sizes="32x32" href="/registrar/favicon-32.png" />
-    <link rel="icon" type="image/png" sizes="16x16" href="/registrar/favicon-16.png" />
+         bookmarks an ordinary page. The registrar's own old manifest,
+         public/registrar/manifest-v2.webmanifest, stays for the icons already
+         installed from it: they keep working until they're replaced. The
+         icons are the site's: the app covers more than registering now. -->
+    <link rel="manifest" href="/app/manifest-v2.webmanifest" />
+    <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
+    <link rel="icon" href="/favicon-v2.svg" type="image/svg+xml" sizes="any" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Harriers" />

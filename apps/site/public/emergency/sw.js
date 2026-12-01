@@ -13,7 +13,7 @@
  * cross-origin request are never touched.
  */
 
-const VERSION = 'emergency-v1';
+const VERSION = 'emergency-v2';
 const SHELL = '/emergency/';
 
 // Hashed build assets. The hash is the version, so a cached one is never stale

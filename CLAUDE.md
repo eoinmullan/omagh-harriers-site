@@ -116,8 +116,12 @@ from an icon, at the same addresses: **Home** (`/members`), **Registration**
 (`/registrar/`) and **Admin** (`/admin`), as what a person holds allows
 (`lib/app/sections.ts`). Desktop browsers see the site as it always was.
 
-- **Only the app's pages link its manifest**, `public/app/manifest.webmanifest`
-  (scope `/`, start `/app/`). `Layout.astro` links it on a signed-in page under
+- **Only the app's pages link its manifest**, `public/app/manifest-v2.webmanifest`
+  (scope `/`, start `/app/`). Its icons are the site's runner
+  (`favicon-v2.svg`), drawn at 192 and 512 and as a maskable 512 with the
+  runner inside Android's safe circle, in `public/app/`; an iPhone uses the
+  site's `apple-touch-icon.png`. The registrar's runner-and-clipboard icon
+  was retired on 1 December 2026, since the app is four sections now. `Layout.astro` links it on a signed-in page under
   `/members` or `/admin`, and the registrar links it itself. Adding a public
   page to the home screen stays an ordinary bookmark
 - **The icon opens `/app/`**, a prerendered launch page with its own worker. It
@@ -770,9 +774,9 @@ site went on serving the old icons from the edge. Give a changed image a new
 name (`icon-192-v2.png`, `favicon-v2.svg`) and update what links to it. HTML
 and the manifest aren't long-cached, so they pick up a new name at once.
 
-For the club app, rename the manifest too (`manifest.webmanifest` in
-`public/app/`) and update every page that links it, and bump both workers'
-`VERSION`. A phone keeps running its old worker until every
+For the club app, rename the manifest too (`manifest-v2.webmanifest` in
+`public/app/`) and update every page that links it, and bump the three
+workers' `VERSION`. A phone keeps running its old worker until every
 tab with the app is closed, and a worker older than `registrar-v3` serves the
 manifest from its cache.
 

@@ -14,7 +14,7 @@
  * See public/registrar/sw.js, which works the same way.
  */
 
-const VERSION = 'app-v1';
+const VERSION = 'app-v2';
 const LAUNCH_PAGE = '/app/';
 const IMMUTABLE = '/_astro/';
 

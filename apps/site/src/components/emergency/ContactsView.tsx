@@ -21,8 +21,9 @@ import type { Outbox } from '../registrar/useWriteQueue';
 import { BigButton, Note, Problem, Screen } from '../registrar/ui';
 
 // Tonight's sessions first, then a search of the whole club; tap anybody for
-// their emergency contact. Every opening of a member's contact goes into the
-// outbox as a record, sent when there's signal (migration 0026).
+// their emergency contact. Every opening of a member's or a guest's contact
+// goes into the outbox as a record, sent when there's signal (migrations 0026
+// and 0040). A guest is found only under tonight's sessions.
 //
 // What's on screen comes from the phone's copy until a fresh read replaces
 // it, so the section opens with no signal. The copy is refreshed on every
@@ -191,6 +192,10 @@ function HomeScreen({
     const person = copy.people.find((candidate) => candidate.memberId === memberId);
     return person ? `${person.firstName} ${person.surname}` : undefined;
   };
+  const guestNameOf = (guestId: string) => {
+    const guest = findGuest(copy, guestId);
+    return guest ? `${guest.firstName} ${guest.surname}` : undefined;
+  };
 
   return (
     <Screen title="Emergency contacts" switcher="emergency" logo={logo}>
@@ -198,7 +203,7 @@ function HomeScreen({
 
       {outbox.refused.map((refusal) => (
         <Problem key={refusal.id}>
-          {describeLostWrite(refusal.write, { member: nameOf, household: () => undefined, guest: () => undefined })}
+          {describeLostWrite(refusal.write, { member: nameOf, household: () => undefined, guest: guestNameOf })}
         </Problem>
       ))}
       {outbox.refused.length > 0 && (
@@ -287,8 +292,12 @@ function SessionScreen({
       ) : (
         <ul className="-mx-5 border-t border-neutral-800">
           {session.signedIn.map((runner, index) => (
-            <li key={runner.memberId ?? `guest-${index}`}>
-              <RunnerRow runner={runner} hasContact={runner.memberId ? hasContact(runner.memberId) : undefined} onOpen={onOpen} />
+            <li key={runner.memberId ?? runner.guestId ?? `guest-${index}`}>
+              <RunnerRow
+                runner={runner}
+                hasContact={runner.memberId ? hasContact(runner.memberId) : runner.contacts ? runner.contacts.length > 0 : undefined}
+                onOpen={onOpen}
+              />
             </li>
           ))}
         </ul>
@@ -313,32 +322,36 @@ function PersonScreen({
   const person: ContactPerson | undefined = runner.memberId
     ? copy.people.find((candidate) => candidate.memberId === runner.memberId)
     : undefined;
+  // A guest's contact is read from the copy, not the history entry, so a
+  // refresh while the screen is open shows the latest.
+  const guest = !runner.memberId && runner.guestId ? findGuest(copy, runner.guestId) : undefined;
   const name = `${runner.firstName} ${runner.surname}`;
 
-  // Recorded once per opening, when the screen appears: keyed on the member,
-  // so a re-render while it's open isn't a second opening.
+  // Recorded once per opening, when the screen appears: keyed on the member
+  // or guest, so a re-render while it's open isn't a second opening.
   useEffect(() => {
-    if (!runner.memberId) return;
+    if (!runner.memberId && !runner.guestId) return;
     outbox.add({
       kind: 'emergency_opening',
       openingId: crypto.randomUUID(),
       memberId: runner.memberId,
+      ...(runner.memberId ? {} : { guestId: runner.guestId }),
       openedBy: copy.loginId,
       openedAt: new Date().toISOString(),
     });
-  }, [runner.memberId]);
+  }, [runner.memberId, runner.guestId]);
 
-  const contacts = person?.contacts ?? [];
+  const contacts = person?.contacts ?? guest?.contacts ?? [];
   const details = person?.details;
 
   return (
     <Screen logo={logo}>
       <BackHeader onBack={onBack} title={name} />
       {details?.firstAidRefused && <FirstAidRefused firstName={runner.firstName} />}
-      {!runner.memberId ? (
-        <Note>{name} is a guest. Guests don't have an emergency contact on file.</Note>
-      ) : contacts.length === 0 ? (
-        <Note>No emergency contact on file for {name}.</Note>
+      {contacts.length === 0 ? (
+        <Note>
+          {runner.memberId ? `No emergency contact on file for ${name}.` : `${name} is a guest, and gave no emergency contact.`}
+        </Note>
       ) : (
         <div className="flex flex-col gap-8">
           {contacts.map((contact, index) => (
@@ -408,6 +421,11 @@ function ContactCard({ contact, first }: { contact: Contact; first: boolean }) {
   );
 }
 
+/** A guest signed in to one of the copy's sessions. */
+function findGuest(copy: EmergencyCopy, guestId: string): SignedInRunner | undefined {
+  return copy.sessions.flatMap((session) => session.signedIn).find((runner) => runner.guestId === guestId);
+}
+
 function BackHeader({ onBack, title, subtitle }: { onBack: () => void; title: string; subtitle?: string }) {
   return (
     <div className="-mt-2 flex items-center gap-2">
@@ -439,7 +457,14 @@ function RunnerRow({
   return (
     <button
       type="button"
-      onClick={() => onOpen({ memberId: runner.memberId, firstName: runner.firstName, surname: runner.surname })}
+      onClick={() =>
+        onOpen({
+          memberId: runner.memberId,
+          ...(runner.guestId ? { guestId: runner.guestId } : {}),
+          firstName: runner.firstName,
+          surname: runner.surname,
+        })
+      }
       className="flex min-h-[76px] w-full items-center justify-between gap-4 border-b border-neutral-800 px-5 text-left active:bg-neutral-900"
     >
       <span className="min-w-0 text-lg text-white">

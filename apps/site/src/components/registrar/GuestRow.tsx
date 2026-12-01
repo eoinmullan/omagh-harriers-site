@@ -13,11 +13,14 @@ export function GuestRow({
   pricePence,
   isHere,
   onToggle,
+  label = 'Guest',
 }: {
   guest: Guest;
   pricePence: number;
   isHere: boolean;
   onToggle: () => void;
+  /** The line under the name: "Previous guest" when a search on Everyone finds them. */
+  label?: string;
 }) {
   const paid = isHere && pricePence > 0;
 
@@ -50,7 +53,7 @@ export function GuestRow({
             {', '}
             <span className="font-normal">{guest.firstName}</span>
           </span>
-          <span className="block truncate text-sm text-neutral-400">Guest</span>
+          <span className="block truncate text-sm text-neutral-400">{label}</span>
         </span>
       </button>
 

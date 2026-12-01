@@ -63,11 +63,12 @@ CREATE TEMP TABLE zz_attendance ON COMMIT DROP AS
      OR member_id IN (SELECT id FROM zz_members)
      OR guest_id IN (SELECT id FROM zz_guests);
 
--- Openings of a ZZ member's emergency contact, or by a ZZ login (0026). The
+-- Openings of a ZZ member's or guest's emergency contact, or by a ZZ login (0026, 0040). The
 -- log has no foreign keys, so nothing else would remove them.
 CREATE TEMP TABLE zz_openings ON COMMIT DROP AS
 SELECT id FROM public.emergency_contact_openings
 WHERE member_id IN (SELECT id FROM zz_members)
+   OR guest_id IN (SELECT id FROM zz_guests)
    OR opened_by IN (SELECT id FROM zz_logins);
 
 -- Admin views of a ZZ member's safeguarding form, or by a ZZ login (0038).
@@ -116,6 +117,7 @@ DELETE FROM public.safeguarding_form_views WHERE id IN (SELECT id FROM zz_form_v
 DELETE FROM public.training_sessions WHERE id IN (SELECT id FROM zz_sessions);
 -- member_groups go with their member or squad (ON DELETE CASCADE).
 DELETE FROM public.groups WHERE id IN (SELECT id FROM zz_groups);
+-- guest_contacts go with their guest (ON DELETE CASCADE).
 DELETE FROM public.guests WHERE id IN (SELECT id FROM zz_guests);
 DELETE FROM public.safeguarding_forms WHERE member_id IN (SELECT member_id FROM zz_forms);
 DELETE FROM public.logins WHERE id IN (SELECT id FROM zz_logins);

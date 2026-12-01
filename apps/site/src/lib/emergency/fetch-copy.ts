@@ -45,9 +45,17 @@ export async function fetchCopy(supabase: SupabaseClient<Database>, authUserId: 
       ? { data: [], error: null }
       : await supabase
           .from('attendance')
-          .select('session_id, member_id, guest:guest_id(first_name, surname)')
+          .select('session_id, member_id, guest:guest_id(id, first_name, surname)')
           .in('session_id', sessionIds);
   if (attendance.error) throw new Error(attendance.error.message);
+
+  // Only tonight's guests' contacts reach the phone, never every guest's.
+  const guestIds = (attendance.data ?? []).flatMap((row) => (row.guest ? [row.guest.id] : []));
+  const guestContacts =
+    guestIds.length === 0
+      ? { data: [], error: null }
+      : await supabase.from('guest_contacts').select('guest_id, contact_name, contact_phone').in('guest_id', guestIds);
+  if (guestContacts.error) throw new Error(guestContacts.error.message);
 
   return assembleCopy({
     loginId: login.data.id,
@@ -56,5 +64,6 @@ export async function fetchCopy(supabase: SupabaseClient<Database>, authUserId: 
     details,
     sessions: sessions.data ?? [],
     attendance: attendance.data ?? [],
+    guestContacts: guestContacts.data ?? [],
   });
 }

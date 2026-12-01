@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chargesBySignIn, recentAttendance, type AttendedSession } from './history';
+import { chargesBySignIn, describeCost, recentAttendance, wasSignedInAsGuest, type AttendedSession } from './history';
 
 function night(startsAt: string): AttendedSession {
   return { sessionId: startsAt, startsAt, squad: 'Endurance', chargedPence: 200 };
@@ -43,5 +43,25 @@ describe('chargesBySignIn', () => {
     const charges = chargesBySignIn([{ idempotency_key: 'untick:att-1', amount_pence: 200 }]);
 
     expect(charges.size).toBe(0);
+  });
+});
+
+describe('wasSignedInAsGuest', () => {
+  it('knows a guest sign-in by its key', () => {
+    expect(wasSignedInAsGuest('attendance:guest:g1:s1')).toBe(true);
+    expect(wasSignedInAsGuest('attendance:member:m1:s1')).toBe(false);
+  });
+});
+
+describe('describeCost', () => {
+  const pounds = (pence: number) => `£${pence / 100}`;
+
+  it('says cash handed over at the gate', () => {
+    expect(describeCost({ chargedPence: 0, paidCashPence: 200 }, pounds)).toBe('£2 cash');
+  });
+
+  it("says what the account was charged, or that it was free", () => {
+    expect(describeCost({ chargedPence: 200 }, pounds)).toBe('£2');
+    expect(describeCost({ chargedPence: 0 }, pounds)).toBe('Free');
   });
 });

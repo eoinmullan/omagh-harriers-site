@@ -224,6 +224,7 @@ const signedIn = attendanceDetail
   .map((row) => ({
     id: row.id,
     memberId: row.member_id,
+    href: row.member_id ? `/admin/members/${row.member_id}` : row.guest_id ? `/admin/guests/${row.guest_id}` : undefined,
     name: row.member
       ? `${row.member.surname}, ${row.member.first_name}`
       : row.guest
@@ -363,10 +364,10 @@ const hasStarted = session.starts_at <= new Date().toISOString();
         </thead>
         <tbody>
           {signedIn.map((line) => (
-            <tr data-href={line.memberId ? `/admin/members/${line.memberId}` : undefined}>
+            <tr data-href={line.href}>
               <td class="cell-primary">
-                {line.memberId ? (
-                  <a href={`/admin/members/${line.memberId}`} class="row-link">{line.name}</a>
+                {line.href ? (
+                  <a href={line.href} class="row-link">{line.name}</a>
                 ) : (
                   <span class="font-semibold">{line.name}</span>
                 )}

@@ -25,6 +25,7 @@ export type Database = {
           recorded_by: string
           session_id: string
         }
+        ComputedFields: never
         Insert: {
           amount_paid_pence?: number | null
           created_at?: string
@@ -81,6 +82,7 @@ export type Database = {
           alias_id: string
           attendance_id: string
         }
+        ComputedFields: never
         Insert: {
           alias_id: string
           attendance_id: string
@@ -113,6 +115,7 @@ export type Database = {
           session_id: string | null
           type: string
         }
+        ComputedFields: never
         Insert: {
           amount_pence: number
           counterparty_principal_id?: string | null
@@ -193,22 +196,26 @@ export type Database = {
       }
       emergency_contact_openings: {
         Row: {
+          guest_id: string | null
           id: string
-          member_id: string
+          member_id: string | null
           opened_at: string
           opened_by: string
           recorded_at: string
         }
+        ComputedFields: never
         Insert: {
+          guest_id?: string | null
           id: string
-          member_id: string
+          member_id?: string | null
           opened_at: string
           opened_by: string
           recorded_at?: string
         }
         Update: {
+          guest_id?: string | null
           id?: string
-          member_id?: string
+          member_id?: string | null
           opened_at?: string
           opened_by?: string
           recorded_at?: string
@@ -226,6 +233,7 @@ export type Database = {
           source: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           contact_name?: string | null
           contact_phone: string
@@ -266,6 +274,7 @@ export type Database = {
           support: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           first_aid_refused?: boolean
           medical?: string | null
@@ -301,6 +310,7 @@ export type Database = {
           is_active: boolean
           name: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -315,6 +325,39 @@ export type Database = {
         }
         Relationships: []
       }
+      guest_contacts: {
+        Row: {
+          contact_name: string
+          contact_phone: string
+          created_at: string
+          guest_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          contact_name: string
+          contact_phone: string
+          created_at?: string
+          guest_id: string
+          updated_at?: string
+        }
+        Update: {
+          contact_name?: string
+          contact_phone?: string
+          created_at?: string
+          guest_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "guest_contacts_guest_id_fkey"
+            columns: ["guest_id"]
+            isOneToOne: true
+            referencedRelation: "guests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       guests: {
         Row: {
           created_at: string
@@ -322,13 +365,16 @@ export type Database = {
           first_name: string
           id: string
           surname: string
+          under_18: boolean
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by: string
           first_name: string
           id?: string
           surname: string
+          under_18?: boolean
         }
         Update: {
           created_at?: string
@@ -336,6 +382,7 @@ export type Database = {
           first_name?: string
           id?: string
           surname?: string
+          under_18?: boolean
         }
         Relationships: [
           {
@@ -365,6 +412,7 @@ export type Database = {
           terms_accepted_at: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           auth_user_id?: string | null
           created_at?: string
@@ -429,6 +477,7 @@ export type Database = {
           group_id: string
           member_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           group_id: string
@@ -473,7 +522,9 @@ export type Database = {
           trains_free: boolean
           trains_free_reason: string | null
           updated_at: string
+          was_a_guest_until: string | null
         }
+        ComputedFields: never
         Insert: {
           athletic_association_number?: string | null
           created_at?: string
@@ -490,6 +541,7 @@ export type Database = {
           trains_free?: boolean
           trains_free_reason?: string | null
           updated_at?: string
+          was_a_guest_until?: string | null
         }
         Update: {
           athletic_association_number?: string | null
@@ -507,6 +559,7 @@ export type Database = {
           trains_free?: boolean
           trains_free_reason?: string | null
           updated_at?: string
+          was_a_guest_until?: string | null
         }
         Relationships: [
           {
@@ -532,6 +585,7 @@ export type Database = {
           updated_at: string
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           grace_ends_on: string
           season: number
@@ -562,6 +616,7 @@ export type Database = {
           season: number
           source: string
         }
+        ComputedFields: never
         Insert: {
           member_id: string
           recorded_at?: string
@@ -603,6 +658,7 @@ export type Database = {
           source: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           display_name: string
@@ -630,6 +686,7 @@ export type Database = {
           viewed_at: string
           viewed_by: string
         }
+        ComputedFields: never
         Insert: {
           id: string
           member_id: string
@@ -646,7 +703,7 @@ export type Database = {
       }
       safeguarding_forms: {
         Row: {
-          answers: Json
+          answers: NonNullable<Json>
           created_at: string
           member_id: string
           questions_version: number
@@ -654,8 +711,9 @@ export type Database = {
           submitted_by: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
-          answers: Json
+          answers: NonNullable<Json>
           created_at?: string
           member_id: string
           questions_version: number
@@ -664,7 +722,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
-          answers?: Json
+          answers?: NonNullable<Json>
           created_at?: string
           member_id?: string
           questions_version?: number
@@ -700,6 +758,7 @@ export type Database = {
           price_pence: number
           starts_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by: string
@@ -745,6 +804,7 @@ export type Database = {
           last_transaction_at: string | null
           principal_id: string | null
         }
+        ComputedFields: never
         Relationships: []
       }
       squad_regulars: {
@@ -754,6 +814,7 @@ export type Database = {
           member_id: string | null
           sessions_attended: number | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "attendance_member_id_fkey"
@@ -777,16 +838,33 @@ export type Database = {
         Args: { p_principal_id: string }
         Returns: boolean
       }
-      can_run_a_session: { Args: never; Returns: boolean }
-      current_app_role: { Args: never; Returns: string }
-      current_household_id: { Args: never; Returns: string }
-      current_login_id: { Args: never; Returns: string }
+      add_guest: {
+        Args: {
+          p_contact_name?: string
+          p_contact_phone?: string
+          p_first_name: string
+          p_surname: string
+          p_under_18: boolean
+        }
+        Returns: string
+      }
+      can_run_a_session: { Args: Record<PropertyKey, never>; Returns: boolean }
+      current_app_role: { Args: Record<PropertyKey, never>; Returns: string }
+      current_household_id: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      current_login_id: { Args: Record<PropertyKey, never>; Returns: string }
       custom_access_token_hook: { Args: { event: Json }; Returns: Json }
       delete_safeguarding_forms: {
         Args: { p_member_ids: string[] }
         Returns: number
       }
-      is_club_admin: { Args: never; Returns: boolean }
+      is_club_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      link_guest_to_member: {
+        Args: { p_guest_id: string; p_member_id: string }
+        Returns: number
+      }
       member_in_good_standing: {
         Args: { p_member_id: string }
         Returns: boolean
@@ -795,9 +873,15 @@ export type Database = {
         Args: { p_questions_version: number }
         Returns: string[]
       }
-      opens_emergency_contacts: { Args: never; Returns: boolean }
-      own_household_member_ids: { Args: never; Returns: string[] }
-      registers_runners: { Args: never; Returns: boolean }
+      opens_emergency_contacts: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      own_household_member_ids: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
+      registers_runners: { Args: Record<PropertyKey, never>; Returns: boolean }
       save_safeguarding_form: {
         Args: {
           p_answers: Json

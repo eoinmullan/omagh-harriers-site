@@ -20,6 +20,8 @@ import {
 } from '../../lib/training/usuals';
 import { describeLostWrite, type Names } from '../../lib/training/lost-write';
 import { createSupabaseBrowserClient } from '../../lib/supabase/browser';
+import { everyRow } from '../../lib/supabase/every-row';
+import type { Database } from '../../lib/supabase/types';
 import { QUESTIONS_VERSION } from '../../lib/safeguarding/questions';
 import { moneyCaveat, syncStatus } from '../../lib/training/queue';
 import { safeToRefresh, WATCH_INTERVAL_MS } from '../../lib/training/watching';
@@ -35,9 +37,9 @@ import {
   type Household,
   type NightState,
 } from '../../lib/training/night';
-import { guestsTab, guestsToShow, planNewGuest, type Guest } from '../../lib/training/guests';
+import { guestsFound, guestsTab, guestsToShow, type Guest } from '../../lib/training/guests';
 import type { SelectableSession } from '../../lib/training/tonight';
-import { AddGuest } from './AddGuest';
+import { AddGuestSheet } from './AddGuest';
 import { CashSheet } from './CashSheet';
 import { GuestRow } from './GuestRow';
 import { LapsedMemberRow } from './LapsedMemberRow';
@@ -72,6 +74,11 @@ interface Loaded extends NightState {
   memberCash?: Map<string, number>;
   /** Guests seen in the last eight weeks, who show under Guests without a search. */
   recentGuests?: string[];
+  /**
+   * Members who've trained with any squad in the last eight weeks, so a
+   * lapsed one shows under Guests without a search, as a recent guest does.
+   */
+  recentMembers?: string[];
 }
 
 type State =
@@ -163,6 +170,10 @@ export function AttendanceView({
   // The cash sheet is a layer the back gesture closes, rather than leaving the
   // session from underneath it.
   const closeSheet = useHistoryLayer('registrarSheet', cashFor !== undefined, () => setCashFor(undefined));
+  // The new-guest sheet shares the cash sheet's history key: only one is ever
+  // open, and the session picker already knows to step over that entry.
+  const [addingGuest, setAddingGuest] = useState(false);
+  const closeAddGuest = useHistoryLayer('registrarSheet', addingGuest, () => setAddingGuest(false));
   const [guestProblem, setGuestProblem] = useState<string | null>(null);
   const [showingSnapshotFrom, setShowingSnapshotFrom] = useState<number | null>(null);
 
@@ -206,7 +217,7 @@ export function AttendanceView({
     try {
       const supabase = createSupabaseBrowserClient();
 
-      const [members, balances, groupRows, attendanceRows, historyRows, cashRows, guestRows, noFormRows, standings, recentGuestRows] =
+      const [members, balances, groupRows, attendanceRows, historyRows, cashRows, guestRows, noFormRows, standings, recentGuestRows, recentMemberRows] =
         await within(
           LOAD_DEADLINE_MS,
           Promise.all([
@@ -249,6 +260,14 @@ export function AttendanceView({
               .select('guest_id, session:session_id!inner(starts_at)')
               .not('guest_id', 'is', null)
               .gte('session.starts_at', new Date(Date.now() - RECENT_GUEST_DAYS * DAY_MS).toISOString()),
+            // Who has trained with any squad in the same eight weeks, from the
+            // view that already holds it, sized by membership (migration 0024).
+            everyRow((from, to) =>
+              supabase.from('squad_regulars').select('member_id, group_id').order('member_id').order('group_id').range(from, to),
+            ).then(
+              (rows) => ({ data: rows, error: null }),
+              (error: Error) => ({ data: undefined, error }),
+            ),
           ]),
         );
 
@@ -354,6 +373,7 @@ export function AttendanceView({
           recentGuests: recentGuestRows.error
             ? undefined
             : [...new Set((recentGuestRows.data ?? []).flatMap((row) => (row.guest_id ? [row.guest_id] : [])))],
+          recentMembers: recentMemberRows.error ? undefined : [...new Set((recentMemberRows.data ?? []).map((row) => row.member_id))],
           members: roster,
           households,
           inGroup: ((groupRows.data ?? []) as { member_id: string }[]).map((r) => r.member_id),
@@ -482,7 +502,7 @@ export function AttendanceView({
       const conditions = {
         online: outbox.online,
         pending: outbox.pending,
-        busy: cashFor !== undefined,
+        busy: cashFor !== undefined || addingGuest,
         visible: typeof document === 'undefined' || document.visibilityState === 'visible',
       };
       if (!safeToRefresh(conditions)) return;
@@ -507,6 +527,7 @@ export function AttendanceView({
     outbox.online,
     outbox.pending,
     cashFor,
+    addingGuest,
     catchUpOnTheOtherPhone,
     nudges,
   ]);
@@ -734,36 +755,22 @@ export function AttendanceView({
   // night needs the id Postgres gives back before anything can reference it.
   // Offline, the registrar is told to take the name down on paper rather than
   // handed a row that will never exist.
-  async function addGuest(firstName: string, surname: string) {
-    if (!data) return;
-
-    const plan = planNewGuest({ firstName, surname, createdBy: data.actorId });
-    if ('problem' in plan) {
-      setGuestProblem(plan.problem);
-      return;
-    }
+  async function addGuest(args: Database['public']['Functions']['add_guest']['Args']): Promise<boolean> {
+    if (!data) return false;
 
     setGuestProblem(null);
-    const { data: created, error } = await createSupabaseBrowserClient()
-      .from('guests')
-      .insert(plan.insert)
-      .select('id, first_name, surname')
-      .single();
+    const { data: id, error } = await createSupabaseBrowserClient().rpc('add_guest', args);
 
-    if (error || !created) {
+    if (error || !id) {
       setGuestProblem(
         outbox.online
           ? (error?.message ?? 'Could not add that guest.')
-          : 'Offline — a new guest cannot be added until the signal is back. Take the name on paper.',
+          : 'Offline — a new guest cannot be added until the signal is back. Take their name and contact on paper.',
       );
-      return;
+      return false;
     }
 
-    const guest: Guest = {
-      id: created.id,
-      firstName: created.first_name,
-      surname: created.surname,
-    };
+    const guest: Guest = { id, firstName: args.p_first_name, surname: args.p_surname };
 
     setState((current) =>
       current.phase === 'ready'
@@ -776,7 +783,9 @@ export function AttendanceView({
 
     // Somebody added at the track is standing in front of the registrar, so
     // sign them straight in rather than making them find the new row.
+    closeAddGuest();
     toggleGuest(guest);
+    return true;
   }
 
   if (state.phase === 'loading') {
@@ -809,9 +818,14 @@ export function AttendanceView({
     membersHere: present,
     usuals,
     recentGuests: data!.recentGuests ? new Set(data!.recentGuests) : undefined,
+    recentMembers: data!.recentMembers ? new Set(data!.recentMembers) : undefined,
     term,
   });
-  const pointers = (view === 'usuals' || view === 'everyone') && term ? lapsedMatches(data!.members, term) : [];
+  const foundLapsed = view === 'everyone' ? lapsedMatches(data!.members, term) : [];
+  const foundGuests = view === 'everyone' ? guestsFound(data!.guests, term) : [];
+  // Signed in lists everybody its figure counts: guests and lapsed members
+  // too, beneath the members.
+  const guestsHere = view === 'here' ? guestTab.tonight : [];
   // An account nobody on is a member of can't take credit, so its rows lose the cash cell.
   const accountsTakingCash = new Set(data!.members.filter((member) => !member.lapsed).map((member) => member.principalId));
   const paidGuests =
@@ -1019,15 +1033,20 @@ export function AttendanceView({
               <Note>
                 {term
                   ? `Nobody matches "${term}".`
-                  : 'No guests lately. Search for anybody who has been before, or add one below and they are signed in straight away.'}
+                  : 'No guests lately. Search for anybody who has been before, or add a new guest below.'}
               </Note>
             )}
-            <AddGuest
-              guests={data!.guests}
-              onPick={(guest) => void toggleGuest(guest)}
-              onAdd={(firstName, surname) => void addGuest(firstName, surname)}
-              problem={guestProblem}
-            />
+            <div className="pt-4">
+              <BigButton
+                tone="outline"
+                onClick={() => {
+                  setGuestProblem(null);
+                  setAddingGuest(true);
+                }}
+              >
+                Add a new guest
+              </BigButton>
+            </div>
           </div>
         ) : view === 'paid' && (paidByHousehold.length > 0 || paidGuests.length > 0 || paidLapsed.length > 0) ? (
           <ul className="-mx-4 pb-6">
@@ -1069,7 +1088,7 @@ export function AttendanceView({
               </li>
             ))}
           </ul>
-        ) : view !== 'paid' && (rows.length > 0 || pointers.length > 0) ? (
+        ) : view !== 'paid' && (rows.length > 0 || foundLapsed.length > 0 || foundGuests.length > 0 || guestsHere.length > 0) ? (
           <ul className="-mx-4 pb-6">
             {rows.map((member) => (
               <RunnerRow
@@ -1084,24 +1103,49 @@ export function AttendanceView({
                 onCash={() => setCashFor(member)}
               />
             ))}
-            {/* Found by the search, but under Guests now. */}
-            {pointers.map((member) => (
-              <li key={member.id} className="border-b border-neutral-800">
-                <button
-                  type="button"
-                  onClick={() => setView('guests')}
-                  className="flex min-h-[76px] w-full items-center justify-between gap-3 px-4 py-3 text-left active:bg-neutral-800"
-                >
-                  <span className="min-w-0">
-                    <span className="block truncate text-lg leading-tight text-neutral-300">
-                      <span className="font-bold tracking-wide uppercase">{member.surname}</span>, {member.firstName}
-                    </span>
-                    <span className="block text-sm text-amber">Membership lapsed: sign in under Guests</span>
-                  </span>
-                  <span aria-hidden="true" className="text-2xl text-neutral-500">›</span>
-                </button>
-              </li>
+            {/* Lapsed members and guests the search found, tickable here as on Guests. */}
+            {foundLapsed.map((member) => (
+              <LapsedMemberRow
+                key={member.id}
+                member={member}
+                household={data!.households.get(member.principalId)}
+                pricePence={session.pricePence}
+                isHere={present.has(member.id)}
+                cashPaidPence={memberCash.get(member.id)}
+                onToggle={() => toggle(member)}
+              />
             ))}
+            {foundGuests.map((guest) => (
+              <GuestRow
+                key={guest.id}
+                guest={guest}
+                pricePence={session.pricePence}
+                isHere={data!.guestsHere.has(guest.id)}
+                label={data!.guestsHere.has(guest.id) ? 'Guest' : 'Previous guest'}
+                onToggle={() => toggleGuest(guest)}
+              />
+            ))}
+            {guestsHere.map((row) =>
+              row.kind === 'guest' ? (
+                <GuestRow
+                  key={row.guest.id}
+                  guest={row.guest}
+                  pricePence={session.pricePence}
+                  isHere
+                  onToggle={() => toggleGuest(row.guest)}
+                />
+              ) : (
+                <LapsedMemberRow
+                  key={row.member.id}
+                  member={row.member}
+                  household={data!.households.get(row.member.principalId)}
+                  pricePence={session.pricePence}
+                  isHere
+                  cashPaidPence={memberCash.get(row.member.id)}
+                  onToggle={() => toggle(row.member)}
+                />
+              ),
+            )}
           </ul>
         ) : (
           <div className="py-6">
@@ -1111,10 +1155,24 @@ export function AttendanceView({
                 : view === 'paid'
                   ? 'Nobody has handed anything over yet.'
                   : term
-                    ? `Nobody matches "${term}". Guests are under Guests.`
+                    ? `Nobody matches "${term}".`
                     : 'Nobody is on this session’s list yet. Try Everyone, or assign the squad on the website.'}
             </Note>
           </div>
+        )}
+
+        {addingGuest && (
+          <AddGuestSheet
+            guests={data!.guests}
+            onPick={(guest) => {
+              closeAddGuest();
+              // Already signed in tonight: picking them again mustn't untick them.
+              if (!data!.guestsHere.has(guest.id)) toggleGuest(guest);
+            }}
+            onAdd={addGuest}
+            onClose={closeAddGuest}
+            problem={guestProblem}
+          />
         )}
 
         {cashFor && (

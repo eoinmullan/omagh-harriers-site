@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { guestsTab, guestsToShow, likelyAlready, planNewGuest, type Guest } from './guests';
+import { guestsFound, guestsTab, guestsToShow, likelyAlready, planNewGuest, type Guest } from './guests';
 
 const kelly: Guest = { id: 'g1', firstName: 'Jack', surname: 'Kelly' };
 const okane: Guest = { id: 'g2', firstName: 'Orla', surname: "O'Kane" };
@@ -25,28 +25,71 @@ describe('guestsToShow', () => {
   });
 });
 
+describe('guestsFound', () => {
+  it('finds guests by name, by surname', () => {
+    expect(guestsFound([okane, kelly, burns, otherKelly], 'kel').map((g) => g.id)).toEqual(['g1', 'g4']);
+  });
+
+  it('finds nobody until something is typed', () => {
+    expect(guestsFound(everyone, '  ')).toEqual([]);
+  });
+});
+
 describe('planNewGuest', () => {
-  it('takes a name', () => {
-    const plan = planNewGuest({ firstName: ' Jack ', surname: ' Kelly ', createdBy: 'r1' });
+  const adult = { firstName: ' Jack ', surname: ' Kelly ', under18: false, contactName: '', contactPhone: '' };
+  const child = { ...adult, firstName: 'Orla', under18: true, contactName: ' Mary Kelly ', contactPhone: ' 07700 900123 ' };
+
+  it('takes an adult with no contact', () => {
+    const plan = planNewGuest(adult);
 
     expect(plan).toEqual({
-      insert: { first_name: 'Jack', surname: 'Kelly', created_by: 'r1' },
+      args: { p_first_name: 'Jack', p_surname: 'Kelly', p_under_18: false, p_contact_name: null, p_contact_phone: null },
+    });
+  });
+
+  it('takes an adult with a contact', () => {
+    const plan = planNewGuest({ ...adult, contactName: 'Ann Kelly', contactPhone: '07700 900456' });
+
+    expect(plan).toEqual({
+      args: { p_first_name: 'Jack', p_surname: 'Kelly', p_under_18: false, p_contact_name: 'Ann Kelly', p_contact_phone: '07700 900456' },
+    });
+  });
+
+  it('takes a child with a parent', () => {
+    const plan = planNewGuest(child);
+
+    expect(plan).toEqual({
+      args: { p_first_name: 'Orla', p_surname: 'Kelly', p_under_18: true, p_contact_name: 'Mary Kelly', p_contact_phone: '07700 900123' },
     });
   });
 
   it('asks for both halves of a name', () => {
-    expect(planNewGuest({ firstName: 'Jack', surname: '', createdBy: 'r1' })).toEqual({
-      problem: 'A guest needs a first name and a surname.',
-    });
-    expect(planNewGuest({ firstName: '', surname: 'Kelly', createdBy: 'r1' })).toEqual({
-      problem: 'A guest needs a first name and a surname.',
-    });
+    expect(planNewGuest({ ...adult, surname: '' })).toEqual({ problem: 'A guest needs a first name and a surname.' });
+    expect(planNewGuest({ ...adult, firstName: '' })).toEqual({ problem: 'A guest needs a first name and a surname.' });
+  });
+
+  it("asks for a parent's name and number for a child", () => {
+    const problem = { problem: "Orla is under 18, so we need a parent or guardian's name and number." };
+
+    expect(planNewGuest({ ...child, contactName: '' })).toEqual(problem);
+    expect(planNewGuest({ ...child, contactPhone: ' ' })).toEqual(problem);
+  });
+
+  it("asks for both halves of an adult's contact", () => {
+    expect(planNewGuest({ ...adult, contactName: 'Ann Kelly' })).toEqual({ problem: 'An emergency contact needs a name and a number.' });
+    expect(planNewGuest({ ...adult, contactPhone: '07700 900456' })).toEqual({ problem: 'An emergency contact needs a name and a number.' });
+  });
+
+  it('refuses a number too short to dial', () => {
+    const plan = planNewGuest({ ...child, contactPhone: '0770' });
+
+    expect(plan).toEqual({ problem: 'That number looks too short. Check it with them.' });
   });
 
   it('does not refuse a name already on file — two Jack Kellys are allowed', () => {
-    const plan = planNewGuest({ firstName: 'Jack', surname: 'Kelly', createdBy: 'r1' });
+    const plan = planNewGuest(adult);
 
-    expect('insert' in plan).toBe(true);
+    expect('args' in plan).toBe(true);
   });
 });
 
@@ -90,6 +133,7 @@ describe('guestsTab', () => {
     membersHere: new Set<string>(),
     usuals: new Set(['m-aoife', 'm-cian']),
     recentGuests: new Set(['g1']),
+    recentMembers: new Set(['m-pat', 'm-cian']),
   };
 
   it("puts tonight's guests and lapsed members first, by surname", () => {
@@ -101,18 +145,24 @@ describe('guestsTab', () => {
     ]);
   });
 
-  it("keeps the list short without a search: this squad's lapsed members and recent guests", () => {
+  it('keeps the list short without a search: lapsed members and guests seen in the last eight weeks', () => {
     const tab = guestsTab(base);
 
-    expect(tab.lapsed).toEqual([lapsedAoife]);
+    expect(tab.lapsed).toEqual([lapsedPat]);
     expect(tab.previous).toEqual([kelly]);
   });
 
-  it('searches every guest and lapsed member', () => {
-    const tab = guestsTab({ ...base, term: 'doyle' });
+  it("lists this squad's lapsed Usuals when the snapshot predates recent members", () => {
+    const tab = guestsTab({ ...base, recentMembers: undefined });
 
-    expect(tab.lapsed).toEqual([lapsedPat]);
-    expect(tab.previous).toEqual([]);
+    expect(tab.lapsed).toEqual([lapsedAoife]);
+  });
+
+  it('searches every guest and lapsed member', () => {
+    const tab = guestsTab({ ...base, term: 'burns' });
+
+    expect(tab.lapsed).toEqual([lapsedAoife]);
+    expect(tab.previous).toEqual([burns]);
   });
 
   it('shows every guest when the snapshot predates recent guests', () => {

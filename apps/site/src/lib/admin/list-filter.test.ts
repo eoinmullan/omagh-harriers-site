@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeShown, isShown } from './list-filter';
+import { describeShown, isShown, rowsInList } from './list-filter';
 
 const ainePrice = { search: 'aine price aine@example.com', tags: ['overdrawn', 'role:registrar'] };
 
@@ -44,5 +44,21 @@ describe('describeShown', () => {
 
   it('says how much of the list is showing when it is narrowed', () => {
     expect(describeShown(3, 12)).toBe('3 of 12 shown');
+  });
+});
+
+describe('search-only rows', () => {
+  const old = { search: 'sam doyle', tags: ['guest'], searchOnly: true };
+
+  it('hides a search-only row until something is searched for', () => {
+    expect(isShown(old, { term: '', tags: [] })).toBe(false);
+    expect(isShown(old, { term: 'doyle', tags: [] })).toBe(true);
+  });
+
+  it('counts a search-only row in the list only while searching', () => {
+    const rows = [old, { search: 'jack kelly', tags: [] }];
+
+    expect(rowsInList(rows, '')).toBe(1);
+    expect(rowsInList(rows, 'd')).toBe(2);
   });
 });

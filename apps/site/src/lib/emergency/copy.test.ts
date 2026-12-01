@@ -24,6 +24,9 @@ function klubfunder(overrides: Partial<StoredContact> = {}): StoredContact {
 function fromTheForm(overrides: Partial<StoredContact> = {}): StoredContact {
   return { member_id: 'm-1', source: 'form', position: 1, contact_name: 'Ciaran McCullagh', contact_relationship: null, contact_phone: '07700 900456', questions_version: QUESTIONS_VERSION, ...overrides };
 }
+function fromTheGuest(overrides: Partial<StoredContact> = {}): StoredContact {
+  return { member_id: 'm-1', source: 'guest', position: 1, contact_name: 'Mary McCullagh', contact_relationship: null, contact_phone: '07700 900789', questions_version: null, ...overrides };
+}
 const DAY = 24 * 60 * 60 * 1000;
 
 function person(overrides: Partial<ContactPerson> = {}): ContactPerson {
@@ -116,8 +119,10 @@ describe('assembleCopy', () => {
     attendance: [
       { session_id: 's-1', member_id: 'm-1', guest: null },
       { session_id: 's-1', member_id: 'm-3', guest: null },
-      { session_id: 's-1', member_id: null, guest: { first_name: 'Sam', surname: 'Doyle' } },
+      { session_id: 's-1', member_id: null, guest: { id: 'g-1', first_name: 'Sam', surname: 'Doyle' } },
+      { session_id: 's-1', member_id: null, guest: { id: 'g-2', first_name: 'Orla', surname: 'Burns' } },
     ],
+    guestContacts: [{ guest_id: 'g-1', contact_name: 'Mary Doyle', contact_phone: '07700 900789' }],
   };
 
   it('lists active members with their contact, or none on file', () => {
@@ -152,11 +157,22 @@ describe('assembleCopy', () => {
   it("lists everyone signed in to a session, guests and lapsed members included, by surname", () => {
     const copy = assembleCopy(rows);
 
-    expect(copy.sessions[0]!.signedIn).toEqual([
-      { memberId: null, firstName: 'Sam', surname: 'Doyle' },
-      { memberId: 'm-1', firstName: 'Hannah', surname: 'McCullagh' },
-      { memberId: 'm-3', firstName: 'Old', surname: 'Timer' },
+    expect(copy.sessions[0]!.signedIn.map((runner) => runner.surname)).toEqual(['Burns', 'Doyle', 'McCullagh', 'Timer']);
+  });
+
+  it("gives each guest signed in the contact they gave, or none", () => {
+    const copy = assembleCopy(rows);
+
+    expect(copy.sessions[0]!.signedIn.filter((runner) => runner.memberId === null)).toEqual([
+      { memberId: null, guestId: 'g-2', firstName: 'Orla', surname: 'Burns', contacts: [] },
+      { memberId: null, guestId: 'g-1', firstName: 'Sam', surname: 'Doyle', contacts: [{ name: 'Mary Doyle', phone: '07700 900789' }] },
     ]);
+  });
+
+  it('keeps guests out of the search', () => {
+    const copy = assembleCopy(rows);
+
+    expect(copy.people.map((found) => found.surname)).toEqual(['McCullagh', 'Kelly']);
   });
 });
 
@@ -175,6 +191,14 @@ describe('whoToCall', () => {
     expect(whoToCall([klubfunder(), fromTheForm()])).toEqual([
       { name: 'Ciaran McCullagh', phone: '07700 900456' },
       { name: 'Roisin McCullagh', phone: '07700 900123' },
+    ]);
+  });
+
+  it("puts the contact from when they were a guest after the form's and Klubfunder's", () => {
+    expect(whoToCall([fromTheGuest(), klubfunder(), fromTheForm()])).toEqual([
+      { name: 'Ciaran McCullagh', phone: '07700 900456' },
+      { name: 'Roisin McCullagh', phone: '07700 900123' },
+      { name: 'Mary McCullagh', phone: '07700 900789' },
     ]);
   });
 
@@ -212,6 +236,8 @@ describe('describeContactSources', () => {
     expect(describeContactSources([klubfunder(), fromTheForm()])).toBe('On file, from the safeguarding form and Klubfunder');
     expect(describeContactSources([fromTheForm()])).toBe('On file, from the safeguarding form');
     expect(describeContactSources([klubfunder()])).toBe('On file, from Klubfunder');
+    expect(describeContactSources([fromTheGuest()])).toBe('On file, from when they were a guest');
+    expect(describeContactSources([fromTheGuest(), fromTheForm()])).toBe('On file, from the safeguarding form and when they were a guest');
   });
 
   it('says nothing is on file when the only contact is from older questions', () => {

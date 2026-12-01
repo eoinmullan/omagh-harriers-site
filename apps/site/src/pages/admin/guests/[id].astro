@@ -1,0 +1,369 @@
+---
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { nudgeTheRegistrarApp } from '../../../lib/training/admin-nudge';
+import { createSupabaseAdminClientFromLocals } from '../../../lib/supabase/admin';
+import { redirectAfterPost, takeFlash } from '../../../lib/http/after-post';
+import { orThrow } from '../../../lib/supabase/or-throw';
+import { everyRow } from '../../../lib/supabase/every-row';
+import { loginName } from '../../../lib/auth/whose';
+import { ageOn } from '../../../lib/people';
+import { formatClubDate, formatClubDateTime } from '../../../lib/training/club-time';
+import { formatPounds } from '../../../lib/credits/money';
+import { HISTORY_SHOWN } from '../../../lib/training/history';
+import {
+  describeLink,
+  likelyMembers,
+  planGuestAge,
+  planGuestContact,
+  planGuestName,
+} from '../../../lib/training/guest-records';
+import RecordHeader from '../../../components/admin/RecordHeader.astro';
+import Figure from '../../../components/admin/Figure.astro';
+import Flash from '../../../components/admin/Flash.astro';
+import Pill from '../../../components/admin/Pill.astro';
+import Section from '../../../components/admin/Section.astro';
+import SummaryList from '../../../components/admin/SummaryList.astro';
+import SummaryRow from '../../../components/admin/SummaryRow.astro';
+import ResourceTable from '../../../components/admin/ResourceTable.astro';
+import FormDialog from '../../../components/admin/FormDialog.astro';
+
+// A guest's page (1 December 2026): who they are, what they've come to, and
+// the way to link them to the member they became. Any admin may do all of
+// it. A guest has no login, so there's nothing to give them access to.
+//
+// The emergency contact's number isn't shown, as a member's isn't: only a
+// holder of the Emergency contacts flag reads numbers, in that section. An
+// admin can replace it, or remove an adult's.
+
+const { id } = Astro.params;
+if (!id) return Astro.redirect('/admin/members');
+
+const adminClient = createSupabaseAdminClientFromLocals(Astro.locals);
+
+const loadGuest = async () =>
+  orThrow(await adminClient.from('guests').select('id, first_name, surname, under_18').eq('id', id).maybeSingle());
+const loadHasContact = async () =>
+  Boolean(orThrow(await adminClient.from('guest_contacts').select('guest_id').eq('guest_id', id).maybeSingle()));
+
+let error: string | null = null;
+let success: string | null = null;
+let failedAction: string | null = null;
+let linkedTo: string | undefined;
+
+if (Astro.request.method === 'POST') {
+  const formData = await Astro.request.formData();
+  const action = formData.get('action') as string;
+  const field = (name: string) => ((formData.get(name) as string) ?? '').toString();
+  const guest = await loadGuest();
+
+  if (!guest) {
+    error = 'That guest has already been linked to a member, or no longer exists.';
+  } else if (action === 'name') {
+    const plan = planGuestName({ firstName: field('first_name'), surname: field('surname') });
+    if ('problem' in plan) error = plan.problem;
+    else {
+      const { error: e } = await adminClient.from('guests').update(plan.update).eq('id', id);
+      if (e) error = e.message;
+      else success = 'Name changed.';
+    }
+  } else if (action === 'age') {
+    const plan = planGuestAge({ under18: field('under_18'), hasContact: await loadHasContact() });
+    if ('problem' in plan) error = plan.problem;
+    else {
+      const { error: e } = await adminClient.from('guests').update(plan.update).eq('id', id);
+      if (e) error = e.message;
+      else success = plan.update.under_18 ? 'Marked under 18.' : 'Marked 18 or over.';
+    }
+  } else if (action === 'contact') {
+    const plan = planGuestContact({ contactName: field('contact_name'), contactPhone: field('contact_phone'), under18: guest.under_18 });
+    if ('problem' in plan) error = plan.problem;
+    else if ('remove' in plan) {
+      const { error: e } = await adminClient.from('guest_contacts').delete().eq('guest_id', id);
+      if (e) error = e.message;
+      else success = 'Emergency contact removed.';
+    } else {
+      const { error: e } = await adminClient.from('guest_contacts').upsert({ guest_id: id, ...plan.set }, { onConflict: 'guest_id' });
+      if (e) error = e.message;
+      else success = 'Emergency contact saved.';
+    }
+  } else if (action === 'link') {
+    const memberId = field('member_id');
+    const member = memberId
+      ? orThrow(await adminClient.from('members').select('id, first_name, surname').eq('id', memberId).maybeSingle())
+      : null;
+    if (!member) {
+      error = 'Choose the member they joined as.';
+    } else {
+      const { data: moved, error: e } = await adminClient.rpc('link_guest_to_member', { p_guest_id: id, p_member_id: member.id });
+      if (e) error = e.message;
+      else {
+        success = describeLink(`${guest.first_name} ${guest.surname}`, moved ?? 0);
+        linkedTo = `/admin/members/${member.id}`;
+      }
+    }
+  }
+  if (error) failedAction = action;
+}
+
+// Succeeded: send the browser back here as a GET, so a reload can't submit
+// the form again; or, once linked, to the member, since the guest is gone.
+if (success) {
+  await nudgeTheRegistrarApp(adminClient);
+  return redirectAfterPost(Astro, success, linkedTo);
+}
+success = takeFlash(Astro.cookies);
+
+const guest = orThrow(
+  await adminClient
+    .from('guests')
+    .select('id, first_name, surname, under_18, created_at, creator:logins!created_by(person_name, member:member_id(first_name, surname), household:principal_id(display_name))')
+    .eq('id', id)
+    .maybeSingle(),
+);
+if (!guest) return Astro.redirect('/admin/members');
+
+const contact = orThrow(await adminClient.from('guest_contacts').select('updated_at').eq('guest_id', id).maybeSingle());
+
+const attendanceRows = await everyRow((from, to) =>
+  adminClient
+    .from('attendance')
+    .select('id, amount_paid_pence, session:session_id(id, starts_at, group:group_id(name))')
+    .eq('guest_id', id)
+    .order('id')
+    .range(from, to),
+);
+type GuestAttendanceRow = {
+  id: string;
+  amount_paid_pence: number | null;
+  session: { id: string; starts_at: string; group: { name: string } | null } | null;
+};
+const sessions = (attendanceRows satisfies GuestAttendanceRow[])
+  .flatMap((row) => (row.session ? [{ ...row.session, paidPence: row.amount_paid_pence ?? 0 }] : []))
+  .sort((a, b) => b.starts_at.localeCompare(a.starts_at));
+const totalPaid = sessions.reduce((total, session) => total + session.paidPence, 0);
+
+// Everybody they might have joined as, for the link: those who look like
+// them first, then a search of the club.
+const members = orThrow(
+  await adminClient
+    .from('members')
+    .select('id, first_name, surname, date_of_birth, principal:principal_id(display_name)')
+    .eq('is_active', true)
+    .order('surname')
+    .order('first_name'),
+);
+const today = new Date().toISOString().slice(0, 10);
+const candidates = (members ?? []).map((member) => ({
+  id: member.id,
+  firstName: member.first_name,
+  surname: member.surname,
+  detail: [`age ${ageOn(member.date_of_birth, today)}`, member.principal?.display_name].filter(Boolean).join(' · '),
+}));
+const likely = likelyMembers({ firstName: guest.first_name, surname: guest.surname }, candidates);
+const likelyIds = new Set(likely.map((member) => member.id));
+
+const name = `${guest.first_name} ${guest.surname}`;
+const DIALOG_ACTIONS = ['name', 'age', 'contact', 'link'];
+---
+
+<AdminLayout section="members" title={name} breadcrumb={[{ label: 'Members', href: '/admin/members' }, { label: name }]}>
+  <Flash success={success} error={failedAction && DIALOG_ACTIONS.includes(failedAction) ? null : error} />
+
+  <RecordHeader title={name}>
+    <Fragment slot="pills">
+      <Pill tone="gray">Guest</Pill>
+      {guest.under_18 && <Pill tone="amber">Under 18</Pill>}
+    </Fragment>
+    <p class="text-gray-500">Trains as a guest, paying at the gate. Guests can't sign in to the site.</p>
+    <Fragment slot="figures">
+      <Figure label="Sessions" value={sessions.length} hint={sessions[0] ? `last ${formatClubDateTime(sessions[0].starts_at)}` : 'not trained yet'} />
+      <Figure label="Paid" value={formatPounds(totalPaid)} hint="in cash, at the gate" />
+    </Fragment>
+  </RecordHeader>
+
+  <Section title="Details">
+    <SummaryList>
+      <SummaryRow label="Name">
+        {name}
+        <button slot="action" type="button" data-open-dialog="guest-name" class="btn-link text-sm">Change</button>
+      </SummaryRow>
+      <SummaryRow label="Under 18">
+        {guest.under_18 ? 'Yes' : 'No'}
+        <button slot="action" type="button" data-open-dialog="guest-age" class="btn-link text-sm">Change</button>
+      </SummaryRow>
+      <SummaryRow label="Emergency contact">
+        {contact ? `On file · given ${formatClubDate(contact.updated_at)}` : <span class="text-gray-400">None on file</span>}
+        <button slot="action" type="button" data-open-dialog="guest-contact" class="btn-link text-sm">{contact ? 'Replace' : 'Add'}</button>
+      </SummaryRow>
+      <SummaryRow label="Added">
+        {formatClubDate(guest.created_at)} by {loginName(guest.creator)}
+      </SummaryRow>
+    </SummaryList>
+  </Section>
+
+  <Section title="Joined the club?" description="Once they're a member and the Klubfunder sync has added them, link them to their member record.">
+    <button slot="actions" type="button" data-open-dialog="guest-link" class="btn btn-secondary btn-sm">Link to a member</button>
+    <p class="text-sm text-gray-600">
+      Their sessions move to the member's training history and the guest record goes. Their emergency contact goes with
+      them until Klubfunder gives one.
+    </p>
+    {likely.length > 0 && (
+      <p class="text-sm text-gray-600 mt-2">
+        Looks like: {likely.map((member) => `${member.firstName} ${member.surname} (${member.detail})`).join(', ')}
+      </p>
+    )}
+  </Section>
+
+  <Section title="Training history" count={sessions.length}>
+    {sessions.length === 0 ? (
+      <p class="text-sm text-gray-500">Not signed in at any session yet.</p>
+    ) : (
+      <>
+        <ResourceTable>
+          <thead>
+            <tr>
+              <th>Session</th>
+              <th>When</th>
+              <th class="num">Paid</th>
+              <th><span class="sr-only">Open</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {sessions.slice(0, HISTORY_SHOWN).map((session) => (
+              <tr data-href={`/admin/sessions/${session.id}`}>
+                <td class="cell-primary"><a href={`/admin/sessions/${session.id}`} class="row-link">{session.group?.name ?? 'Session'}</a></td>
+                <td class="cell-secondary text-gray-600 whitespace-nowrap">{formatClubDateTime(session.starts_at)}</td>
+                <td class="num cell-trailing">{session.paidPence === 0 ? 'Free' : formatPounds(session.paidPence)}</td>
+                <td class="row-chevron" aria-hidden="true"></td>
+              </tr>
+            ))}
+          </tbody>
+        </ResourceTable>
+        {sessions.length > HISTORY_SHOWN && (
+          <p class="text-xs text-gray-500 mt-2">The {HISTORY_SHOWN} most recent of {sessions.length} sessions.</p>
+        )}
+      </>
+    )}
+  </Section>
+
+  <FormDialog id="guest-name" title="Name" submitLabel="Save" error={error} reopen={failedAction === 'name'}>
+    <input type="hidden" name="action" value="name" />
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div>
+        <label class="field-label" for="guest-first-name">First name</label>
+        <input id="guest-first-name" type="text" name="first_name" value={guest.first_name} required class="field" />
+      </div>
+      <div>
+        <label class="field-label" for="guest-surname">Surname</label>
+        <input id="guest-surname" type="text" name="surname" value={guest.surname} required class="field" />
+      </div>
+    </div>
+  </FormDialog>
+
+  <FormDialog id="guest-age" title="Under 18" submitLabel="Save" error={error} reopen={failedAction === 'age'}>
+    <input type="hidden" name="action" value="age" />
+    <fieldset class="space-y-1">
+      <legend class="sr-only">Whether they are under 18</legend>
+      <label class="flex items-center gap-3 min-h-11">
+        <input type="radio" name="under_18" value="yes" checked={guest.under_18} class="h-5 w-5" />
+        <span>Under 18</span>
+      </label>
+      <label class="flex items-center gap-3 min-h-11">
+        <input type="radio" name="under_18" value="no" checked={!guest.under_18} class="h-5 w-5" />
+        <span>18 or over</span>
+      </label>
+    </fieldset>
+    <p class="text-xs text-gray-500">A guest under 18 must have a parent or guardian's contact.</p>
+  </FormDialog>
+
+  <FormDialog id="guest-contact" title="Emergency contact" submitLabel="Save" error={error} reopen={failedAction === 'contact'}>
+    <input type="hidden" name="action" value="contact" />
+    <p class="text-sm text-gray-600">
+      {contact ? "This replaces the one on file. The number on file isn't shown here; Emergency contacts shows it while they're signed in." : `${guest.under_18 ? 'A parent or guardian' : 'Somebody to call'} if something happens at training.`}
+      {contact && !guest.under_18 && ' Leave both empty to remove it.'}
+    </p>
+    <div>
+      <label class="field-label" for="guest-contact-name">Their name</label>
+      <input id="guest-contact-name" type="text" name="contact_name" autocomplete="off" class="field" />
+    </div>
+    <div>
+      <label class="field-label" for="guest-contact-phone">Their phone number</label>
+      <input id="guest-contact-phone" type="tel" inputmode="tel" name="contact_phone" autocomplete="off" class="field" />
+    </div>
+  </FormDialog>
+
+  <FormDialog id="guest-link" title={`Link ${guest.first_name} to a member`} submitLabel="Link" error={error} reopen={failedAction === 'link'} wide>
+    <input type="hidden" name="action" value="link" />
+    <p class="text-sm text-gray-600">
+      Which member did {guest.first_name} join as? {sessions.length > 0 && (sessions.length === 1 ? 'Their session as a guest moves to that member.' : `Their ${sessions.length} sessions as a guest move to that member.`)} This can't be undone.
+    </p>
+    <div>
+      <label class="field-label" for="link-search">Search the club</label>
+      <input id="link-search" type="search" placeholder="Type part of a name…" autocomplete="off" class="field" />
+    </div>
+    <fieldset>
+      <legend class="sr-only">Members</legend>
+      <ul id="link-options" class="max-h-[min(20rem,45vh)] overflow-y-auto overscroll-contain divide-y divide-gray-200 border-y border-gray-200">
+        {[...likely, ...candidates.filter((member) => !likelyIds.has(member.id))].map((member) => (
+          <li
+            data-link-option
+            data-first-name={member.firstName}
+            data-surname={member.surname}
+            data-likely={likelyIds.has(member.id) ? '' : undefined}
+            hidden={!likelyIds.has(member.id)}
+          >
+            <label class="flex items-center gap-3 min-h-12 py-1">
+              <input type="radio" name="member_id" value={member.id} required class="h-5 w-5 shrink-0" checked={likely.length === 1 && likelyIds.has(member.id)} />
+              <span class="min-w-0">
+                <span class="block font-medium break-words">{member.firstName} {member.surname}</span>
+                <span class="block text-xs text-gray-500 break-words">{member.detail}{likelyIds.has(member.id) && ' · looks like them'}</span>
+              </span>
+            </label>
+          </li>
+        ))}
+      </ul>
+      <p id="link-hint" class="text-xs text-gray-500 mt-1" aria-live="polite">
+        {likely.length > 0 ? 'Members who look like them. Search for anybody else.' : 'Type at least two letters.'}
+      </p>
+    </fieldset>
+  </FormDialog>
+</AdminLayout>
+
+<script>
+  import { matchesName } from '../../../lib/training/names';
+
+  // The link dialog's search: members who look like the guest until two
+  // letters are typed, then up to twenty who match.
+  const MIN_LETTERS = 2;
+  const MAX_SHOWN = 20;
+  const search = document.getElementById('link-search') as HTMLInputElement | null;
+  const hint = document.getElementById('link-hint');
+  const options = [...document.querySelectorAll<HTMLLIElement>('li[data-link-option]')];
+  const likelyCount = options.filter((option) => option.hasAttribute('data-likely')).length;
+
+  search?.addEventListener('input', () => {
+    const typed = search.value.trim();
+    let shown = 0;
+    for (const option of options) {
+      const checked = option.querySelector<HTMLInputElement>('input')?.checked ?? false;
+      const matches =
+        typed.length < MIN_LETTERS
+          ? option.hasAttribute('data-likely')
+          : shown < MAX_SHOWN && matchesName({ firstName: option.dataset.firstName ?? '', surname: option.dataset.surname ?? '' }, typed);
+      option.hidden = !(matches || checked);
+      if (matches) shown += 1;
+    }
+    if (hint) {
+      hint.textContent =
+        typed.length < MIN_LETTERS
+          ? likelyCount > 0
+            ? 'Members who look like them. Search for anybody else.'
+            : 'Type at least two letters.'
+          : shown === 0
+            ? 'Nobody in the club matches that name.'
+            : shown === MAX_SHOWN
+              ? `The first ${MAX_SHOWN} matches. Type more of the name to narrow it.`
+              : '';
+    }
+  });
+</script>

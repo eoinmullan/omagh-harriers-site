@@ -35,10 +35,17 @@ export interface ContactPerson {
 }
 
 export interface SignedInRunner {
-  /** Null for a guest, who has no contact on file. */
+  /** Null for a guest. */
   memberId: string | null;
+  /** A guest's id. Absent for a member, and from copies saved before 0040. */
+  guestId?: string;
   firstName: string;
   surname: string;
+  /**
+   * A guest's contact, given when they were added (0040). A member's are on
+   * their `ContactPerson`, because a member can be found by search too.
+   */
+  contacts?: Contact[];
 }
 
 export interface SessionToday {
@@ -109,25 +116,29 @@ export interface StoredContact {
 }
 
 /**
- * Whether a stored contact is shown. Klubfunder's always is. The form's is
- * only while it answers today's questions, as the form itself only counts
- * then, so a placeholder answer never reaches a coach's phone.
+ * Whether a stored contact is shown. Klubfunder's and a guest's always are.
+ * The form's is only while it answers today's questions, as the form itself
+ * only counts then, so a placeholder answer never reaches a coach's phone.
  */
 export function isShownContact(contact: Pick<StoredContact, 'source' | 'questions_version'>): boolean {
-  return contact.source === 'klubfunder' || contact.questions_version === QUESTIONS_VERSION;
+  return contact.source !== 'form' || contact.questions_version === QUESTIONS_VERSION;
 }
+
+const SOURCE_ORDER: Record<EmergencyContactSource, number> = { form: 0, klubfunder: 1, guest: 2 };
 
 /**
  * One member's contacts in the order to try them: the safeguarding form's
  * adults, in the form's order, since the household gave the club those most
- * recently, then Klubfunder's unless it repeats a number. A second number is
- * worth having at an incident.
+ * recently, then Klubfunder's, then the one given when they were a guest,
+ * each unless it repeats a number. A second number is worth having at an
+ * incident.
  */
 export function whoToCall(stored: readonly StoredContact[]): Contact[] {
-  const shown = stored.filter(isShownContact);
-  const fromTheForm = shown.filter((contact) => contact.source === 'form').sort((a, b) => a.position - b.position);
+  const shown = stored
+    .filter(isShownContact)
+    .sort((a, b) => SOURCE_ORDER[a.source] - SOURCE_ORDER[b.source] || a.position - b.position);
   const contacts: Contact[] = [];
-  for (const contact of [...fromTheForm, ...shown.filter((contact) => contact.source !== 'form')]) {
+  for (const contact of shown) {
     if (contacts.some((already) => sameNumber(already.phone, contact.contact_phone))) continue;
     contacts.push({
       name: contact.contact_name,
@@ -138,12 +149,20 @@ export function whoToCall(stored: readonly StoredContact[]): Contact[] {
   return contacts;
 }
 
+const SOURCE_NAMES: Record<EmergencyContactSource, string> = {
+  form: 'the safeguarding form',
+  klubfunder: 'Klubfunder',
+  guest: 'when they were a guest',
+};
+
 /** Where a member's contacts came from, for an admin, who doesn't see the numbers. Null when none is shown. */
 export function describeContactSources(stored: readonly Pick<StoredContact, 'source' | 'questions_version'>[]): string | null {
-  const sources = new Set(stored.filter(isShownContact).map((contact) => contact.source));
-  if (sources.size === 0) return null;
-  if (sources.size === 2) return 'On file, from the safeguarding form and Klubfunder';
-  return sources.has('form') ? 'On file, from the safeguarding form' : 'On file, from Klubfunder';
+  const sources = [...new Set(stored.filter(isShownContact).map((contact) => contact.source))].sort(
+    (a, b) => SOURCE_ORDER[a] - SOURCE_ORDER[b],
+  );
+  if (sources.length === 0) return null;
+  const names = sources.map((source) => SOURCE_NAMES[source]);
+  return `On file, from ${names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`}`;
 }
 
 function sameNumber(a: string, b: string): boolean {
@@ -184,14 +203,17 @@ export interface CopyRows {
   attendance: {
     session_id: string;
     member_id: string | null;
-    guest: { first_name: string; surname: string } | null;
+    guest: { id: string; first_name: string; surname: string } | null;
   }[];
+  /** The contacts of guests signed in today (0040). */
+  guestContacts: { guest_id: string; contact_name: string; contact_phone: string }[];
 }
 
 /**
  * The copy, from what the database returned. Search covers active members;
  * a session lists whoever is signed in to it, active or not, because somebody
- * on the track is somebody to call for.
+ * on the track is somebody to call for. A guest is found only there, with
+ * the contact given when they were added: tonight's guests, and no others.
  */
 export function assembleCopy(rows: CopyRows): EmergencyCopy {
   const contactsByMember = new Map<string, StoredContact[]>();
@@ -199,6 +221,7 @@ export function assembleCopy(rows: CopyRows): EmergencyCopy {
     contactsByMember.set(contact.member_id, [...(contactsByMember.get(contact.member_id) ?? []), contact]);
   }
   const memberById = new Map(rows.members.map((member) => [member.id, member]));
+  const guestContactById = new Map(rows.guestContacts.map((contact) => [contact.guest_id, contact]));
   // Like a form's contacts, its details are shown only while it answers today's questions.
   const detailsByMember = new Map(
     rows.details.filter((row) => row.questions_version === QUESTIONS_VERSION).map((row) => [row.member_id, row]),
@@ -232,7 +255,15 @@ export function assembleCopy(rows: CopyRows): EmergencyCopy {
             const member = memberById.get(row.member_id);
             return member ? [{ memberId: member.id, firstName: member.first_name, surname: member.surname }] : [];
           }
-          return row.guest ? [{ memberId: null, firstName: row.guest.first_name, surname: row.guest.surname }] : [];
+          if (!row.guest) return [];
+          const contact = guestContactById.get(row.guest.id);
+          return [{
+            memberId: null,
+            guestId: row.guest.id,
+            firstName: row.guest.first_name,
+            surname: row.guest.surname,
+            contacts: contact ? [{ name: contact.contact_name, phone: contact.contact_phone }] : [],
+          }];
         }),
     ),
   }));

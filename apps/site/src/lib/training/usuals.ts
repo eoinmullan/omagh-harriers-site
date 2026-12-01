@@ -137,8 +137,9 @@ export function rosterToShow(options: {
 }
 
 /**
- * Lapsed members a search on Usuals or Everyone finds, each drawn as a pointer
- * to Guests, so a name typed on the wrong tab doesn't look like it's missing.
+ * Lapsed members a search on Everyone finds, beneath the members it finds and
+ * tickable there as on Guests: somebody typing a name wants that person,
+ * whichever list they're on.
  */
 export function lapsedMatches(members: RosterMember[], term: string): RosterMember[] {
   const needle = term.trim();

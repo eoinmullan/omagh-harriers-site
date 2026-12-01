@@ -171,7 +171,7 @@ const icons: Record<string, string> = {
 <script>
   // Behaviour every admin page shares, so a list row, a dialog or a filter
   // tile works the same on every tab. See components/admin/.
-  import { describeShown, isShown } from '../lib/admin/list-filter';
+  import { describeShown, isShown, rowsInList } from '../lib/admin/list-filter';
 
   // A row with data-href opens its item when clicked anywhere, except on
   // something of its own to click, or when text is being selected to copy.
@@ -235,6 +235,7 @@ const icons: Record<string, string> = {
       row,
       search: (row.dataset.search ?? '').toLowerCase(),
       tags: (row.dataset.tags ?? '').split(' ').filter(Boolean),
+      searchOnly: row.hasAttribute('data-search-only'),
     }));
 
     let tileFilter: string | null = null;
@@ -245,15 +246,16 @@ const icons: Record<string, string> = {
         tags: [tileFilter, ...selects.map((select) => select.value)].filter((tag): tag is string => Boolean(tag)),
       };
       let shown = 0;
+      const total = rowsInList(parsed, filters.term);
       for (const entry of parsed) {
         const visible = isShown(entry, filters);
         entry.row.hidden = !visible;
         if (visible) shown += 1;
       }
       for (const tile of tiles) tile.setAttribute('aria-pressed', String(tile.dataset.listFilter === tileFilter));
-      for (const reset of resets) reset.setAttribute('aria-pressed', String(shown === parsed.length));
+      for (const reset of resets) reset.setAttribute('aria-pressed', String(shown === total));
       if (empty) empty.hidden = shown > 0;
-      if (count) count.textContent = describeShown(shown, parsed.length);
+      if (count) count.textContent = describeShown(shown, total);
 
       const on = [
         tiles.find((tile) => tile.dataset.listFilter === tileFilter)?.dataset.listLabel,
@@ -261,7 +263,7 @@ const icons: Record<string, string> = {
       ].filter(Boolean);
       if (active) active.hidden = on.length === 0;
       if (activeLabel) activeLabel.textContent = on.join(' · ');
-      if (phoneCount) phoneCount.textContent = describeShown(shown, parsed.length);
+      if (phoneCount) phoneCount.textContent = describeShown(shown, total);
 
       // A page can follow the tile filter, as Accounts does to sort by
       // balance when Overdrawn or In credit is on.

@@ -12,7 +12,7 @@ import { whoIsSignedIn } from '../../../lib/auth/signed-in';
 import { everyRow } from '../../../lib/supabase/every-row';
 import { formatClubDate, formatClubDateTime } from '../../../lib/training/club-time';
 import { formatBalance, formatPounds } from '../../../lib/credits/money';
-import { chargesBySignIn, recentAttendance } from '../../../lib/training/history';
+import { chargesBySignIn, describeCost, recentAttendance, wasSignedInAsGuest } from '../../../lib/training/history';
 import { formStandingOf, needsAForm } from '../../../lib/safeguarding/forms';
 import { seasonsNow } from '../../../lib/safeguarding/seasons-now';
 import { QUESTIONS_VERSION } from '../../../lib/safeguarding/questions';
@@ -199,7 +199,7 @@ const superusers = ownLogin?.is_active ? [] : await loadSuperuserNames(adminClie
 const attendanceRows = await everyRow((from, to) =>
   adminClient
     .from('attendance')
-    .select('id, session:session_id(id, starts_at, price_pence, group:group_id(name))')
+    .select('id, amount_paid_pence, idempotency_key, session:session_id(id, starts_at, price_pence, group:group_id(name))')
     .eq('member_id', member.id)
     .order('id')
     .range(from, to),
@@ -233,6 +233,8 @@ function formatDob(dob: string): string {
 
 type AttendanceWithSession = {
   id: string;
+  amount_paid_pence: number | null;
+  idempotency_key: string;
   session: { id: string; starts_at: string; price_pence: number; group: { name: string } | null } | null;
 };
 
@@ -253,6 +255,8 @@ const history = recentAttendance(
           startsAt: row.session.starts_at,
           squad: row.session.group?.name ?? 'Session',
           chargedPence: charges.get(row.id) ?? 0,
+          ...(row.amount_paid_pence ? { paidCashPence: row.amount_paid_pence } : {}),
+          ...(wasSignedInAsGuest(row.idempotency_key) ? { asGuest: true } : {}),
         }]
       : [],
   ),
@@ -348,6 +352,9 @@ const history = recentAttendance(
           <button slot="action" type="button" data-open-dialog="membership" class="btn-link text-sm">Change</button>
         )}
       </SummaryRow>
+      {member.was_a_guest_until && (
+        <SummaryRow label="Was a guest">Until {formatClubDate(member.was_a_guest_until)}, when their guest record was linked here</SummaryRow>
+      )}
       <SummaryRow label="Source">{member.source}</SummaryRow>
       <SummaryRow label="Status">
         {member.is_active ? 'Active' : 'Inactive'}
@@ -415,9 +422,12 @@ const history = recentAttendance(
           <tbody>
             {history.shown.map((session) => (
               <tr data-href={`/admin/sessions/${session.sessionId}`}>
-                <td class="cell-primary"><a href={`/admin/sessions/${session.sessionId}`} class="row-link">{session.squad}</a></td>
+                <td class="cell-primary">
+                  <a href={`/admin/sessions/${session.sessionId}`} class="row-link">{session.squad}</a>
+                  {session.asGuest && <span class="ml-1"><Pill tone="gray">As a guest</Pill></span>}
+                </td>
                 <td class="cell-secondary text-gray-600 whitespace-nowrap">{formatClubDateTime(session.startsAt)}</td>
-                <td class="num cell-trailing">{session.chargedPence === 0 ? 'Free' : formatPounds(session.chargedPence)}</td>
+                <td class="num cell-trailing">{describeCost(session, formatPounds)}</td>
                 <td class="row-chevron" aria-hidden="true"></td>
               </tr>
             ))}

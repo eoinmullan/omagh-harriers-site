@@ -105,7 +105,10 @@ export interface Cash {
 export interface EmergencyOpening {
   kind: 'emergency_opening';
   openingId: string;
-  memberId: string;
+  /** Null for a guest's contact (0040). */
+  memberId: string | null;
+  /** Absent for a member's, and from openings queued before 0040. */
+  guestId?: string;
   openedBy: string;
   openedAt: string;
 }

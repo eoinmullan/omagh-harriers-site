@@ -27,6 +27,8 @@ import { standingsOf, NEVER_A_MEMBER } from '../../lib/membership/read';
 import { memberPill } from '../../lib/membership/prompts';
 import { planSeasonRecord } from '../../lib/membership/record';
 import { SEASONS, seasonOnSale } from '../../lib/membership/seasons';
+import { isListedWithoutSearch, seenByGuest } from '../../lib/training/guest-records';
+import { formatClubDate } from '../../lib/training/club-time';
 
 const { login: actingLogin } = whoIsSignedIn(Astro.locals);
 
@@ -112,6 +114,39 @@ const notMembers = peopleWhoAreNotMembers(ownLogins, {
   namesById: new Map((principals ?? []).map((p) => [p.id, p.display_name])),
   withMembers: new Set((members ?? []).filter((m) => m.is_active).map((m) => m.principal_id)),
 });
+
+// Guests, listed after the associates (1 December 2026). Those not seen for a
+// year are found by a search but not listed, so the list doesn't grow with
+// every walk-in the club has ever had.
+const guests = await everyRow((from, to) =>
+  adminClient.from('guests').select('id, first_name, surname, under_18, created_at').order('id').range(from, to),
+);
+const guestAttendance = await everyRow((from, to) =>
+  adminClient
+    .from('attendance')
+    .select('id, guest_id, session:session_id(starts_at)')
+    .not('guest_id', 'is', null)
+    .order('id')
+    .range(from, to),
+);
+type GuestAttendanceRow = { id: string; guest_id: string | null; session: { starts_at: string } | null };
+const seenGuests = seenByGuest(
+  (guestAttendance satisfies GuestAttendanceRow[]).flatMap((row) =>
+    row.guest_id && row.session ? [{ guestId: row.guest_id, startsAt: row.session.starts_at }] : [],
+  ),
+);
+const guestRows = guests
+  .map((guest) => {
+    const seen = seenGuests.get(guest.id) ?? { sessions: 0, lastSeen: null };
+    return { ...guest, ...seen, listed: isListedWithoutSearch({ createdAt: guest.created_at, lastSeen: seen.lastSeen }, new Date()) };
+  })
+  .sort((a, b) => a.surname.localeCompare(b.surname, 'en-GB') || a.first_name.localeCompare(b.first_name, 'en-GB'));
+const listedGuests = guestRows.filter((guest) => guest.listed).length;
+
+function describeGuestVisits(guest: { sessions: number; lastSeen: string | null }): string {
+  if (guest.sessions === 0) return 'Not signed in yet';
+  return `${guest.sessions} ${guest.sessions === 1 ? 'session' : 'sessions'} · last ${formatClubDate(guest.lastSeen!)}`;
+}
 
 const principalById = new Map(
   (principals ?? []).map((p) => [p.id, p]),
@@ -213,7 +248,7 @@ function tagsOf(m: { id: string; date_of_birth: string; is_active: boolean }): s
 <AdminLayout section="members" title="Members">
   <PageHeader
     title="Members"
-    subtitle={`${members?.length ?? 0} members · the people who train, each on an account${notMembers.length > 0 ? ` · and ${notMembers.length} ${notMembers.length === 1 ? 'associate' : 'associates'}` : ''}`}
+    subtitle={`${members?.length ?? 0} members · the people who train, each on an account${notMembers.length > 0 ? ` · and ${notMembers.length} ${notMembers.length === 1 ? 'associate' : 'associates'}` : ''}${listedGuests > 0 ? ` · ${listedGuests} ${listedGuests === 1 ? 'guest' : 'guests'} in the last year` : ''}`}
     primary={isSuperuser ? { label: 'Add member', dialog: 'new-member' } : undefined}
   />
 
@@ -307,7 +342,7 @@ function tagsOf(m: { id: string; date_of_birth: string; is_active: boolean }): s
     </tbody>
     {notMembers.length > 0 && (
       <tbody>
-        <tr id="not-members-heading" class="list-heading">
+        <tr class="list-heading" data-heading-for="not-member">
           <th colspan="6" scope="colgroup">Associates</th>
         </tr>
         {notMembers.map((person) => (
@@ -315,7 +350,7 @@ function tagsOf(m: { id: string; date_of_birth: string; is_active: boolean }): s
             data-href={`/admin/volunteers/${person.loginId}`}
             data-search={`${person.name} ${person.householdName ?? ''}`.toLowerCase()}
             data-tags={['not-member', ...accessOf(person.holds)].join(' ')}
-            data-not-member
+            data-under-heading="not-member"
           >
             <td class="cell-primary">
               <span class="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
@@ -328,6 +363,36 @@ function tagsOf(m: { id: string; date_of_birth: string; is_active: boolean }): s
             <td class="text-gray-500">Associate</td>
             <td class="text-gray-600">{person.householdName ?? <span class="text-gray-400">—</span>}</td>
             <td class="text-gray-400">—</td>
+            <td></td>
+            <td class="row-chevron" aria-hidden="true"></td>
+          </tr>
+        ))}
+      </tbody>
+    )}
+    {guestRows.length > 0 && (
+      <tbody>
+        <tr class="list-heading" data-heading-for="guest">
+          <th colspan="6" scope="colgroup">Guests</th>
+        </tr>
+        {guestRows.map((guest) => (
+          <tr
+            data-href={`/admin/guests/${guest.id}`}
+            data-search={`${guest.first_name} ${guest.surname} guest`.toLowerCase()}
+            data-tags="guest"
+            data-under-heading="guest"
+            data-search-only={guest.listed ? undefined : ''}
+          >
+            <td class="cell-primary">
+              <span class="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                <a href={`/admin/guests/${guest.id}`} class="row-link">{guest.first_name} {guest.surname}</a>
+                {guest.under_18 && <Pill tone="gray">Under 18</Pill>}
+              </span>
+            </td>
+            <td class="mobile-only cell-secondary">Guest · {describeGuestVisits(guest)}</td>
+            <td class="mobile-only cell-trailing"></td>
+            <td class="text-gray-500">{guest.under_18 ? 'Under 18' : 'Guest'}</td>
+            <td class="text-gray-400">—</td>
+            <td class="text-gray-600">{describeGuestVisits(guest)}</td>
             <td></td>
             <td class="row-chevron" aria-hidden="true"></td>
           </tr>
@@ -388,12 +453,13 @@ function tagsOf(m: { id: string; date_of_birth: string; is_active: boolean }): s
 </AdminLayout>
 
 <script>
-  // The Associates heading goes when the search or a filter has hidden
-  // everybody under it. It isn't a row the list counts.
-  const heading = document.getElementById('not-members-heading');
+  // The Associates and Guests headings go when the search or a filter has
+  // hidden everybody under them. They aren't rows the list counts.
   const table = document.getElementById('members');
   const followRows = () => {
-    if (heading) heading.hidden = !table?.querySelector('tr[data-not-member]:not([hidden])');
+    for (const heading of table?.querySelectorAll<HTMLElement>('tr[data-heading-for]') ?? []) {
+      heading.hidden = !table?.querySelector(`tr[data-under-heading="${heading.dataset.headingFor}"]:not([hidden])`);
+    }
   };
   table?.addEventListener('list-filter', followRows);
   followRows();

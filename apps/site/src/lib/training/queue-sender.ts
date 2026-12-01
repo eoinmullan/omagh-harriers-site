@@ -79,6 +79,7 @@ export async function send(
       const response = await supabase.from('emergency_contact_openings').insert({
         id: write.openingId,
         member_id: write.memberId,
+        guest_id: write.guestId ?? null,
         opened_by: write.openedBy,
         opened_at: write.openedAt,
       });

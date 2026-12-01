@@ -284,7 +284,8 @@ neutrals for everything else.
 - **Back and forward behave as in a native app.** Each screen past today's
   list is a history entry (`AsHistoryEntry` in `SessionPicker.tsx`), so back
   steps out and **forward goes back in**: the picker remembers every session
-  it has opened. The cash sheet and the squad picker are **layers**
+  it has opened. The cash sheet, the new-guest sheet and the squad picker
+  are **layers**
   (`useHistoryLayer`): back closes them rather than leaving the screen
   beneath, and closing them any other way steps over their own entry, so no
   back press is ever spent doing nothing. A session opened from the squad
@@ -338,7 +339,13 @@ draws it; every decision about which rows appear is in
   once asked for frequency as the ordering, but siblings arrive together, so
   they must be adjacent
 - **Typing searches the whole club whichever toggle is showing.** Somebody
-  typing a name has already decided the Usuals do not hold who they want
+  typing a name has already decided the Usuals do not hold who they want.
+  On Everyone that includes lapsed members and guests, beneath the members,
+  tickable there as on Guests, a guest marked *Previous guest*
+  (`lapsedMatches` in `usuals.ts`, `guestsFound` in `guests.ts`). A lapsed
+  member used to be a row pointing to Guests instead
+- **Signed in lists everybody its figure counts**: the members, then
+  tonight's guests and lapsed members (`guestsTab`'s `tonight`)
 - **The tick is optimistic and so is the pot.** The row flips and the account
   balance moves before the write lands, and `night.ts` takes both back exactly if
   it fails. A row mid-flight carries a `PENDING` id and cannot be unticked —
@@ -395,21 +402,32 @@ session in advance; this does not copy that.
 the rules; `components/registrar/{GuestRow,AddGuest}.tsx` draw them.
 
 - **Guests has three sections** (`guestsTab`): **Tonight**, **Lapsed
-  members** and **Recent guests**. Without a search it stays short: lapsed
-  members who were this squad's Usuals, and guests seen in the last eight
-  weeks. A search reaches every guest and lapsed member. The header's Guests
+  members** and **Recent guests**. Without a search it stays short, and
+  lapsed members are treated as guests are: those who've trained with any
+  squad in the last eight weeks (lapsed members from `squad_regulars`
+  across every squad). A search reaches every guest and lapsed member. The header's Guests
   figure counts lapsed members signed in too
 - **A lapsed member trains as a guest, on their own record** (Phase 13,
-  `LapsedMemberRow.tsx`). After grace they leave Usuals, Everyone and Signed
-  in for Guests. A search on Everyone that finds one shows a row saying
-  they're under Guests, and tapping it opens Guests with the name still
-  searched. They pay from the account's credit while it covers the session,
+  `LapsedMemberRow.tsx`). After grace they leave Usuals and Everyone for Guests, and are listed
+  beneath the members on Signed in. A search on Everyone finds them too, beneath the
+  members, and they can be ticked there. They pay from the account's credit while it covers the session,
   and in cash once it doesn't (`paysInCash` in `usuals.ts`); the line under
   the name says which before the tick. Cash goes on their attendance row, as
   a guest's does, with `p_paid_cash` on `sign_in_member`, which refuses a
   credit charge that would leave a lapsed account owing
 - **An account nobody on is a member of loses the cash cell**, since it can't
   take credit. A trigger on `credit_transactions` refuses its top-ups too
+
+- **A guest under 18 needs a parent or guardian's name and number**
+  (Phase 14, migration `0040`). **Add a new guest**, at the foot of Guests,
+  opens a sheet (`AddGuest.tsx`) that behaves as the cash sheet does: the
+  names, anybody already on file to tap instead, Under 18, and a contact,
+  required for a child and optional for an adult (`planNewGuest`). It was a
+  form at the foot of the list, in a different style from the rows above. It's written with the guest by `add_guest`, in one
+  transaction, and the two hold the same rules. The contact lives in
+  `guest_contacts`, which a registrar can write and only an Emergency contacts
+  flag holder can read: every registrar reads every guest, so a number on
+  `guests` would be on every registrar's phone
 
 - **A guest's row carries no money control.** Ticking them in takes the session
   price and that is the whole transaction — they hold no credit to add to. The
@@ -630,6 +648,10 @@ one outbox. Migration `0026`.
   else of the form. A "no" to photos is left out on purpose: it isn't for an
   incident, and it's more common than a no to first aid, so it would be
   noise. Left out, like a form contact, once the questions change
+- **Tonight's guests are listed under their session, with the contact they
+  gave** (Phase 14), and nowhere else: search covers members only, and the
+  phone's copy holds only today's guests' contacts. An opening of a guest's
+  is recorded with `guest_id` in place of `member_id`
 - **Every opening is recorded**, in `emergency_contact_openings`: who, which
   member, when. It's queued (`emergency_opening` in `queue.ts`) so an opening
   with no signal lands later, keyed on an id minted at the tap. The table is
@@ -1287,6 +1309,26 @@ before either runs.
 and to its `#credit` anchor. They are two frontmatter-only files rather than
 deletions, because the club has been using those URLs since Phase 4 and a
 bookmark should not 404 to prove a point.
+
+## Guests in the admin area
+
+Phase 14. Guests are listed on Members after the associates, and each has a
+page, `/admin/guests/[id]`. Rules in `lib/training/guest-records.ts`.
+
+- **The list shows guests seen or added in the last twelve months**; older
+  ones are rows marked `data-search-only`, found by a search but not listed
+  (`isShown` and `rowsInList` in `lib/admin/list-filter.ts`)
+- **Any admin edits a guest**: name, under 18 (only with a contact on file),
+  and the contact, which is replaced, never shown, as a member's number isn't
+- **Linking a guest to the member they became** is `link_guest_to_member`,
+  the service role's alone: their attendance moves to the member with its
+  cash, their contact becomes a `guest` source in `emergency_contacts` unless
+  Klubfunder has given one, `members.was_a_guest_until` records when, and the
+  guest is deleted. Past reports then count those nights as the member's,
+  which is accepted. A night both were signed in to is refused with its date.
+  A moved row keeps its `attendance:guest:` key, which is how the member's
+  page tags it *As a guest* (`wasSignedInAsGuest`)
+- **The sync removes the `guest` contact** when it writes Klubfunder's
 
 ## Admin session management
 

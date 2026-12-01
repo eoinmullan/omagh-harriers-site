@@ -9,6 +9,25 @@ export interface AttendedSession {
   squad: string;
   /** What the household was charged for it: 0 at a free session, or for a member who trains free. */
   chargedPence: number;
+  /** Cash handed over at the gate: as a guest, or as a lapsed member (0033). Absent when none. */
+  paidCashPence?: number;
+  /** Signed in as a guest, before they were linked to this member (0040). */
+  asGuest?: boolean;
+}
+
+/**
+ * Whether a sign-in was made as a guest. Linking a guest to a member moves
+ * the row and keeps its key, which `sign_in_guest` writes as
+ * `attendance:guest:<guest>:<session>`.
+ */
+export function wasSignedInAsGuest(idempotencyKey: string): boolean {
+  return idempotencyKey.startsWith('attendance:guest:');
+}
+
+/** What a night cost, as the member's page says it. */
+export function describeCost(session: Pick<AttendedSession, 'chargedPence' | 'paidCashPence'>, formatPounds: (pence: number) => string): string {
+  if (session.paidCashPence) return `${formatPounds(session.paidCashPence)} cash`;
+  return session.chargedPence === 0 ? 'Free' : formatPounds(session.chargedPence);
 }
 
 /**

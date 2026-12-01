@@ -89,6 +89,8 @@ export type MemberRow = {
   last_seen_in_klubfunder_at: string | null;
   trains_free: boolean;
   trains_free_reason: string | null;
+  // Migration 0040: when a guest was linked to this member, if one was.
+  was_a_guest_until: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -246,6 +248,8 @@ export type GuestRow = {
   id: string;
   first_name: string;
   surname: string;
+  // Migration 0040: said by the registrar, since a guest has no date of birth.
+  under_18: boolean;
   created_by: string;
   created_at: string;
 };
@@ -254,6 +258,7 @@ export type GuestInsert = {
   id?: string;
   first_name: string;
   surname: string;
+  under_18?: boolean;
   created_by: string;
   created_at?: string;
 };
@@ -262,8 +267,28 @@ export type GuestUpdate = {
   id?: string;
   first_name?: string;
   surname?: string;
+  under_18?: boolean;
   created_by?: string;
   created_at?: string;
+};
+
+// Migration 0040. A guest's emergency contact, required for one under 18. A
+// registrar adds one through add_guest; only Emergency contacts flag holders
+// read it. Admin pages use the service role.
+export type GuestContactRow = {
+  guest_id: string;
+  contact_name: string;
+  contact_phone: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type GuestContactInsert = {
+  guest_id: string;
+  contact_name: string;
+  contact_phone: string;
+  created_at?: string;
+  updated_at?: string;
 };
 
 // `amount_paid_pence` is a guest's cash for the session. A member's £2 comes
@@ -298,8 +323,10 @@ export type AttendanceUpdate = Record<string, never>;
 
 // Migration 0026, and 0031. Up to one per member from each source: the
 // Klubfunder sync writes its own, and saving a safeguarding form writes the
-// form's, with the version of the questions it answered.
-export type EmergencyContactSource = 'klubfunder' | 'form';
+// form's, with the version of the questions it answered. Migration 0040: a
+// guest's contact comes with them when they're linked to a member, until
+// Klubfunder gives one.
+export type EmergencyContactSource = 'klubfunder' | 'form' | 'guest';
 
 export type EmergencyContactRow = {
   member_id: string;
@@ -355,10 +382,12 @@ export type SafeguardingFormViewInsert = {
 };
 
 // Migration 0026. Append-only, and readable by nobody through the API.
+// Migration 0040: a member's or a guest's, never both.
 export type EmergencyContactOpeningRow = {
   id: string;
   opened_by: string;
-  member_id: string;
+  member_id: string | null;
+  guest_id: string | null;
   opened_at: string;
   recorded_at: string;
 };
@@ -366,7 +395,8 @@ export type EmergencyContactOpeningRow = {
 export type EmergencyContactOpeningInsert = {
   id: string;
   opened_by: string;
-  member_id: string;
+  member_id?: string | null;
+  guest_id?: string | null;
   opened_at: string;
   recorded_at?: string;
 };
@@ -566,6 +596,20 @@ export type Database = {
             foreignKeyName: 'guests_created_by_fkey';
             columns: ['created_by'];
             referencedRelation: 'logins';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      guest_contacts: {
+        Row: GuestContactRow;
+        Insert: GuestContactInsert;
+        Update: Partial<GuestContactInsert>;
+        Relationships: [
+          {
+            foreignKeyName: 'guest_contacts_guest_id_fkey';
+            columns: ['guest_id'];
+            isOneToOne: true;
+            referencedRelation: 'guests';
             referencedColumns: ['id'];
           },
         ];
@@ -803,6 +847,25 @@ export type Database = {
       undo_guest_sign_in: {
         Args: { p_attendance_id: string };
         Returns: undefined;
+      };
+      // Migration 0040. A guest and their contact in one transaction; a
+      // guest under 18 must have one.
+      add_guest: {
+        Args: {
+          p_first_name: string;
+          p_surname: string;
+          p_under_18: boolean;
+          p_contact_name?: string | null;
+          p_contact_phone?: string | null;
+        };
+        Returns: string;
+      };
+      // Migration 0040. Moves a guest's attendance onto a member, brings
+      // their contact if Klubfunder has none, and deletes the guest. Returns
+      // how many sign-ins moved. The service role's alone.
+      link_guest_to_member: {
+        Args: { p_guest_id: string; p_member_id: string };
+        Returns: number;
       };
     };
     Enums: {

@@ -34,6 +34,7 @@ TRUNCATE public.attendance_aliases,
          public.attendance,
          public.credit_transactions,
          public.training_sessions,
+         public.guest_contacts,
          public.guests;
 
 DO $$

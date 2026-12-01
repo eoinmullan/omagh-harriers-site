@@ -52,8 +52,8 @@ export function describeLostWrite(write: Write, names: Names): string {
     }
 
     case 'emergency_opening': {
-      const who = names.member(write.memberId);
-      return `The record of opening ${who ? `${who}'s` : "a member's"} emergency contact wasn't saved.`;
+      const who = write.memberId ? names.member(write.memberId) : write.guestId ? names.guest(write.guestId) : undefined;
+      return `The record of opening ${who ? `${who}'s` : write.memberId ? "a member's" : "a guest's"} emergency contact wasn't saved.`;
     }
 
     case 'cash': {

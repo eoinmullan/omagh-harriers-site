@@ -6,6 +6,8 @@ export interface ListRow {
   search: string;
   /** What the row is, for the filters: `overdrawn`, `junior`, `role:registrar`. */
   tags: string[];
+  /** Shown only once something is searched for, like a guest not seen for a year. */
+  searchOnly?: boolean;
 }
 
 export interface ListFilters {
@@ -18,6 +20,7 @@ export function isShown(row: ListRow, filters: ListFilters): boolean {
   const words = foldForSearch(filters.term).split(/\s+/).filter(Boolean);
   const searched = foldForSearch(row.search);
   const matchesTerm = words.every((word) => searched.includes(word));
+  if (row.searchOnly && words.length === 0) return false;
   return matchesTerm && filters.tags.every((tag) => row.tags.includes(tag));
 }
 
@@ -28,6 +31,12 @@ export function foldForSearch(value: string): string {
     .replace(/\p{Diacritic}/gu, '')
     .toLowerCase()
     .replace(/['’]/g, '');
+}
+
+/** How many rows the list holds before anything narrows it: search-only rows count once searched for. */
+export function rowsInList(rows: readonly ListRow[], term: string): number {
+  const searching = foldForSearch(term).trim() !== '';
+  return rows.filter((row) => searching || !row.searchOnly).length;
 }
 
 export function describeShown(shown: number, total: number): string {

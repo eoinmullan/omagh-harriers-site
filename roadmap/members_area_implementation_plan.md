@@ -1021,7 +1021,7 @@ with test data at phone sizes, against the live database.
 **The emergency contacts section**
 - ~~Does it need to be separate from the registrar app, or a second mode of it?~~ Settled 27 Nov 2026: one club app with a section for each job (Phase 10), each offline section with its own worker
 - ~~Its name, and whether holding it is a coach role or a flag~~ Settled 28 Nov 2026: "Emergency contacts", held through a flag of its own
-- Guests: children signed in as guests have no form. Should Add guest take an emergency contact?
+- ~~Guests: children signed in as guests have no form. Should Add guest take an emergency contact?~~ Yes, required under 18 and optional for an adult, shown while they're signed in tonight (Phase 14, 1 Dec 2026)
 - ~~What "present" means~~ Everyone signed in, adults included (28 Nov 2026)
 
 **Offline mode**
@@ -1348,6 +1348,49 @@ never removes one.
 
 ---
 
+## Phase 14 — Guests
+
+A guest was a name and nothing else. Now they're listed and kept with a contact,
+and when one joins the club, their history follows them.
+
+### Decisions (1 Dec 2026)
+
+- **Under 18 is asked, not worked out.** A guest has no date of birth, and
+  asking for one would hold more about a child than the club needs
+- **A contact is required under 18 and optional for an adult**, entered at
+  Add guest. It's in its own table, which registrars can write to but only
+  Emergency contacts flag holders can read, because every registrar reads
+  every guest
+- **Emergency contacts shows tonight's guests only**, with their contact.
+  Openings are logged as a member's are
+- **Any admin links a guest to a member.** The guest's attendance moves onto
+  the member, cash and all; past reports count those nights as the member's.
+  The guest record is deleted and the member records when
+  (`was_a_guest_until`), and the nights keep their guest key, so the member's
+  page tags them *As a guest*
+- **The contact comes along until Klubfunder gives one.** A junior who joins
+  is flagged for a safeguarding form like any other junior member
+- **The admin list shows guests from the last twelve months**; search reaches
+  the rest. To be revisited if it grows too long
+- **Admins don't see a guest's number**, as they don't see a member's: the
+  guest page says whether one is on file and can replace it
+- **Guests on file before this were cleared** (still in beta), so none is
+  under 18 without a contact
+
+### Work
+
+- [x] Migration `0040`: `guests.under_18`, `guest_contacts`, `add_guest`, guest openings, a `guest` source for `emergency_contacts`, `members.was_a_guest_until` and `link_guest_to_member`
+- [x] Registrar app: Add guest asks Under 18 and for a contact (`planNewGuest`), in a sheet opened by **Add a new guest** at the foot of Guests
+- [x] Registrar app: a search on Everyone finds lapsed members and guests too, tickable there (a guest marked *Previous guest*), in place of the row that pointed lapsed members to Guests
+- [x] Registrar app: Signed in lists tonight's guests and lapsed members beneath the members, so it matches its figure
+- [x] Registrar app: under Guests without a search, lapsed members are listed as guests are, if they've trained with any squad in the last eight weeks (they used to be this squad's Usuals, members of the squad for good)
+- [x] Emergency contacts: a signed-in guest's contact, and the opening logged
+- [x] Admin: Guests after Associates on Members, a guest's page (name, under 18, contact, history, link), guests linked from a session's page
+- [x] A member's page: *Was a guest*, nights tagged *As a guest*, and cash paid shown as cash
+- [x] The sync removes a contact given as a guest when it writes Klubfunder's
+- [ ] Clear the guests on file before `0040` (SQL in the Supabase console)
+- [ ] The privacy notice: guests' contacts, who sees them and how long they're kept (with Phase 8's revision). Retention isn't built yet: the proposal is a year after the guest was last seen
+
 ## Phase summary
 
 | Phase | What ships | Key dependency |
@@ -1366,3 +1409,4 @@ never removes one.
 | 11 | Members who train free: a member setting with a reason; sign-ins recorded, nothing charged, ∞ in the registrar app (built) | — |
 | 12 | Logins of their own: an account (a household until 28 Nov 2026) can have several, access only on one person's, club admin and site admin split; who pays is called an account (built) | Before go-live and before Phase 8's flag is given |
 | 13 | Membership by season: memberships recorded per season and never removed, the season on sale stated in code, a grace period set by the superuser, renewal prompts, and lapsed members kept from training as members (built) | Before the next Klubfunder sync |
+| 14 | Guests: under 18 and an emergency contact at Add guest, shown in Emergency contacts while signed in; a Guests list and page in admin; linking a guest to the member they became (built) | Committee: privacy notice |

@@ -178,8 +178,8 @@ DELETE, the service-role key included.
 
 | Script | What it does |
 |---|---|
-| `remove-zz-test-data.sql` | Removes the ZZ test records (squads, sessions, an account and its member and login, a guest) and every sign-in and ledger row that hangs off them. Switches the two guarding triggers off inside its own transaction and back on before it ends. |
-| `clear-training-data.sql` | **Once, at go-live.** Clears every session, sign-in, guest and ledger row, so every balance starts at £0.00. Keeps accounts, members, logins, roles, squads and squad places. Irreversible once committed, short of restoring a backup. |
+| `remove-zz-test-data.sql` | Removes the ZZ test records (squads, sessions, an account and its member and login, guests whose surname starts `ZZ-` with their contacts) and every sign-in, ledger row and Emergency contacts opening that hangs off them. Switches the two guarding triggers off inside its own transaction and back on before it ends. |
+| `clear-training-data.sql` | **Once, at go-live.** Clears every session, sign-in, guest and ledger row, so every balance starts at £0.00. With the guests go their contacts, any contact a linked guest brought to a member, and the *Was a guest* date on members. Keeps accounts, members, logins, roles, squads and squad places. Irreversible once committed, short of restoring a backup. |
 | `clear-safeguarding-test-data.sql` | **Once, just before the safeguarding form goes live.** Clears every safeguarding form with the contacts and details it gave, every Emergency contacts opening and every admin view of a form, all of which are test data until then. Keeps Klubfunder's contacts. Never run it after go-live: the forms are then real and the logs are what makes looking at them accountable. |
 
 All are dry runs as written: they make every change, then stop with an error

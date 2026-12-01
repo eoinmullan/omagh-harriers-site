@@ -1000,6 +1000,7 @@ with test data at phone sizes, against the live database.
 - [ ] Update the privacy notice: what's collected, why, who sees it, how long it's kept, the Article 9 condition. Say that a small group named by the committee can open emergency contacts, and that every opening is recorded
 - [ ] Update the terms: guardians' responsibility to keep it current; coaches' and officers' obligations (as decision 8 does for registrars)
 - [ ] Card payments (Phase 4, Stripe) in the same revision
+- [ ] Guests' emergency contacts (Phase 14): taken at the gate for a child, optional for an adult, read only by holders of the Emergency contacts flag, and how long they're kept
 - [ ] Re-acceptance: existing members accepted the old terms. Does `terms_accepted_at` need a version, so everyone is asked again?
 - [ ] Committee approval, as with `committee/privacy-and-terms.md`, including the Emergency contacts proposal: the flag and who holds it, the whole club on every holder's phone for up to a year, and the append-only log of every opening
 
@@ -1374,7 +1375,7 @@ and when one joins the club, their history follows them.
   the rest. To be revisited if it grows too long
 - **Admins don't see a guest's number**, as they don't see a member's: the
   guest page says whether one is on file and can replace it
-- **Guests on file before this were cleared** (still in beta), so none is
+- **Guests on file before this are cleared** (still in beta), so none is
   under 18 without a contact
 
 ### Work
@@ -1388,6 +1389,8 @@ and when one joins the club, their history follows them.
 - [x] Admin: Guests after Associates on Members, a guest's page (name, under 18, contact, history, link), guests linked from a session's page
 - [x] A member's page: *Was a guest*, nights tagged *As a guest*, and cash paid shown as cash
 - [x] The sync removes a contact given as a guest when it writes Klubfunder's
+- [x] The ZZ and go-live scripts clear guests' contacts, guest openings, contacts a linked guest brought to a member and the *Was a guest* date
+- [x] `CLAUDE.md` (*Guests are a third list*, *Emergency contacts*, *Guests in the admin area*) and `OPERATIONS.md` (the test-data scripts)
 - [ ] Clear the guests on file before `0040` (SQL in the Supabase console)
 - [ ] The privacy notice: guests' contacts, who sees them and how long they're kept (with Phase 8's revision). Retention isn't built yet: the proposal is a year after the guest was last seen
 

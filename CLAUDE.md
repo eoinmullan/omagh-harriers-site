@@ -537,7 +537,7 @@ the rules; `components/registrar/{GuestRow,AddGuest}.tsx` draw them.
   refresh leaves it alone. There used to be a **Check again** button for this
 - **Adding a guest is the one write that cannot be queued**: the rest of the
   night needs the id Postgres gives back. Offline, the registrar is told to take
-  the name on paper
+  their name and contact on paper
 
 **The service worker lets the app be opened with no signal at all**, which the
 queue cannot do on its own. `public/registrar/sw.js`, registered by
@@ -669,8 +669,10 @@ one outbox. Migration `0026`.
   Emergency contacts, Emergency contacts first (`whereToLaunch`). The shared
   switcher (`components/app/SectionSwitcher.tsx`) marks Home and Admin *needs
   signal* when offline, and says "Emergency ▾" below 360px
-- **Test data**: `remove-zz-test-data.sql` removes openings of ZZ members and
-  by ZZ logins too. Nothing else can, since the log refuses DELETE
+- **Test data**: `remove-zz-test-data.sql` removes openings of ZZ members,
+  of ZZ guests and by ZZ logins too. Nothing else can, since the log refuses
+  DELETE. `clear-training-data.sql`, at go-live, clears every guest with
+  their contact, and any contact a linked guest brought to a member
 
 ## Safeguarding form (`/members/safeguarding`)
 

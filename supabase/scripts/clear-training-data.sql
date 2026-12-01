@@ -1,4 +1,7 @@
 -- Clear every training session, sign-in, guest and ledger row before go-live.
+-- Since 0040 that includes every guest's contact, the contacts that came to a
+-- member when a test guest was linked to them, and the date each link
+-- recorded on the member, since the nights it moved are cleared too.
 --
 -- Run once, in the Supabase SQL Editor, when the test nights are over and before
 -- the club relies on any of it. It keeps everything that is real: households,
@@ -22,10 +25,11 @@ BEGIN;
 
 CREATE TEMP TABLE cleared ON COMMIT DROP AS
 SELECT format(
-  'sessions %s, sign-ins %s, guests %s, ledger rows %s, households not at £0.00 %s',
+  'sessions %s, sign-ins %s, guests %s, contacts given as a guest %s, ledger rows %s, households not at £0.00 %s',
   (SELECT count(*) FROM public.training_sessions),
   (SELECT count(*) FROM public.attendance),
   (SELECT count(*) FROM public.guests),
+  (SELECT count(*) FROM public.emergency_contacts WHERE source = 'guest'),
   (SELECT count(*) FROM public.credit_transactions),
   (SELECT count(*) FROM public.principal_balances WHERE balance_pence <> 0)
 ) AS summary;
@@ -36,6 +40,9 @@ TRUNCATE public.attendance_aliases,
          public.training_sessions,
          public.guest_contacts,
          public.guests;
+
+DELETE FROM public.emergency_contacts WHERE source = 'guest';
+UPDATE public.members SET was_a_guest_until = NULL WHERE was_a_guest_until IS NOT NULL;
 
 DO $$
 DECLARE

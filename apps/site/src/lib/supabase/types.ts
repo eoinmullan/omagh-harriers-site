@@ -36,8 +36,7 @@ export type PrincipalUpdate = Partial<PrincipalInsert>;
 
 // Migration 0028. An email that signs into one household. One person's when
 // it names a member or an associate (0041); shared otherwise, and then it can
-// hold no access. `person_name` is what named an associate before 0041:
-// nothing reads or writes it, and a later migration drops it.
+// hold no access.
 export type LoginRow = {
   id: string;
   principal_id: string;
@@ -45,7 +44,6 @@ export type LoginRow = {
   auth_user_id: string | null;
   member_id: string | null;
   associate_id: string | null;
-  person_name: string | null;
   role: LoginRole;
   registers_runners: boolean;
   opens_emergency_contacts: boolean;

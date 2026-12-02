@@ -1434,7 +1434,7 @@ contacts, which a coach is given as a flag when they need it.
 - [x] The printed sheet says who's coaching, or has a line to write them in
 - [x] The ZZ and go-live scripts cover associates, coaches and session coaches
 - [x] `CLAUDE.md`
-- [ ] A later migration drops `logins.person_name` once this code is live (nothing reads or writes it now; the old middleware did), and the policy names `0041` truncated
+- [x] Migration `0042` drops `logins.person_name` now this code is live (the old middleware read it), and renames the three policies Postgres cut short in `0041` (2 Dec 2026)
 
 ## Phase summary
 

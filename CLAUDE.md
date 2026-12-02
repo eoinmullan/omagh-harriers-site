@@ -1511,8 +1511,8 @@ page, for a volunteer who shares a family email, or a second parent.
   with no login too, naming the account after the one chosen
   (`planHousehold`). Adding an associate is any admin's, since a name
   alone opens nothing; adding a login, which makes a sign-in, stays the
-  superuser's. Renaming an associate is on their page. `logins.person_name` is what named them
-  before `0041`: nothing reads or writes it, and a later migration drops it
+  superuser's. Renaming an associate is on their page. `logins.person_name`, which named
+  them before `0041`, was dropped in `0042` once that code was live
 - **A Klubfunder login is the member's own when the account is named after
   them.** Klubfunder names an account after whoever signed up with its email,
   so Pat Doyle's account, named Pat Doyle, has Pat's email, and the sync

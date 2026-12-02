@@ -473,7 +473,6 @@ export type Database = {
           is_active: boolean
           member_id: string | null
           opens_emergency_contacts: boolean
-          person_name: string | null
           principal_id: string
           registers_runners: boolean
           role: string
@@ -492,7 +491,6 @@ export type Database = {
           is_active?: boolean
           member_id?: string | null
           opens_emergency_contacts?: boolean
-          person_name?: string | null
           principal_id: string
           registers_runners?: boolean
           role?: string
@@ -510,7 +508,6 @@ export type Database = {
           is_active?: boolean
           member_id?: string | null
           opens_emergency_contacts?: boolean
-          person_name?: string | null
           principal_id?: string
           registers_runners?: boolean
           role?: string

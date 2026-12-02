@@ -288,7 +288,7 @@ const history = recentAttendance(
       <Pill tone={standingPill.tone}>{standingPill.label}</Pill>
       {!member.is_active && <Pill tone="gray">Inactive</Pill>}
       {member.trains_free && <Pill tone="amber">Trains free</Pill>}
-      {coach?.is_active && <Pill tone="green">Coach</Pill>}
+      {coach?.is_active && <Pill tone="teal">Coach</Pill>}
       {ownLogin?.is_active && <AccessPills holds={holdsOf(ownLogin)} viewer={actingLogin.role} />}
     </Fragment>
     {principal && (
@@ -338,7 +338,7 @@ const history = recentAttendance(
         <button slot="action" type="button" data-open-dialog="free-training" class="btn-link text-sm">Change</button>
       </SummaryRow>
       <SummaryRow label="Coach">
-        {coach?.is_active ? 'Coaches' : <span class="text-gray-400">Doesn’t coach</span>}
+        {coach?.is_active ? 'Yes' : <span class="text-gray-400">No</span>}
         <button slot="action" type="button" data-open-dialog="coach" class="btn-link text-sm">Change</button>
       </SummaryRow>
       <SummaryRow label="Emergency contact">

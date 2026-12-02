@@ -161,7 +161,7 @@ const DIALOG_ACTIONS = ['add_login', 'rename', 'set_coach', 'set_registration', 
     <Fragment slot="pills">
       <Pill tone="gray">Associate</Pill>
       {!associate.is_active && <Pill tone="gray">Off the list</Pill>}
-      {coach?.is_active && <Pill tone="green">Coach</Pill>}
+      {coach?.is_active && <Pill tone="teal">Coach</Pill>}
       {login?.is_active && <AccessPills holds={holdsOf(login)} viewer={actingLogin.role} />}
     </Fragment>
     {login && signsInForAFamily && household ? (
@@ -181,7 +181,7 @@ const DIALOG_ACTIONS = ['add_login', 'rename', 'set_coach', 'set_registration', 
         <button slot="action" type="button" data-open-dialog="rename" class="btn-link text-sm">Change</button>
       </SummaryRow>
       <SummaryRow label="Coach">
-        {coach?.is_active ? 'Coaches' : <span class="text-gray-400">Doesn’t coach</span>}
+        {coach?.is_active ? 'Yes' : <span class="text-gray-400">No</span>}
         <button slot="action" type="button" data-open-dialog="coach" class="btn-link text-sm">Change</button>
       </SummaryRow>
       <SummaryRow label="Signs in">

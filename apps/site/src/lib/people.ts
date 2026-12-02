@@ -81,14 +81,16 @@ export function planHousehold(request: {
     };
   }
 
-  const name = planDisplayName(request.displayName);
-  if ('problem' in name) return name;
+  const name = request.displayName.trim();
+  if (!name) {
+    return { problem: request.associatesFree?.length ? 'Enter their name, or choose who it’s for.' : 'Enter their name.' };
+  }
 
   return {
     rows: {
-      household: { display_name: name.displayName, source: 'manual' },
+      household: { display_name: name, source: 'manual' },
       login: { email, source: 'manual' },
-      associate: { name: name.displayName },
+      associate: { name },
     },
   };
 }

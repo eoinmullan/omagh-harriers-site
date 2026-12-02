@@ -133,9 +133,15 @@ describe('planHousehold', () => {
     );
   });
 
-  it('needs a display name', () => {
-    expect(problemOf(planHousehold({ email: 'mary@example.com', displayName: '  ' }))).toBe(
-      'Display name is required.',
+  it('needs their name', () => {
+    expect(problemOf(planHousehold({ email: 'mary@example.com', displayName: '  ' }))).toBe('Enter their name.');
+  });
+
+  it('needs their name, or an associate on file, when there are some to choose', () => {
+    const associatesFree = [{ id: 'a-mark', name: 'Mark McConnell' }];
+
+    expect(problemOf(planHousehold({ email: 'mary@example.com', displayName: '', associatesFree }))).toBe(
+      'Enter their name, or choose who it’s for.',
     );
   });
 

@@ -358,7 +358,7 @@ function tagsOf(m: { id: string; date_of_birth: string; is_active: boolean }): s
               <span class="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
                 <a href={`/admin/members/${m.id}`} class="row-link">{m.first_name} {m.surname}</a>
                 {m.trains_free && <Pill tone="amber">Trains free</Pill>}
-                {coaching.has(m.id) && <Pill tone="green">Coach</Pill>}
+                {coaching.has(m.id) && <Pill tone="teal">Coach</Pill>}
                 {loginByMember.get(m.id) && <AccessPills holds={holdsOf(loginByMember.get(m.id)!)} viewer={actingLogin.role} />}
               </span>
             </td>
@@ -396,7 +396,7 @@ function tagsOf(m: { id: string; date_of_birth: string; is_active: boolean }): s
             <td class="cell-primary">
               <span class="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
                 <a href={`/admin/associates/${person.associateId}`} class="row-link">{person.name}</a>
-                {coaching.has(person.associateId) && <Pill tone="green">Coach</Pill>}
+                {coaching.has(person.associateId) && <Pill tone="teal">Coach</Pill>}
                 {person.holds && <AccessPills holds={person.holds} viewer={actingLogin.role} />}
               </span>
             </td>

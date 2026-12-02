@@ -27,10 +27,12 @@ BEGIN;
 
 CREATE TEMP TABLE cleared ON COMMIT DROP AS
 SELECT format(
-  'sessions %s, sign-ins %s, guests %s, contacts given as a guest %s, ledger rows %s, households not at £0.00 %s',
+  'sessions %s, sign-ins %s, session coaches %s, guests %s, guest contacts %s, contacts given as a guest %s, ledger rows %s, households not at £0.00 %s',
   (SELECT count(*) FROM public.training_sessions),
   (SELECT count(*) FROM public.attendance),
+  (SELECT count(*) FROM public.session_coaches),
   (SELECT count(*) FROM public.guests),
+  (SELECT count(*) FROM public.guest_contacts),
   (SELECT count(*) FROM public.emergency_contacts WHERE source = 'guest'),
   (SELECT count(*) FROM public.credit_transactions),
   (SELECT count(*) FROM public.principal_balances WHERE balance_pence <> 0)
@@ -50,9 +52,11 @@ UPDATE public.members SET was_a_guest_until = NULL WHERE was_a_guest_until IS NO
 DO $$
 DECLARE
   what_was_cleared text := (SELECT summary FROM cleared);
-  kept text := format('Kept: households %s, members %s, squads %s, squad places %s',
+  kept text := format('Kept: households %s, members %s, associates %s, coaches %s, squads %s, squad places %s',
     (SELECT count(*) FROM public.principals),
     (SELECT count(*) FROM public.members),
+    (SELECT count(*) FROM public.associates),
+    (SELECT count(*) FROM public.coaches),
     (SELECT count(*) FROM public.groups),
     (SELECT count(*) FROM public.member_groups));
 BEGIN

@@ -12,8 +12,8 @@ and on desktop with a ZZ superuser login, a ZZ coach who doesn't sign in, a
 ZZ guest under 18 and a ZZ session. All of it was removed afterwards. No real
 record was touched.
 
-**What was done** is under each finding. G1–G4 and G6–G9 were fixed on
-2 December, and G5 and G10 were decided against. Severity is how much it matters before
+**What was done** is under each finding. G1–G4, G6–G9 and most of G11 were
+fixed on 2 December, and G5 and G10 were decided against. Severity is how much it matters before
 go-live: **High** loses or misattributes data or opens something it
 shouldn't; **Medium** is a real problem somebody will meet; **Low** is polish,
 consistency or code quality.
@@ -261,6 +261,19 @@ being put back on.
   required." while the box is labelled "Their name"
 - The go-live script's dry-run summary doesn't count session coaches, though
   it clears them (`clear-training-data.sql:30`)
+
+**Done (2 December), except the filter label:**
+
+- The Coach row says *Yes* or *No*
+- The filter label is parked: the Members filters need rethinking as a
+  whole, on desktop and above all on a phone
+- The Coach pill is teal, a colour of its own (`Pill.astro`)
+- Past sessions on a phone name their coaches, as upcoming ones do
+- Add account's name box is required for somebody new, and not once an
+  associate is chosen. The error says "Enter their name", or "Enter their
+  name, or choose who it's for" when there are associates to choose
+- The go-live script counts session coaches and guest contacts in what it
+  clears, and associates and coaches in what it keeps
 
 ## G12. Rules living in the island, and small code quality points
 

@@ -242,7 +242,7 @@ function tagsOf(h: (typeof households)[number]): string {
         )}
         <div class="new-name">
           <label class="field-label" for="account-name">Their name</label>
-          <input id="account-name" type="text" name="display_name" required={associatesWithNoLogin.length === 0} class="field" />
+          <input id="account-name" type="text" name="display_name" required class="field" />
         </div>
       </div>
       <div>
@@ -287,6 +287,17 @@ function tagsOf(h: (typeof households)[number]): string {
   table?.addEventListener('list-filter', (event) => sortFor((event as CustomEvent<{ filter: string | null }>).detail.filter));
   // The shared script may have applied a ?filter= before this one ran.
   sortFor(document.querySelector<HTMLElement>('[data-list-for="accounts"][aria-pressed="true"]')?.dataset.listFilter ?? null);
+
+  // Add account: the name is needed only for somebody new. Choosing an
+  // associate on file hides the box, and a hidden required box would stop
+  // the form being sent.
+  const associateChoice = document.getElementById('account-associate') as HTMLSelectElement | null;
+  const newName = document.getElementById('account-name') as HTMLInputElement | null;
+  const requireNameForSomebodyNew = () => {
+    if (associateChoice && newName) newName.required = associateChoice.value === '';
+  };
+  associateChoice?.addEventListener('change', requireNameForSomebodyNew);
+  requireNameForSomebodyNew();
 </script>
 
 <style>

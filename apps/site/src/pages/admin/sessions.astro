@@ -399,7 +399,7 @@ const untilParam = pastRange.isRecent ? '' : `&until=${Astro.url.searchParams.ge
                         </a>
                       </td>
                       <td class="mobile-only cell-secondary">
-                        {formatClubNight(session.startsAt)} · {formatClubTime(session.startsAt)} · {session.heads.total} attended
+                        {formatClubNight(session.startsAt)} · {formatClubTime(session.startsAt)}{coachesLine(session.id)} · {session.heads.total} attended
                         {session.heads.guests > 0 && ` (${session.heads.guests} guest${session.heads.guests === 1 ? '' : 's'})`}
                       </td>
                       <td class="mobile-only cell-trailing">

@@ -1755,7 +1755,11 @@ Every admin tab is a **list page** and a **detail page**, built from
   everyone still at the club**: members, associates and recent guests.
   Somebody who has left is out of the list until searched for, when they
   show muted, or until Left the club is chosen (`revealedBy` in
-  `list-filter.ts`), and the subtitle counts only who's at the club.
+  `list-filter.ts`), and the subtitle counts only who's at the club. They
+  sit in a section of their own at the foot of the list, members and
+  associates together by surname, under a *Left the club* heading as
+  Associates and Guests have, so a search's matches among them come after
+  everybody at the club (`components/admin/members/`).
   Defaulting to Members instead was turned down: Role would then quietly
   leave out every associate who coaches or holds access. A long choice has a
   `short` name for its tile, a third of a phone wide. Overdrawn stays on

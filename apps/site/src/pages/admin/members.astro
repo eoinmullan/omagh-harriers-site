@@ -12,11 +12,13 @@ import { recentTrainingSince } from '../../lib/training/history';
 import PageHeader from '../../components/admin/PageHeader.astro';
 import Flash from '../../components/admin/Flash.astro';
 import MenuTile from '../../components/admin/MenuTile.astro';
+import MemberRow from '../../components/admin/members/MemberRow.astro';
+import AssociateRow from '../../components/admin/members/AssociateRow.astro';
+import { splitName } from '../../lib/training/names';
 import ListToolbar from '../../components/admin/ListToolbar.astro';
 import ResourceTable from '../../components/admin/ResourceTable.astro';
 import FormDialog from '../../components/admin/FormDialog.astro';
 import Pill from '../../components/admin/Pill.astro';
-import AccessPills from '../../components/admin/AccessPills.astro';
 import { holdsOf } from '../../lib/auth/roles';
 import { STATUS, WHO, associateTags, guestTags, isNewThisSeason, memberTags, roleMenu } from '../../lib/admin/member-filters';
 import { isShownContact } from '../../lib/emergency/copy';
@@ -279,6 +281,38 @@ const trainingSince = recentTrainingSince(now).toISOString();
 // Who's at the club, for the subtitle: those who've left are counted under Left the club.
 const currentAssociates = notMembers.filter((person) => person.isActive).length;
 
+const memberRow = (m: NonNullable<typeof members>[number]) => {
+  const login = loginByMember.get(m.id);
+  const standing = standingOfMember(m.id);
+  return {
+    member: m,
+    accountName: principalById.get(m.principal_id)?.display_name ?? null,
+    squads: squadNamesByMember.get(m.id) ?? [],
+    dateOfBirth: formatDob(m.date_of_birth),
+    age: ageOn(m.date_of_birth, today),
+    membership: { ...memberPill(standing), onPhone: standing.kind !== 'member' },
+    coaches: coaching.has(m.id),
+    holds: login ? holdsOf(login) : null,
+    viewer: actingLogin.role,
+    tags: tagsOf(m),
+  };
+};
+const associateRow = (person: (typeof notMembers)[number], underHeading: string) => ({
+  person,
+  coaches: coaching.has(person.associateId),
+  viewer: actingLogin.role,
+  tags: associateTags({ isActive: person.isActive, holds: person.holds, coaches: coaching.has(person.associateId) }).join(' '),
+  underHeading,
+});
+
+// Whoever has left, members and associates together by surname, at the
+// foot of the list: shown only once searched for or once Left the club is
+// chosen, so a search's matches among them come after everybody at the club.
+const whoHasLeft = [
+  ...(members ?? []).filter((m) => !m.is_active).map((m) => ({ surname: m.surname, firstName: m.first_name, member: m, person: undefined })),
+  ...notMembers.filter((person) => !person.isActive).map((person) => ({ ...splitName(person.name), member: undefined, person })),
+].sort((a, b) => a.surname.localeCompare(b.surname, 'en-GB') || a.firstName.localeCompare(b.firstName, 'en-GB'));
+
 // What each row is, for the Who, Role and Status menus (member-filters.ts).
 function tagsOf(m: { id: string; date_of_birth: string; is_active: boolean; trains_free: boolean }): string {
   const login = loginByMember.get(m.id);
@@ -331,75 +365,14 @@ function tagsOf(m: { id: string; date_of_birth: string; is_active: boolean; trai
       </tr>
     </thead>
     <tbody>
-      {members?.map((m) => {
-        const p = principalById.get(m.principal_id);
-        const squads = squadNamesByMember.get(m.id) ?? [];
-        return (
-          <tr
-            data-href={`/admin/members/${m.id}`}
-            data-search={`${m.first_name} ${m.surname} ${p?.display_name ?? ''} ${squads.join(' ')}`.toLowerCase()}
-            data-tags={tagsOf(m)}
-            class:list={[!m.is_active && 'is-muted']}
-            data-search-only={m.is_active ? undefined : ''}
-            data-revealed-by={m.is_active ? undefined : 'left'}
-          >
-            <td class="cell-primary">
-              <span class="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                <a href={`/admin/members/${m.id}`} class="row-link">{m.first_name} {m.surname}</a>
-                {m.trains_free && <Pill tone="amber">Trains free</Pill>}
-                {coaching.has(m.id) && <Pill tone="teal">Coach</Pill>}
-                {loginByMember.get(m.id) && <AccessPills holds={holdsOf(loginByMember.get(m.id)!)} viewer={actingLogin.role} />}
-              </span>
-            </td>
-            <td class="mobile-only cell-secondary">
-              Age {ageOn(m.date_of_birth, today)}{p && ` · ${p.display_name}`}{squads.length > 0 && ` · ${squads.join(', ')}`}
-            </td>
-            <td class="mobile-only cell-trailing">
-              {standingOfMember(m.id).kind !== 'member' && <Pill tone={memberPill(standingOfMember(m.id)).tone}>{memberPill(standingOfMember(m.id)).label}</Pill>}
-            </td>
-            <td class="text-gray-600 whitespace-nowrap">
-              {formatDob(m.date_of_birth)}
-              <span class="text-gray-400"> · {ageOn(m.date_of_birth, today)}</span>
-            </td>
-            <td class="text-gray-600">{p ? p.display_name : <span class="text-gray-400">—</span>}</td>
-            <td class="text-gray-600">{squads.length > 0 ? squads.join(', ') : <span class="text-gray-400">—</span>}</td>
-            <td><Pill tone={memberPill(standingOfMember(m.id)).tone}>{memberPill(standingOfMember(m.id)).label}</Pill></td>
-            <td class="row-chevron" aria-hidden="true"></td>
-          </tr>
-        );
-      })}
+      {active.map((m) => <MemberRow {...memberRow(m)} />)}
     </tbody>
-    {notMembers.length > 0 && (
+    {currentAssociates > 0 && (
       <tbody>
         <tr class="list-heading" data-heading-for="not-member">
           <th colspan="6" scope="colgroup">Associates</th>
         </tr>
-        {notMembers.map((person) => (
-          <tr
-            data-href={`/admin/associates/${person.associateId}`}
-            data-search={`${person.name} ${person.householdName ?? ''}`.toLowerCase()}
-            data-tags={associateTags({ isActive: person.isActive, holds: person.holds, coaches: coaching.has(person.associateId) }).join(' ')}
-            data-under-heading="not-member"
-            class:list={[!person.isActive && 'is-muted']}
-            data-search-only={person.isActive ? undefined : ''}
-            data-revealed-by={person.isActive ? undefined : 'left'}
-          >
-            <td class="cell-primary">
-              <span class="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                <a href={`/admin/associates/${person.associateId}`} class="row-link">{person.name}</a>
-                {coaching.has(person.associateId) && <Pill tone="teal">Coach</Pill>}
-                {person.holds && <AccessPills holds={person.holds} viewer={actingLogin.role} />}
-              </span>
-            </td>
-            <td class="mobile-only cell-secondary">{person.isActive ? 'Associate' : 'Associate · off the list'}{person.householdName && ` · ${person.householdName}`}{person.isActive && !person.holds && ' · doesn’t sign in'}</td>
-            <td class="mobile-only cell-trailing"></td>
-            <td class="text-gray-500">{person.isActive ? 'Associate' : 'Off the list'}</td>
-            <td class="text-gray-600">{person.householdName ?? <span class="text-gray-400">—</span>}</td>
-            <td class="text-gray-400">—</td>
-            <td></td>
-            <td class="row-chevron" aria-hidden="true"></td>
-          </tr>
-        ))}
+        {notMembers.filter((person) => person.isActive).map((person) => <AssociateRow {...associateRow(person, 'not-member')} />)}
       </tbody>
     )}
     {guestRows.length > 0 && (
@@ -434,6 +407,16 @@ function tagsOf(m: { id: string; date_of_birth: string; is_active: boolean; trai
             <td class="row-chevron" aria-hidden="true"></td>
           </tr>
         ))}
+      </tbody>
+    )}
+    {whoHasLeft.length > 0 && (
+      <tbody>
+        <tr class="list-heading" data-heading-for="left">
+          <th colspan="6" scope="colgroup">Left the club</th>
+        </tr>
+        {whoHasLeft.map((row) =>
+          row.member ? <MemberRow {...memberRow(row.member)} underHeading="left" /> : <AssociateRow {...associateRow(row.person!, 'left')} />,
+        )}
       </tbody>
     )}
   </ResourceTable>
@@ -504,8 +487,8 @@ function tagsOf(m: { id: string; date_of_birth: string; is_active: boolean; trai
 </AdminLayout>
 
 <script>
-  // The Associates and Guests headings go when the search or a filter has
-  // hidden everybody under them. They aren't rows the list counts.
+  // The Associates, Guests and Left the club headings go when the search or
+  // a filter has hidden everybody under them. They aren't rows the list counts.
   const table = document.getElementById('members');
   const followRows = () => {
     for (const heading of table?.querySelectorAll<HTMLElement>('tr[data-heading-for]') ?? []) {

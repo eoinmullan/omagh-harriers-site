@@ -1,0 +1,63 @@
+---
+import Pill from '../Pill.astro';
+import AccessPills from '../AccessPills.astro';
+import type { Holds } from '../../../lib/auth/roles';
+import type { LoginRole } from '../../../lib/supabase/types';
+
+// A member's row on Members: still at the club, or under Left the club, where
+// it's muted and listed only once searched for or once Left the club is
+// chosen (revealedBy in lib/admin/list-filter.ts).
+
+interface Props {
+  member: { id: string; first_name: string; surname: string; is_active: boolean; trains_free: boolean };
+  accountName: string | null;
+  squads: string[];
+  dateOfBirth: string;
+  age: number;
+  /** The membership pill, and whether it's worth showing on a phone (not for a member in good standing). */
+  membership: { label: string; tone: 'green' | 'amber' | 'gray'; onPhone: boolean };
+  coaches: boolean;
+  holds: Holds | null;
+  viewer: LoginRole;
+  tags: string;
+  /** The section heading this row sits under, when it isn't the members' own. */
+  underHeading?: string;
+}
+
+const { member, accountName, squads, dateOfBirth, age, membership, coaches, holds, viewer, tags, underHeading } = Astro.props;
+const href = `/admin/members/${member.id}`;
+const hasLeft = !member.is_active;
+---
+
+<tr
+  data-href={href}
+  data-search={`${member.first_name} ${member.surname} ${accountName ?? ''} ${squads.join(' ')}`.toLowerCase()}
+  data-tags={tags}
+  data-under-heading={underHeading}
+  class:list={[hasLeft && 'is-muted']}
+  data-search-only={hasLeft ? '' : undefined}
+  data-revealed-by={hasLeft ? 'left' : undefined}
+>
+  <td class="cell-primary">
+    <span class="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
+      <a href={href} class="row-link">{member.first_name} {member.surname}</a>
+      {member.trains_free && <Pill tone="amber">Trains free</Pill>}
+      {coaches && <Pill tone="teal">Coach</Pill>}
+      {holds && <AccessPills holds={holds} viewer={viewer} />}
+    </span>
+  </td>
+  <td class="mobile-only cell-secondary">
+    Age {age}{accountName && ` · ${accountName}`}{squads.length > 0 && ` · ${squads.join(', ')}`}
+  </td>
+  <td class="mobile-only cell-trailing">
+    {membership.onPhone && <Pill tone={membership.tone}>{membership.label}</Pill>}
+  </td>
+  <td class="text-gray-600 whitespace-nowrap">
+    {dateOfBirth}
+    <span class="text-gray-400"> · {age}</span>
+  </td>
+  <td class="text-gray-600">{accountName ?? <span class="text-gray-400">—</span>}</td>
+  <td class="text-gray-600">{squads.length > 0 ? squads.join(', ') : <span class="text-gray-400">—</span>}</td>
+  <td><Pill tone={membership.tone}>{membership.label}</Pill></td>
+  <td class="row-chevron" aria-hidden="true"></td>
+</tr>

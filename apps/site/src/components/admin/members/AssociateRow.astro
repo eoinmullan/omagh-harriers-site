@@ -1,0 +1,49 @@
+---
+import Pill from '../Pill.astro';
+import AccessPills from '../AccessPills.astro';
+import type { NotAMember } from '../../../lib/auth/not-members';
+import type { LoginRole } from '../../../lib/supabase/types';
+
+// An associate's row on Members: under Associates, or, once taken off the
+// list, under Left the club, muted and listed only once searched for or once
+// Left the club is chosen.
+
+interface Props {
+  person: NotAMember;
+  coaches: boolean;
+  viewer: LoginRole;
+  tags: string;
+  underHeading: string;
+}
+
+const { person, coaches, viewer, tags, underHeading } = Astro.props;
+const href = `/admin/associates/${person.associateId}`;
+const hasLeft = !person.isActive;
+---
+
+<tr
+  data-href={href}
+  data-search={`${person.name} ${person.householdName ?? ''}`.toLowerCase()}
+  data-tags={tags}
+  data-under-heading={underHeading}
+  class:list={[hasLeft && 'is-muted']}
+  data-search-only={hasLeft ? '' : undefined}
+  data-revealed-by={hasLeft ? 'left' : undefined}
+>
+  <td class="cell-primary">
+    <span class="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
+      <a href={href} class="row-link">{person.name}</a>
+      {coaches && <Pill tone="teal">Coach</Pill>}
+      {person.holds && <AccessPills holds={person.holds} viewer={viewer} />}
+    </span>
+  </td>
+  <td class="mobile-only cell-secondary">
+    {hasLeft ? 'Associate · off the list' : 'Associate'}{person.householdName && ` · ${person.householdName}`}{!hasLeft && !person.holds && ' · doesn’t sign in'}
+  </td>
+  <td class="mobile-only cell-trailing"></td>
+  <td class="text-gray-500">{hasLeft ? 'Off the list' : 'Associate'}</td>
+  <td class="text-gray-600">{person.householdName ?? <span class="text-gray-400">—</span>}</td>
+  <td class="text-gray-400">—</td>
+  <td></td>
+  <td class="row-chevron" aria-hidden="true"></td>
+</tr>

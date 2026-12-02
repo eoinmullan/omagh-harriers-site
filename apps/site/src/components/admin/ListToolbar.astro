@@ -28,12 +28,12 @@ const { list, placeholder, label } = Astro.props;
     <p data-list-count={list} aria-live="polite" class="hidden sm:block text-xs text-gray-500 ml-auto"></p>
   </div>
   <div data-list-active={list} hidden class="mt-2 flex items-center gap-2 text-sm">
-    <span class="text-gray-500">Showing</span>
-    <button type="button" data-list-clear={list} class="inline-flex items-center gap-1.5 rounded-full bg-gray-900 text-white pl-3 pr-2 min-h-8">
-      <span data-list-active-label></span>
-      <span aria-hidden="true" class="text-gray-400">✕</span>
-      <span class="sr-only">Clear this filter</span>
+    <span class="shrink-0 text-gray-500">Showing</span>
+    <button type="button" data-list-clear={list} class="inline-flex min-w-0 items-center gap-1.5 rounded-full bg-gray-900 text-white text-left pl-3 pr-2 py-1 min-h-8">
+      <span data-list-active-label class="min-w-0"></span>
+      <span aria-hidden="true" class="shrink-0 text-gray-400">✕</span>
+      <span class="sr-only">Clear the filters</span>
     </button>
-    <span data-list-count-phone class="text-xs text-gray-500 ml-auto"></span>
+    <span data-list-count-phone class="shrink-0 whitespace-nowrap text-xs text-gray-500 ml-auto sm:hidden"></span>
   </div>
 </div>

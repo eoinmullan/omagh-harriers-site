@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeShown, isShown, rowsInList } from './list-filter';
+import { choiceCounts, describeShown, isShown, rowsInList } from './list-filter';
 
 const ainePrice = { search: 'aine price aine@example.com', tags: ['overdrawn', 'role:registrar'] };
 
@@ -60,5 +60,22 @@ describe('search-only rows', () => {
 
     expect(rowsInList(rows, '')).toBe(1);
     expect(rowsInList(rows, 'd')).toBe(2);
+  });
+});
+
+describe('choiceCounts', () => {
+  const rows = [
+    { search: 'aoife', tags: ['member', 'junior', 'coach'] },
+    { search: 'pat', tags: ['member', 'adult', 'coach'] },
+    { search: 'sean', tags: ['member', 'adult'] },
+    { search: 'old guest', tags: ['guest', 'adult'], searchOnly: true },
+  ];
+
+  it('counts each choice with the other menus on', () => {
+    expect(choiceCounts(rows, ['coach'], [null, 'junior', 'adult'])).toEqual([2, 1, 1]);
+  });
+
+  it('counts only rows that are listed, leaving out search-only ones', () => {
+    expect(choiceCounts(rows, [], [null, 'adult', 'guest'])).toEqual([3, 2, 0]);
   });
 });

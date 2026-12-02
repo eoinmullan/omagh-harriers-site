@@ -114,13 +114,8 @@ const inNoSquad = membersInNoSquad({ activeMemberIds, memberships, runningGroupI
 
   <StatTiles columns={3}>
     <StatTile label="Active squads" value={running.length} />
-    <StatTile label="Members in a squad" value={inASquad.size} hint="active members" />
-    <StatTile
-      label="In no squad"
-      value={inNoSquad.size}
-      hint="active members, shown in Members"
-      href="/admin/members?filter=no-squad"
-    />
+    <StatTile label="Members in a squad" value={inASquad.size} hint="active members, shown in Members" href="/admin/members?filter=in-squad" />
+    <StatTile label="In no squad" value={inNoSquad.size} hint="active members" />
   </StatTiles>
 
   {retired.length > 0 && (

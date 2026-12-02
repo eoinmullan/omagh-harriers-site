@@ -986,8 +986,8 @@ overwrite, was dropped in `0034`.
   refunds it
 - **The registrar app marks a member in grace with Due**, beside the name,
   as it marks a child with no safeguarding form
-- **Admin shows standing, not status**: a Membership column and a "2027 not
-  yet paid" tile on Members, the seasons on a member's page, where the
+- **Admin shows standing, not status**: a Membership column and Renewal
+  due and Lapsed under Members' Status menu, the seasons on a member's page, where the
   superuser records one by hand or takes away one recorded by hand. One from
   Klubfunder stays. Adding a member by hand records no season unless one is
   chosen
@@ -1404,7 +1404,7 @@ writes in `lib/training/coach-page.ts`.
 - **A coach is a member or an associate marked as one** (`coaches`, one row
   each), by any admin, on their page: a Coach pill, a Coach row with Change,
   and *Sessions coached*. Taking it away clears `is_active`, so the sessions
-  they coached keep their name. Members has a *Coaches* filter. Being a coach
+  they coached keep their name. Members' Role menu has *Coach*. Being a coach
   opens nothing: Registration and Emergency contacts are flags of their own
 - **A member who leaves stops being offered as a coach**, without the sync
   touching coaching: every list of coaches leaves out a coach whose member
@@ -1736,6 +1736,25 @@ Every admin tab is a **list page** and a **detail page**, built from
   `data-href` and open anywhere on click; the name cell holds the real link.
   Searchable rows carry `data-search` and `data-tags`; `?filter=<tag>` starts
   a list filtered. **Nothing is edited on a list page.**
+- **Members filters with three menu tiles** (2 December 2026), `MenuTile`:
+  **Who** (Members, Juniors, Adults, Associates, Guests, Left the club),
+  **Role** (Any role, Coach, Registration, Emergency contacts, Admin, which
+  includes superusers, Superuser for a superuser, Trains free) and
+  **Status** (Renewal due, Lapsed, No safeguarding form, No emergency
+  contact, In a squad, Trained lately, New this season). Each tile opens a
+  sheet on a phone, a menu dropping from the tile wider
+  (`components/admin/open-menu.ts`), listing every choice with how many rows
+  it would show given the other two (`choiceCounts` in
+  `lib/admin/list-filter.ts`). One choice per menu, applied on tap, and the
+  three narrow the list together. Ticking several was turned down: it
+  suggests OR, while every useful pairing is an AND, and stepping through
+  one status after another covers most of it. Status lists only the half of
+  each fact worth finding (who's in a squad, not who isn't). The menus and
+  each row's tags are `lib/admin/member-filters.ts`; somebody who has left
+  carries only `left`, so no other choice turns them up. A long choice has a
+  `short` name for its tile, a third of a phone wide. Overdrawn stays on
+  Accounts. The six tiles and the "What they can open" dropdown went with
+  this, so no filter is hidden on a phone any more
 - **Detail page**: `RecordHeader` (pills, key `Figure`s), a Details
   `SummaryList` whose rows each have their own Change, related lists as
   `ResourceTable`s inside `Section`s, and `DangerZone` at the bottom for

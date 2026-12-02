@@ -42,3 +42,15 @@ export function rowsInList(rows: readonly ListRow[], term: string): number {
 export function describeShown(shown: number, total: number): string {
   return shown === total ? '' : `${shown} of ${total} shown`;
 }
+
+/**
+ * How many rows each choice in one filter menu would show, with the other
+ * menus' choices on and nothing searched: the counts beside the options. A
+ * null choice is the menu's "Everyone" or "Any". Counting as the list shows
+ * means a search-only row isn't counted, as it isn't listed.
+ */
+export function choiceCounts(rows: readonly ListRow[], otherTags: readonly string[], choices: readonly (string | null)[]): number[] {
+  return choices.map(
+    (choice) => rows.filter((row) => isShown(row, { term: '', tags: choice ? [...otherTags, choice] : [...otherTags] })).length,
+  );
+}

@@ -8,18 +8,18 @@ import { newFormId, submittedFormId } from '../../lib/http/form-id';
 import { orThrow } from '../../lib/supabase/or-throw';
 import { whoIsSignedIn } from '../../lib/auth/signed-in';
 import { everyRow } from '../../lib/supabase/every-row';
-import { membersInNoSquad } from '../../lib/training/groups';
-import { RECENT_TRAINING_DAYS, recentTrainingSince } from '../../lib/training/history';
+import { recentTrainingSince } from '../../lib/training/history';
 import PageHeader from '../../components/admin/PageHeader.astro';
 import Flash from '../../components/admin/Flash.astro';
-import StatTiles from '../../components/admin/StatTiles.astro';
-import StatTile from '../../components/admin/StatTile.astro';
+import MenuTile from '../../components/admin/MenuTile.astro';
 import ListToolbar from '../../components/admin/ListToolbar.astro';
 import ResourceTable from '../../components/admin/ResourceTable.astro';
 import FormDialog from '../../components/admin/FormDialog.astro';
 import Pill from '../../components/admin/Pill.astro';
 import AccessPills from '../../components/admin/AccessPills.astro';
-import { accessOf, holdsOf } from '../../lib/auth/roles';
+import { holdsOf } from '../../lib/auth/roles';
+import { STATUS, WHO, associateTags, guestTags, isNewThisSeason, memberTags, roleMenu } from '../../lib/admin/member-filters';
+import { isShownContact } from '../../lib/emergency/copy';
 import { peopleWhoAreNotMembers } from '../../lib/auth/not-members';
 import { childrenWithNoForm } from '../../lib/safeguarding/forms';
 import { seasonsNow } from '../../lib/safeguarding/seasons-now';
@@ -240,44 +240,59 @@ const recentAttendance = recentSessionIds.length
 const trainedRecently = new Set(recentAttendance.map((row) => row.member_id!));
 
 const active = (members ?? []).filter((m) => m.is_active);
-const activeIds = new Set(active.map((m) => m.id));
-const inNoSquad = membersInNoSquad({
-  activeMemberIds: activeIds,
-  memberships: membershipRows.map((row) => ({ memberId: row.member_id, groupId: row.group_id })),
-  runningGroupIds,
-});
-const juniors = active.filter((m) => isJunior(m.date_of_birth, today));
 
 // Membership by season (Phase 13).
 const standings = await standingsOf(adminClient, 'everybody', now);
 const standingOfMember = (id: string) => standings.get(id) ?? NEVER_A_MEMBER;
 const onSale = seasonOnSale();
-const unpaid = active.filter((m) => standingOfMember(m.id).kind !== 'member');
-const recentlyActive = active.filter((m) => trainedRecently.has(m.id));
 
-const safeguardingForms = await everyRow((from, to) =>
-  adminClient.from('safeguarding_forms').select('member_id, questions_version, season, updated_at').order('member_id').range(from, to),
-);
+// What the Status menu needs beyond the standings: forms, contacts, and each
+// member's seasons, to tell who's new.
+const [safeguardingForms, memberContacts, guestContacts, seasonRows, formSeasons] = await Promise.all([
+  everyRow((from, to) =>
+    adminClient.from('safeguarding_forms').select('member_id, questions_version, season, updated_at').order('member_id').range(from, to),
+  ),
+  everyRow((from, to) =>
+    adminClient
+      .from('emergency_contacts')
+      .select('member_id, source, questions_version')
+      .order('member_id')
+      .order('source')
+      .order('position')
+      .range(from, to),
+  ),
+  everyRow((from, to) => adminClient.from('guest_contacts').select('guest_id').order('guest_id').range(from, to)),
+  everyRow((from, to) => adminClient.from('memberships').select('member_id, season').order('member_id').order('season').range(from, to)),
+  seasonsNow(adminClient, now),
+]);
 const withNoForm = new Set(
-  childrenWithNoForm(active, new Map(safeguardingForms.map((form) => [form.member_id, form])), await seasonsNow(adminClient, now)).map((m) => m.id),
+  childrenWithNoForm(active, new Map(safeguardingForms.map((form) => [form.member_id, form])), formSeasons).map((m) => m.id),
 );
+// A contact counts as Emergency contacts would show it (isShownContact).
+const withAContact = new Set(
+  memberContacts.filter((contact) => isShownContact({ source: contact.source as 'form' | 'klubfunder' | 'guest', questions_version: contact.questions_version })).map((contact) => contact.member_id),
+);
+const guestsWithAContact = new Set(guestContacts.map((contact) => contact.guest_id));
+const seasonsOf = new Map<string, number[]>();
+for (const row of seasonRows) seasonsOf.set(row.member_id, [...(seasonsOf.get(row.member_id) ?? []), row.season]);
+const trainingSince = recentTrainingSince(now).toISOString();
 
-// Only active members carry tags, so a filter never turns up somebody who has
-// left the club, and each figure counts exactly what its filter shows.
-function tagsOf(m: { id: string; date_of_birth: string; is_active: boolean }): string {
-  if (!m.is_active) return '';
+// What each row is, for the Who, Role and Status menus (member-filters.ts).
+function tagsOf(m: { id: string; date_of_birth: string; is_active: boolean; trains_free: boolean }): string {
   const login = loginByMember.get(m.id);
-  return [
-    isJunior(m.date_of_birth, today) ? 'junior' : 'adult',
-    inNoSquad.has(m.id) && 'no-squad',
-    trainedRecently.has(m.id) && 'trained-recently',
-    withNoForm.has(m.id) && 'no-safeguarding-form',
-    standingOfMember(m.id).kind !== 'member' && 'unpaid',
-    coaching.has(m.id) && 'coach',
-    ...(login ? accessOf(holdsOf(login)) : []),
-  ]
-    .filter(Boolean)
-    .join(' ');
+  return memberTags({
+    isActive: m.is_active,
+    isJunior: isJunior(m.date_of_birth, today),
+    standing: standingOfMember(m.id),
+    holds: login ? holdsOf(login) : null,
+    coaches: coaching.has(m.id),
+    trainsFree: m.trains_free,
+    inSquad: squadNamesByMember.has(m.id),
+    trainedRecently: trainedRecently.has(m.id),
+    needsAForm: withNoForm.has(m.id),
+    hasEmergencyContact: withAContact.has(m.id),
+    newThisSeason: isNewThisSeason(seasonsOf.get(m.id) ?? [], onSale),
+  }).join(' ');
 }
 ---
 
@@ -292,45 +307,15 @@ function tagsOf(m: { id: string; date_of_birth: string; is_active: boolean }): s
 
   <Flash success={success} />
 
-  <!-- The first tile shows the whole list again; each of the others narrows it. -->
-  <StatTiles columns={6}>
-    <StatTile label="Active members" value={active.length} hint={`show everyone · ${(members?.length ?? 0) - active.length} inactive`} reset list="members" />
-    <StatTile
-      label={`${onSale} not yet paid`}
-      value={unpaid.length}
-      hint={`of ${active.length} active`}
-      filter="unpaid"
-      list="members"
-    />
-    <StatTile label="Juniors" value={juniors.length} hint={`under 18, of ${active.length} active`} filter="junior" list="members" onPhone={false} />
-    <StatTile label="In no squad" value={inNoSquad.size} hint="no registrar expects them" filter="no-squad" list="members" onPhone={false} />
-    <StatTile
-      label="Trained recently"
-      value={recentlyActive.length}
-      hint={`signed in, last ${RECENT_TRAINING_DAYS / 7} weeks`}
-      filter="trained-recently"
-      list="members"
-      onPhone={false}
-    />
-    <StatTile
-      label="No safeguarding form"
-      value={withNoForm.size}
-      hint={`of ${juniors.length} juniors`}
-      filter="no-safeguarding-form"
-      list="members"
-    />
-  </StatTiles>
+  <!-- Three menus that narrow the list together: who somebody is, what
+       they've been given, and how things stand (member-filters.ts). -->
+  <div class="grid grid-cols-3 gap-2 sm:gap-3 mb-4 sm:mb-6">
+    <MenuTile list="members" menu={WHO} />
+    <MenuTile list="members" menu={roleMenu(isSuperuser)} />
+    <MenuTile list="members" menu={STATUS} />
+  </div>
 
-  <ListToolbar list="members" placeholder="Search by name or account…" label="Search members by name, account or email">
-    <label for="members-access" class="sr-only">What they can open</label>
-    <select id="members-access" data-list-select="members" class="field sm:w-auto">
-      <option value="">Anybody</option>
-      <option value="registrar">Registration</option>
-      <option value="emergency">Emergency contacts</option>
-      <option value="admin">Admins</option>
-      <option value="coach">Coaches</option>
-    </select>
-  </ListToolbar>
+  <ListToolbar list="members" placeholder="Search by name or account…" label="Search members by name, account or email" />
 
   <ResourceTable id="members" noMatches="No members match.">
     <thead>
@@ -389,7 +374,7 @@ function tagsOf(m: { id: string; date_of_birth: string; is_active: boolean }): s
           <tr
             data-href={`/admin/associates/${person.associateId}`}
             data-search={`${person.name} ${person.householdName ?? ''}`.toLowerCase()}
-            data-tags={person.isActive ? ['not-member', coaching.has(person.associateId) && 'coach', ...(person.holds ? accessOf(person.holds) : [])].filter(Boolean).join(' ') : 'not-member'}
+            data-tags={associateTags({ isActive: person.isActive, holds: person.holds, coaches: coaching.has(person.associateId) }).join(' ')}
             data-under-heading="not-member"
             class:list={[!person.isActive && 'is-muted']}
           >
@@ -420,7 +405,11 @@ function tagsOf(m: { id: string; date_of_birth: string; is_active: boolean }): s
           <tr
             data-href={`/admin/guests/${guest.id}`}
             data-search={`${guest.first_name} ${guest.surname} guest`.toLowerCase()}
-            data-tags="guest"
+            data-tags={guestTags({
+              under18: guest.under_18,
+              hasEmergencyContact: guestsWithAContact.has(guest.id),
+              trainedRecently: guest.lastSeen !== null && guest.lastSeen >= trainingSince,
+            }).join(' ')}
             data-under-heading="guest"
             data-search-only={guest.listed ? undefined : ''}
           >

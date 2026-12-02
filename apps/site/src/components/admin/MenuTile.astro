@@ -1,0 +1,66 @@
+---
+import type { FilterMenu } from '../../lib/admin/member-filters';
+
+// A filter tile that opens a menu (2 December 2026): the tile says what it's
+// set to, and tapping it lists every choice with how many rows each would
+// show. One choice at a time, applied on tap, and each menu narrows the list
+// with the others. Behaviour is the admin area's shared list script, in
+// AdminLayout; the counts are choiceCounts in lib/admin/list-filter.ts.
+
+interface Props {
+  /** The id of the table it filters. */
+  list: string;
+  menu: FilterMenu;
+}
+
+const { list, menu } = Astro.props;
+const sheetId = `${list}-${menu.group}-menu`;
+const choices = [{ tag: '', label: menu.anyLabel }, ...menu.options];
+---
+
+<div class="min-w-0">
+  <button
+    type="button"
+    data-list-menu={list}
+    data-menu-group={menu.group}
+    data-menu-sheet={sheetId}
+    data-any-label={menu.anyLabel}
+    aria-haspopup="dialog"
+    aria-pressed="false"
+    class="block w-full h-full min-w-0 min-h-14 text-left bg-white border border-gray-200 rounded-lg px-3 py-2.5 sm:px-4 sm:py-3 shadow-[inset_0_3px_0_var(--color-amber)] hover:border-gray-400 active:bg-gray-50 transition-colors aria-pressed:border-gray-900 aria-pressed:ring-1 aria-pressed:ring-gray-900"
+  >
+    <span class="block text-xs leading-tight font-medium text-gray-500">{menu.label}<span aria-hidden="true" class="ml-1">▾</span></span>
+    <span data-menu-choice class="block text-sm sm:text-lg leading-snug font-bold mt-0.5 line-clamp-2">{menu.anyLabel}</span>
+  </button>
+
+  <dialog
+    id={sheetId}
+    aria-label={menu.label}
+    class="sheet bg-white m-auto w-[calc(100%-2rem)] max-w-sm sm:w-72 rounded-lg p-0 shadow-xl backdrop:bg-black/40 sm:backdrop:bg-transparent text-gray-900"
+  >
+    <p class="px-5 pt-3 pb-1 text-sm font-medium text-gray-500 sm:hidden">{menu.label}</p>
+    <ul class="px-2 py-2">
+      {choices.map((choice) => (
+        <li>
+          <button
+            type="button"
+            data-menu-option={choice.tag}
+            data-option-label={choice.label}
+            data-option-short={'short' in choice ? choice.short : undefined}
+            aria-current="false"
+            class="group flex w-full items-center justify-between gap-3 min-h-12 sm:min-h-11 px-3 rounded-md text-left text-base hover:bg-gray-50 active:bg-gray-100 aria-[current=true]:font-semibold"
+          >
+            <span class="min-w-0 truncate">{choice.label}</span>
+            <span class="flex shrink-0 items-center gap-2">
+              <span data-option-count class="tabular-nums text-sm text-gray-500"></span>
+              <span aria-hidden="true" class="w-4 text-gray-900 invisible group-aria-[current=true]:visible">✓</span>
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
+    <div class="px-5 pb-4 sm:hidden">
+      <button type="button" data-close-dialog class="btn btn-secondary w-full">Close</button>
+    </div>
+  </dialog>
+</div>

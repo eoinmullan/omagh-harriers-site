@@ -171,7 +171,8 @@ const icons: Record<string, string> = {
 <script>
   // Behaviour every admin page shares, so a list row, a dialog or a filter
   // tile works the same on every tab. See components/admin/.
-  import { describeShown, isShown, rowsInList } from '../lib/admin/list-filter';
+  import { choiceCounts, describeShown, isShown, rowsInList } from '../lib/admin/list-filter';
+  import { openMenu } from '../components/admin/open-menu';
 
   // A row with data-href opens its item when clicked anywhere, except on
   // something of its own to click, or when text is being selected to copy.
@@ -213,9 +214,10 @@ const icons: Record<string, string> = {
   // Lists: a search box (data-list-search), filter tiles (data-list-filter)
   // and filter selects (data-list-select) narrow the rows of one table
   // together, and a reset tile (data-list-reset) puts the whole list back. Tiles for a list are one at a time: pressing another moves the
-  // filter, pressing the same one again clears it. ?filter=<tag> in the URL
-  // starts with that filter on, so another page can link to "who's in no
-  // squad".
+  // filter, pressing the same one again clears it. Menu tiles
+  // (data-list-menu, MenuTile.astro) hold a choice each, from a sheet that
+  // counts every choice against the others. ?filter=<tag> in the URL starts
+  // with that filter on, so another page can link to "who's in a squad".
   for (const table of document.querySelectorAll<HTMLTableElement>('table[id]')) {
     const id = table.id;
     const rows = [...table.querySelectorAll<HTMLTableRowElement>('tr[data-search]')];
@@ -240,10 +242,44 @@ const icons: Record<string, string> = {
 
     let tileFilter: string | null = null;
 
+    const menus = [...document.querySelectorAll<HTMLButtonElement>(`[data-list-menu="${id}"]`)].map((tile) => {
+      const sheet = document.getElementById(tile.dataset.menuSheet ?? '') as HTMLDialogElement;
+      const options = [...sheet.querySelectorAll<HTMLButtonElement>('[data-menu-option]')];
+      return { tile, sheet, options, choice: null as string | null };
+    });
+    const menuLabel = (menu: (typeof menus)[number]) =>
+      menu.options.find((option) => option.dataset.menuOption === menu.choice)?.dataset.optionLabel;
+
+    const filterTags = (leaveOut?: (typeof menus)[number]) =>
+      [tileFilter, ...selects.map((select) => select.value), ...menus.filter((menu) => menu !== leaveOut).map((menu) => menu.choice)].filter(
+        (tag): tag is string => Boolean(tag),
+      );
+
+    const showMenus = () => {
+      for (const menu of menus) {
+        const chosen = menu.options.find((option) => option.dataset.menuOption === menu.choice);
+        menu.tile.setAttribute('aria-pressed', String(menu.choice !== null));
+        const shown = menu.tile.querySelector('[data-menu-choice]');
+        if (shown) shown.textContent = chosen?.dataset.optionShort ?? chosen?.dataset.optionLabel ?? menu.tile.dataset.anyLabel ?? '';
+        if (shown && chosen?.dataset.optionShort) shown.setAttribute('title', chosen.dataset.optionLabel ?? '');
+        else shown?.removeAttribute('title');
+        const counts = choiceCounts(
+          parsed,
+          filterTags(menu),
+          menu.options.map((option) => option.dataset.menuOption || null),
+        );
+        menu.options.forEach((option, index) => {
+          option.setAttribute('aria-current', String((option.dataset.menuOption || null) === menu.choice));
+          const count = option.querySelector('[data-option-count]');
+          if (count) count.textContent = String(counts[index]);
+        });
+      }
+    };
+
     const apply = () => {
       const filters = {
         term: search?.value ?? '',
-        tags: [tileFilter, ...selects.map((select) => select.value)].filter((tag): tag is string => Boolean(tag)),
+        tags: filterTags(),
       };
       let shown = 0;
       const total = rowsInList(parsed, filters.term);
@@ -260,7 +296,9 @@ const icons: Record<string, string> = {
       const on = [
         tiles.find((tile) => tile.dataset.listFilter === tileFilter)?.dataset.listLabel,
         ...selects.filter((select) => select.value).map((select) => select.selectedOptions[0]?.textContent),
+        ...menus.map(menuLabel),
       ].filter(Boolean);
+      showMenus();
       if (active) active.hidden = on.length === 0;
       if (activeLabel) activeLabel.textContent = on.join(' · ');
       if (phoneCount) phoneCount.textContent = describeShown(shown, total);
@@ -273,8 +311,22 @@ const icons: Record<string, string> = {
     clear?.addEventListener('click', () => {
       tileFilter = null;
       for (const select of selects) select.value = '';
+      for (const menu of menus) menu.choice = null;
       apply();
     });
+
+    for (const menu of menus) {
+      menu.tile.addEventListener('click', () => {
+        if (!menu.sheet.open) openMenu(menu.tile, menu.sheet);
+      });
+      for (const option of menu.options) {
+        option.addEventListener('click', () => {
+          menu.choice = option.dataset.menuOption || null;
+          menu.sheet.close();
+          apply();
+        });
+      }
+    }
 
     search?.addEventListener('input', apply);
     for (const select of selects) select.addEventListener('change', apply);
@@ -290,6 +342,7 @@ const icons: Record<string, string> = {
         tileFilter = null;
         if (search) search.value = '';
         for (const select of selects) select.value = '';
+        for (const menu of menus) menu.choice = null;
         apply();
       });
     }
@@ -298,6 +351,9 @@ const icons: Record<string, string> = {
     if (fromUrl && tiles.some((tile) => tile.dataset.listFilter === fromUrl)) tileFilter = fromUrl;
     for (const select of selects) {
       if (fromUrl && [...select.options].some((option) => option.value === fromUrl)) select.value = fromUrl;
+    }
+    for (const menu of menus) {
+      if (fromUrl && menu.options.some((option) => option.dataset.menuOption === fromUrl)) menu.choice = fromUrl;
     }
     apply();
   }

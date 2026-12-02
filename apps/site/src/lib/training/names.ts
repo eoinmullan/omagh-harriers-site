@@ -45,3 +45,13 @@ export function matchesName(name: SearchableName, term: string): boolean {
   const words = term.split(/\s+/).map(normaliseForSearch).filter(Boolean);
   return words.every((word) => first.includes(word) || surname.includes(word));
 }
+
+/**
+ * A one-line name as a first name and surname: the last word is the surname.
+ * An associate's name is one line, so this is how they sort and search beside
+ * members, who have both.
+ */
+export function splitName(name: string): SearchableName {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  return { firstName: words.slice(0, -1).join(' '), surname: words.at(-1) ?? '' };
+}

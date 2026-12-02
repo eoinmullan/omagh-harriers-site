@@ -93,12 +93,12 @@ if (Astro.request.method === 'POST') {
       else success = 'Name saved.';
     }
   } else if (action === 'set_coach') {
-    const plan = planCoach({ coach: field('coach'), name: 'They' });
+    const plan = planCoach({ coach: field('coach') });
     if ('problem' in plan) error = plan.problem;
     else {
       const failed = await setCoach(adminClient, { associate_id: id }, plan.isCoach);
       if (failed) error = failed;
-      else success = plan.isCoach ? 'They’re now a coach.' : 'They’re no longer a coach.';
+      else success = plan.success;
     }
   } else if (action === 'set_active') {
     const active = field('active') === 'yes';

@@ -100,22 +100,24 @@ if (Astro.request.method === 'POST') {
       .from('training_sessions')
       .upsert({ ...plan.insert, id }, { onConflict: 'id', ignoreDuplicates: true });
     // Coaches are optional here: they're usually recorded on the night (0041).
-    const insertError =
-      sessionError ??
-      (await saveSessionCoaches(
-        adminClient,
-        id,
-        sessionCoachChanges({
-          recorded: [],
-          chosen: formData.getAll('coach_id').map(String),
-          coaches: new Set((await loadCoachChoices(adminClient)).map((coach) => coach.id)),
-        }),
-        actingLogin.id,
-      ).then((message) => (message ? { message } : null)));
+    const coachError = sessionError
+      ? undefined
+      : await saveSessionCoaches(
+          adminClient,
+          id,
+          sessionCoachChanges({
+            recorded: [],
+            chosen: formData.getAll('coach_id').map(String),
+            coaches: new Set((await loadCoachChoices(adminClient)).map((coach) => coach.id)),
+          }),
+          actingLogin.id,
+        );
 
-    if (insertError) {
-      console.error('[admin/sessions] session insert failed:', insertError);
-      error = insertError.message;
+    if (sessionError) {
+      console.error('[admin/sessions] session insert failed:', sessionError);
+      error = sessionError.message;
+    } else if (coachError) {
+      error = `The session was created, but its coaches weren't saved: ${coachError}`;
     } else {
       const group = (await loadGroups()).find((candidate) => candidate.id === plan.insert.group_id);
       success = `${group?.name ?? 'Session'} created for ${formatClubDateTime(plan.insert.starts_at)}.`;

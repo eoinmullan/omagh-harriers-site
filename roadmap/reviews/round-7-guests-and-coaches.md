@@ -12,8 +12,9 @@ and on desktop with a ZZ superuser login, a ZZ coach who doesn't sign in, a
 ZZ guest under 18 and a ZZ session. All of it was removed afterwards. No real
 record was touched.
 
-**What was done** is under each finding. G1–G4, G6–G9 and most of G11 were
-fixed on 2 December, and G5 and G10 were decided against. Severity is how much it matters before
+**What was done** is under each finding. G1–G4, G6–G9 and G11–G13 were
+fixed on 2 December, except where noted; G5 and G10 were decided against, and
+G14 is being watched. Severity is how much it matters before
 go-live: **High** loses or misattributes data or opens something it
 shouldn't; **Medium** is a real problem somebody will meet; **Low** is polish,
 consistency or code quality.
@@ -302,6 +303,22 @@ being put back on.
   other tables a registrar reads grant named columns (0018's convention).
   Harmless today, since every column is fine to read
 
+**Done (2 December), all but the grant:**
+
+- The coach rules left the island for `coaches.ts`, with tests:
+  `toggleCoachTonight` (the optimistic toggle and the write to queue),
+  `tonightsCoachesFrom`, `everyCoachOnce` and `coachesNamed`
+- `planCoach` takes no name and its sentence is the one the pages show
+- `describeCoachChanges` names who coaches the session now: "Coached by
+  Pat Doyle and Mary Kelly." or "No coaches recorded for this session now."
+- `setCoach` inserts a typed row for a member or an associate
+- New session's insert error is two plain steps, and a session created whose
+  coaches failed says so rather than reporting the session's failure
+- `splitName` in `names.ts` is the one last-word-is-the-surname rule, for
+  `coachFrom` and `surnameFirst`
+- The grant on `coaches` stays whole-row: every column is fine for a
+  registrar to read, and a migration to name them would buy nothing
+
 ## G13. Test gaps
 
 **Low · tests**
@@ -316,6 +333,18 @@ being put back on.
   - deleting a new associate only when it was added
 - The CSS that shows and hides the associate choice in the account dialogs
   (`:has()`) is checked only by hand
+
+**Done (2 December), but for the CSS:**
+
+- The coach flow's rules are tested where they now live (G12)
+- `lib/testing/fake-admin-client.ts` stands in for the service-role
+  client, and `associate-login.test.ts` and `coach-page.test.ts` test what
+  each writes and what it undoes. **It found a leak**: when adding a new
+  associate failed, `addLogin` left behind the sign-in it had just made.
+  Now it deletes it, as it already did when the login failed
+- The `:has()` CSS stays checked by hand: there's no browser test harness,
+  and one wouldn't be worth it for two dialogs. It was checked at 375 × 812
+  and desktop on 1 December
 
 ## G14. One sign-in failed on a fresh dev server
 
@@ -332,6 +361,8 @@ worse than a redirect to `/signin`.
 
 **What to do:** nothing yet. If it recurs, have the callback treat "no
 session after verify" as a failed link rather than throwing.
+
+**Watching (2 December).** If it's seen again, do the above.
 
 ---
 

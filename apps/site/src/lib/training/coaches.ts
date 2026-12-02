@@ -1,4 +1,4 @@
-import { matchesName, type SearchableName } from './names';
+import { matchesName, splitName, type SearchableName } from './names';
 
 // Coaches (migration 0041): members and associates marked as coaching, and
 // who coached each session. The coaches sort among themselves who takes
@@ -44,8 +44,7 @@ export function coachesToChoose(rows: readonly CoachNamed[]): Coach[] {
  */
 export function coachFrom(row: CoachNamed): Coach {
   if (row.member) return { id: row.id, firstName: row.member.first_name, surname: row.member.surname };
-  const words = (row.associate?.name ?? '').trim().split(/\s+/);
-  return { id: row.id, firstName: words.slice(0, -1).join(' '), surname: words.at(-1) ?? '' };
+  return { id: row.id, ...splitName(row.associate?.name ?? '') };
 }
 
 export function fullName(coach: SearchableName): string {
@@ -54,6 +53,47 @@ export function fullName(coach: SearchableName): string {
 
 export function bySurname(a: SearchableName, b: SearchableName): number {
   return a.surname.localeCompare(b.surname, 'en-GB') || a.firstName.localeCompare(b.firstName, 'en-GB');
+}
+
+/** Tonight's coaches by id, and the names to show them by, from session_coaches rows. */
+export function tonightsCoachesFrom(rows: readonly { coach_id: string; coach: CoachNamed | null }[]): {
+  ids: string[];
+  named: Coach[];
+} {
+  return {
+    ids: rows.map((row) => row.coach_id),
+    named: rows.flatMap((row) => (row.coach ? [coachFrom(row.coach)] : [])),
+  };
+}
+
+/**
+ * Every coach once, those already known first. Tonight's coaches are added
+ * to every coach who can be chosen, so one who has since left still has a
+ * name on the night they coached.
+ */
+export function everyCoachOnce(known: readonly Coach[], more: readonly Coach[]): Coach[] {
+  const ids = new Set(known.map((coach) => coach.id));
+  return [...known, ...more.filter((coach) => !ids.has(coach.id))];
+}
+
+/** The coaches these ids name, in the same order, leaving out any not known. */
+export function coachesNamed(ids: readonly string[], coaches: readonly Coach[]): Coach[] {
+  const byId = new Map(coaches.map((coach) => [coach.id, coach]));
+  return ids.flatMap((id) => byId.get(id) ?? []);
+}
+
+/**
+ * A tap on a coach in the sheet: tonight's coaches as they now stand, and the
+ * write to queue. The line in the header changes at once, and the write
+ * queues like a tick.
+ */
+export function toggleCoachTonight(
+  tonight: readonly string[],
+  coachId: string,
+): { tonight: string[]; write: 'coach_add' | 'coach_remove' } {
+  return tonight.includes(coachId)
+    ? { tonight: tonight.filter((id) => id !== coachId), write: 'coach_remove' }
+    : { tonight: [...tonight, coachId], write: 'coach_add' };
 }
 
 /**
@@ -122,10 +162,10 @@ export function listCoaches(coaches: readonly SearchableName[]): string {
 
 export type CoachChoice = { isCoach: boolean; success: string } | { problem: string };
 
-/** An admin marking somebody as a coach, or no longer one. */
-export function planCoach(form: { coach: string; name: string }): CoachChoice {
-  if (form.coach === 'yes') return { isCoach: true, success: `${form.name} is a coach.` };
-  if (form.coach === 'no') return { isCoach: false, success: `${form.name} is no longer a coach.` };
+/** An admin marking somebody as a coach, or no longer one, on their page. */
+export function planCoach(form: { coach: string }): CoachChoice {
+  if (form.coach === 'yes') return { isCoach: true, success: 'They’re now a coach.' };
+  if (form.coach === 'no') return { isCoach: false, success: 'They’re no longer a coach.' };
   return { problem: 'Choose whether they coach.' };
 }
 
@@ -152,8 +192,19 @@ export function sessionCoachChanges(options: {
   };
 }
 
-/** What an admin is told once a session's coaches are saved. */
-export function describeCoachChanges(changes: CoachChanges): string {
+/**
+ * What an admin is told once a session's coaches are saved: who coaches it
+ * now, by name, as other confirmations name who they're about.
+ */
+export function describeCoachChanges(options: {
+  recorded: readonly Coach[];
+  changes: CoachChanges;
+  choices: readonly Coach[];
+}): string {
+  const { changes } = options;
   if (changes.add.length === 0 && changes.remove.length === 0) return 'No change to the coaches.';
-  return 'Coaches saved.';
+  const removed = new Set(changes.remove);
+  const nowIds = [...options.recorded.map((coach) => coach.id).filter((id) => !removed.has(id)), ...changes.add];
+  const now = coachesNamed(nowIds, everyCoachOnce(options.recorded, options.choices));
+  return now.length === 0 ? 'No coaches recorded for this session now.' : `Coached by ${listCoaches(now)}.`;
 }

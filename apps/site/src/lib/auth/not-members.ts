@@ -1,4 +1,5 @@
 import { holdsOf, type Holds } from './roles';
+import { splitName } from '../training/names';
 import type { LoginRole } from '../supabase/types';
 
 // People who aren't members (Phase 12): associates (0041), such as a parent
@@ -50,8 +51,9 @@ export function peopleWhoAreNotMembers(
     );
 }
 
-// Members are listed by surname, so the people after them are too.
+// Members are listed by surname, so the people after them are too, by the
+// same split a coach's name gets.
 function surnameFirst(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  return [parts.at(-1), ...parts.slice(0, -1)].join(' ');
+  const { firstName, surname } = splitName(name);
+  return [surname, firstName].filter(Boolean).join(' ');
 }

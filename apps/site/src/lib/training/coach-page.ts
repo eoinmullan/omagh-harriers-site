@@ -31,8 +31,9 @@ export async function setCoach(adminClient: SupabaseAdminClient, of: CoachOf, is
     return error?.message;
   }
   if (!isCoach) return undefined;
-  const [column, id] = whose(of);
-  const { error } = await adminClient.from('coaches').insert({ [column]: id });
+  const { error } = await adminClient
+    .from('coaches')
+    .insert('member_id' in of ? { member_id: of.member_id } : { associate_id: of.associate_id });
   return error?.message;
 }
 

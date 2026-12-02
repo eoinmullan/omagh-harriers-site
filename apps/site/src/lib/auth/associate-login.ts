@@ -72,7 +72,10 @@ export async function addLogin(
   try {
     const authUser = await loginFor(adminClient.auth.admin, request.insert.email);
     const associate = request.associate ? await associateIdFor(adminClient, request.associate) : undefined;
-    if (associate && 'error' in associate) return associate.error;
+    if (associate && 'error' in associate) {
+      if (authUser.created) await adminClient.auth.admin.deleteUser(authUser.id);
+      return associate.error;
+    }
     const { error } = await adminClient
       .from('logins')
       .insert({ id: request.id, ...request.insert, associate_id: associate?.id ?? null, auth_user_id: authUser.id });

@@ -1,14 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import {
   coachFrom,
+  coachesNamed,
   coachesToChoose,
   coachesToOffer,
   describeCoachChanges,
   describeCoaches,
+  everyCoachOnce,
   listCoaches,
   planCoach,
   recentCoaches,
   sessionCoachChanges,
+  toggleCoachTonight,
+  tonightsCoachesFrom,
   type Coach,
 } from './coaches';
 
@@ -119,18 +123,15 @@ describe('listCoaches', () => {
 
 describe('planCoach', () => {
   it('marks somebody as a coach', () => {
-    expect(planCoach({ coach: 'yes', name: 'Mary Kelly' })).toEqual({ isCoach: true, success: 'Mary Kelly is a coach.' });
+    expect(planCoach({ coach: 'yes' })).toEqual({ isCoach: true, success: 'They’re now a coach.' });
   });
 
   it('takes it away', () => {
-    expect(planCoach({ coach: 'no', name: 'Mary Kelly' })).toEqual({
-      isCoach: false,
-      success: 'Mary Kelly is no longer a coach.',
-    });
+    expect(planCoach({ coach: 'no' })).toEqual({ isCoach: false, success: 'They’re no longer a coach.' });
   });
 
   it('asks for an answer', () => {
-    expect(planCoach({ coach: '', name: 'Mary Kelly' })).toEqual({ problem: 'Choose whether they coach.' });
+    expect(planCoach({ coach: '' })).toEqual({ problem: 'Choose whether they coach.' });
   });
 });
 
@@ -154,10 +155,57 @@ describe('sessionCoachChanges', () => {
 
 describe('describeCoachChanges', () => {
   it('says when nothing changed', () => {
-    expect(describeCoachChanges({ add: [], remove: [] })).toBe('No change to the coaches.');
+    expect(describeCoachChanges({ recorded: [mary], changes: { add: [], remove: [] }, choices: coaches })).toBe(
+      'No change to the coaches.',
+    );
   });
 
-  it('confirms a change', () => {
-    expect(describeCoachChanges({ add: ['c-pat'], remove: [] })).toBe('Coaches saved.');
+  it('names who coaches the session now', () => {
+    const description = describeCoachChanges({
+      recorded: [mary, sean],
+      changes: { add: ['c-pat'], remove: ['c-sean'] },
+      choices: coaches,
+    });
+
+    expect(description).toBe('Coached by Pat Doyle and Mary Kelly.');
+  });
+
+  it('says when nobody is recorded any more', () => {
+    expect(describeCoachChanges({ recorded: [mary], changes: { add: [], remove: ['c-mary'] }, choices: coaches })).toBe(
+      'No coaches recorded for this session now.',
+    );
+  });
+});
+
+describe('tonightsCoachesFrom', () => {
+  it('takes the ids, and names those it can', () => {
+    const tonight = tonightsCoachesFrom([
+      { coach_id: 'c-1', coach: { id: 'c-1', member: { first_name: 'Mary', surname: 'Kelly', is_active: true }, associate: null } },
+      { coach_id: 'c-2', coach: null },
+    ]);
+
+    expect(tonight).toEqual({ ids: ['c-1', 'c-2'], named: [{ id: 'c-1', firstName: 'Mary', surname: 'Kelly' }] });
+  });
+});
+
+describe('everyCoachOnce', () => {
+  it('keeps those known first and adds only the new', () => {
+    expect(everyCoachOnce([mary, sean], [sean, pat])).toEqual([mary, sean, pat]);
+  });
+});
+
+describe('coachesNamed', () => {
+  it('names the ids in order, leaving out any not known', () => {
+    expect(coachesNamed(['c-pat', 'c-gone', 'c-mary'], coaches)).toEqual([pat, mary]);
+  });
+});
+
+describe('toggleCoachTonight', () => {
+  it('adds a coach who isn’t on tonight, queuing an add', () => {
+    expect(toggleCoachTonight(['c-mary'], 'c-pat')).toEqual({ tonight: ['c-mary', 'c-pat'], write: 'coach_add' });
+  });
+
+  it('takes off a coach who is, queuing a removal', () => {
+    expect(toggleCoachTonight(['c-mary', 'c-pat'], 'c-mary')).toEqual({ tonight: ['c-pat'], write: 'coach_remove' });
   });
 });

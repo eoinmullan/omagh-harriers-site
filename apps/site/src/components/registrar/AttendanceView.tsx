@@ -41,14 +41,16 @@ import { guestsFound, guestsTab, guestsToShow, type Guest } from '../../lib/trai
 import type { SelectableSession } from '../../lib/training/tonight';
 import {
   COACH_NAMES,
-  coachFrom,
+  coachesNamed,
   coachesToChoose,
   describeCoaches,
+  everyCoachOnce,
   listCoaches,
   recentCoaches,
   RECENT_COACH_DAYS,
+  toggleCoachTonight,
+  tonightsCoachesFrom,
   type Coach,
-  type CoachNamed,
 } from '../../lib/training/coaches';
 import { AddGuestSheet } from './AddGuest';
 import { CoachSheet } from './CoachSheet';
@@ -156,22 +158,6 @@ function whoIsHere(
 
 function isRenewingInGrace(standing: Standing | undefined): boolean {
   return standing?.kind === 'due' && standing.inGrace;
-}
-
-type TonightCoachRow = { coach_id: string; coach: CoachNamed | null };
-
-/** Tonight's coaches by id, and the names to show them by. */
-function coachesOf(rows: readonly TonightCoachRow[]): { ids: string[]; named: Coach[] } {
-  return {
-    ids: rows.map((row) => row.coach_id),
-    named: rows.flatMap((row) => (row.coach ? [coachFrom(row.coach)] : [])),
-  };
-}
-
-/** Every coach once, those already known first. */
-function withCoaches(known: readonly Coach[], more: readonly Coach[]): Coach[] {
-  const ids = new Set(known.map((coach) => coach.id));
-  return [...known, ...more.filter((coach) => !ids.has(coach.id))];
 }
 
 /** One per session, so last Monday's list is never mistaken for tonight's. */
@@ -415,12 +401,12 @@ export function AttendanceView({
             .maybeSingle()
         ).data?.id ?? '';
 
-      const tonightsCoaches = tonightCoachRows.error ? undefined : coachesOf(tonightCoachRows.data ?? []);
+      const tonightsCoaches = tonightCoachRows.error ? undefined : tonightsCoachesFrom(tonightCoachRows.data ?? []);
 
       setState({
         phase: 'ready',
         data: {
-          coaches: coachRows.error ? undefined : withCoaches(coachesToChoose(coachRows.data ?? []), tonightsCoaches?.named ?? []),
+          coaches: coachRows.error ? undefined : everyCoachOnce(coachesToChoose(coachRows.data ?? []), tonightsCoaches?.named ?? []),
           coachesTonight: tonightsCoaches?.ids,
           recentCoaches: recentCoachRows.error
             ? undefined
@@ -525,7 +511,7 @@ export function AttendanceView({
       ]);
 
       if (attendanceRows.error || cashRows.error || balances.error) return;
-      const tonightsCoaches = tonightCoachRows.error ? undefined : coachesOf(tonightCoachRows.data ?? []);
+      const tonightsCoaches = tonightCoachRows.error ? undefined : tonightsCoachesFrom(tonightCoachRows.data ?? []);
 
       setState((current) => {
         if (current.phase !== 'ready') return current;
@@ -549,7 +535,7 @@ export function AttendanceView({
             guestPayments,
             memberCash,
             households,
-            coaches: withCoaches(
+            coaches: everyCoachOnce(
               coachRows.error ? (current.data.coaches ?? []) : coachesToChoose(coachRows.data ?? []),
               tonightsCoaches?.named ?? [],
             ),
@@ -654,7 +640,7 @@ export function AttendanceView({
   const present = useMemo(() => new Set(data ? data.here.keys() : []), [data]);
 
   const coachingTonight = useMemo(
-    () => (data?.coachesTonight ?? []).flatMap((id) => data?.coaches?.find((coach) => coach.id === id) ?? []),
+    () => coachesNamed(data?.coachesTonight ?? [], data?.coaches ?? []),
     [data],
   );
 
@@ -808,26 +794,19 @@ export function AttendanceView({
     outbox.add({ kind: 'cash', row });
   }
 
-  // A coach on or off the session (0041): the line in the header changes at
-  // once, and the write queues like a tick.
+  // A coach on or off the session (0041), by toggleCoachTonight.
   function toggleCoach(coach: Coach) {
     if (!data) return;
-    const wasCoaching = (data.coachesTonight ?? []).includes(coach.id);
+    const { write } = toggleCoachTonight(data.coachesTonight ?? [], coach.id);
 
     setProblem(null);
     setState((current) => {
       if (current.phase !== 'ready') return current;
-      const tonight = current.data.coachesTonight ?? [];
-      return {
-        phase: 'ready',
-        data: {
-          ...current.data,
-          coachesTonight: wasCoaching ? tonight.filter((id) => id !== coach.id) : [...tonight, coach.id],
-        },
-      };
+      const { tonight } = toggleCoachTonight(current.data.coachesTonight ?? [], coach.id);
+      return { phase: 'ready', data: { ...current.data, coachesTonight: tonight } };
     });
 
-    outbox.add({ kind: wasCoaching ? 'coach_remove' : 'coach_add', sessionId: session.id, coachId: coach.id });
+    outbox.add({ kind: write, sessionId: session.id, coachId: coach.id });
   }
 
   function toggleGuest(guest: Guest) {

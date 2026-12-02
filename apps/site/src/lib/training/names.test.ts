@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { matchesName, normaliseForSearch } from './names';
+import { matchesName, normaliseForSearch, splitName } from './names';
 
 const runner = { firstName: "Siobhán", surname: "O'Kane" };
 
@@ -64,5 +64,15 @@ describe('matchesName', () => {
   it('refuses a name when only some of its words are found', () => {
     expect(matchesName(runner, 'siobhan kelly')).toBe(false);
     expect(matchesName(runner, 'kelly okane')).toBe(false);
+  });
+});
+
+describe('splitName', () => {
+  it('takes the last word as the surname', () => {
+    expect(splitName(' Mary Ann  Kelly ')).toEqual({ firstName: 'Mary Ann', surname: 'Kelly' });
+  });
+
+  it('takes a single word as the surname alone', () => {
+    expect(splitName('Cher')).toEqual({ firstName: '', surname: 'Cher' });
   });
 });

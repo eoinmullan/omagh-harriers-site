@@ -99,14 +99,18 @@ if (Astro.request.method === 'POST') {
     // Its coaches (0041), usually set by the registrar on the night; here to
     // put one right afterwards.
     if (postedAction === 'coaches') {
+      const [recordedCoaches, choices] = await Promise.all([
+        loadSessionCoaches(adminClient, [id]).then((bySession) => bySession.get(id) ?? []),
+        loadCoachChoices(adminClient),
+      ]);
       const changes = sessionCoachChanges({
-        recorded: (await loadSessionCoaches(adminClient, [id])).get(id)?.map((coach) => coach.id) ?? [],
+        recorded: recordedCoaches.map((coach) => coach.id),
         chosen: formData.getAll('coach_id').map(String),
-        coaches: new Set((await loadCoachChoices(adminClient)).map((coach) => coach.id)),
+        coaches: new Set(choices.map((coach) => coach.id)),
       });
       const failed = await saveSessionCoaches(adminClient, id, changes, actingLogin.id);
       if (failed) error = failed;
-      else success = describeCoachChanges(changes);
+      else success = describeCoachChanges({ recorded: recordedCoaches, changes, choices });
     }
 
     switch (field('action')) {

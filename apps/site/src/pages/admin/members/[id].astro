@@ -95,13 +95,13 @@ if (Astro.request.method === 'POST') {
   } else if (action === 'set_coach') {
     // Any admin, as free training is: it's about the club's sessions, not
     // who the member is.
-    const plan = planCoach({ coach: field('coach'), name: 'They' });
+    const plan = planCoach({ coach: field('coach') });
     if ('problem' in plan) {
       error = plan.problem;
     } else {
       const failed = await setCoach(adminClient, { member_id: id }, plan.isCoach);
       if (failed) error = failed;
-      else success = plan.isCoach ? 'They’re now a coach.' : 'They’re no longer a coach.';
+      else success = plan.success;
     }
   } else if (!isSuperuser) {
     error = 'Only a superuser can change that.';

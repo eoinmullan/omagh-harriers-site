@@ -156,8 +156,8 @@ Sync logic lives in a pure core function so the same code can be driven from a C
 - [x] Change a member's contact email in the CSV (move them to a different principal) → sync moves their `principal_id` *(covered by unit tests)*
 
 ### Open questions (resolve when we hit them)
-- [ ] If a member has been manually deactivated by an admin (PR 4 admin UI) and then reappears in a Klubfunder export, should sync reactivate them or respect the manual deactivation? Suggest: respect manual — add a `manually_deactivated_at` timestamp; sync skips reactivation when set.
-- [ ] If a whole family's email changes in Klubfunder (e.g. `rmccullagh@hotmail.com` → `roisin.mccullagh@hotmail.com`), the credit balance is stranded on the old (now memberless) principal. **Decided**: handled manually by an admin via a credit-transfer feature — defer to Phase 4.
+- [x] If a member has been manually deactivated by an admin (PR 4 admin UI) and then reappears in a Klubfunder export, should sync reactivate them or respect the manual deactivation? **Decided 2 Dec 2026: the sync reactivates them**, as it does today: Klubfunder is the record of who's a member. Deactivating by hand is a superuser's alone (`members/[id].astro`), so it stays rare enough that nothing needs to remember it.
+- [x] If a whole family's email changes in Klubfunder (e.g. `rmccullagh@hotmail.com` → `roisin.mccullagh@hotmail.com`), the credit balance is stranded on the old (now memberless) principal. **Decided**: handled manually by an admin via a credit-transfer feature. **Built in Phase 4**: Transfer on an account's page moves the balance to the new account in one statement (2 Dec 2026).
 
 ---
 

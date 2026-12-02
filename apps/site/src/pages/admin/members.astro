@@ -276,6 +276,8 @@ const guestsWithAContact = new Set(guestContacts.map((contact) => contact.guest_
 const seasonsOf = new Map<string, number[]>();
 for (const row of seasonRows) seasonsOf.set(row.member_id, [...(seasonsOf.get(row.member_id) ?? []), row.season]);
 const trainingSince = recentTrainingSince(now).toISOString();
+// Who's at the club, for the subtitle: those who've left are counted under Left the club.
+const currentAssociates = notMembers.filter((person) => person.isActive).length;
 
 // What each row is, for the Who, Role and Status menus (member-filters.ts).
 function tagsOf(m: { id: string; date_of_birth: string; is_active: boolean; trains_free: boolean }): string {
@@ -299,7 +301,7 @@ function tagsOf(m: { id: string; date_of_birth: string; is_active: boolean; trai
 <AdminLayout section="members" title="Members">
   <PageHeader
     title="Members"
-    subtitle={`${members?.length ?? 0} members · the people who train, each on an account${notMembers.length > 0 ? ` · and ${notMembers.length} ${notMembers.length === 1 ? 'associate' : 'associates'}` : ''}${listedGuests > 0 ? ` · ${listedGuests} ${listedGuests === 1 ? 'guest' : 'guests'} in the last year` : ''}`}
+    subtitle={`${active.length} members · the people who train, each on an account${currentAssociates > 0 ? ` · and ${currentAssociates} ${currentAssociates === 1 ? 'associate' : 'associates'}` : ''}${listedGuests > 0 ? ` · ${listedGuests} ${listedGuests === 1 ? 'guest' : 'guests'} in the last year` : ''}`}
     primary={isSuperuser ? { label: 'Add member', dialog: 'new-member' } : undefined}
   >
     <button slot="actions" type="button" data-open-dialog="new-associate" class="btn btn-secondary">Add associate</button>
@@ -338,6 +340,8 @@ function tagsOf(m: { id: string; date_of_birth: string; is_active: boolean; trai
             data-search={`${m.first_name} ${m.surname} ${p?.display_name ?? ''} ${squads.join(' ')}`.toLowerCase()}
             data-tags={tagsOf(m)}
             class:list={[!m.is_active && 'is-muted']}
+            data-search-only={m.is_active ? undefined : ''}
+            data-revealed-by={m.is_active ? undefined : 'left'}
           >
             <td class="cell-primary">
               <span class="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
@@ -377,6 +381,8 @@ function tagsOf(m: { id: string; date_of_birth: string; is_active: boolean; trai
             data-tags={associateTags({ isActive: person.isActive, holds: person.holds, coaches: coaching.has(person.associateId) }).join(' ')}
             data-under-heading="not-member"
             class:list={[!person.isActive && 'is-muted']}
+            data-search-only={person.isActive ? undefined : ''}
+            data-revealed-by={person.isActive ? undefined : 'left'}
           >
             <td class="cell-primary">
               <span class="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">

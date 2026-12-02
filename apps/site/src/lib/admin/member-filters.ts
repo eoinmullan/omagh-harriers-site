@@ -103,7 +103,9 @@ export function memberTags(member: {
   newThisSeason: boolean;
 }): string[] {
   // Somebody who has left is only that: no filter but Left the club turns
-  // them up, so each figure counts only who is still here.
+  // them up, so each figure counts only who is still here. The page lists
+  // them only once searched for or once Left the club is chosen, so
+  // Everyone is everyone still at the club (revealedBy in list-filter.ts).
   if (!member.isActive) return ['left'];
   return [
     'member',

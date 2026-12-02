@@ -1751,7 +1751,13 @@ Every admin tab is a **list page** and a **detail page**, built from
   one status after another covers most of it. Status lists only the half of
   each fact worth finding (who's in a squad, not who isn't). The menus and
   each row's tags are `lib/admin/member-filters.ts`; somebody who has left
-  carries only `left`, so no other choice turns them up. A long choice has a
+  carries only `left`, so no other choice turns them up. **Everyone means
+  everyone still at the club**: members, associates and recent guests.
+  Somebody who has left is out of the list until searched for, when they
+  show muted, or until Left the club is chosen (`revealedBy` in
+  `list-filter.ts`), and the subtitle counts only who's at the club.
+  Defaulting to Members instead was turned down: Role would then quietly
+  leave out every associate who coaches or holds access. A long choice has a
   `short` name for its tile, a third of a phone wide. Overdrawn stays on
   Accounts. The six tiles and the "What they can open" dropdown went with
   this, so no filter is hidden on a phone any more

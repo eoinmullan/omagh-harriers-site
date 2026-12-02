@@ -238,6 +238,7 @@ const icons: Record<string, string> = {
       search: (row.dataset.search ?? '').toLowerCase(),
       tags: (row.dataset.tags ?? '').split(' ').filter(Boolean),
       searchOnly: row.hasAttribute('data-search-only'),
+      revealedBy: row.dataset.revealedBy,
     }));
 
     let tileFilter: string | null = null;
@@ -282,7 +283,7 @@ const icons: Record<string, string> = {
         tags: filterTags(),
       };
       let shown = 0;
-      const total = rowsInList(parsed, filters.term);
+      const total = rowsInList(parsed, filters.term, filters.tags);
       for (const entry of parsed) {
         const visible = isShown(entry, filters);
         entry.row.hidden = !visible;

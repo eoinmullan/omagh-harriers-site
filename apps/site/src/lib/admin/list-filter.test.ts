@@ -79,3 +79,25 @@ describe('choiceCounts', () => {
     expect(choiceCounts(rows, [], [null, 'adult', 'guest'])).toEqual([3, 2, 0]);
   });
 });
+
+describe('rows revealed by a filter', () => {
+  const rows = [
+    { search: 'aoife', tags: ['member', 'junior'] },
+    { search: 'gone', tags: ['left'], searchOnly: true, revealedBy: 'left' },
+  ];
+
+  it('keeps somebody who has left out of the list', () => {
+    expect(rows.map((row) => isShown(row, { term: '', tags: [] }))).toEqual([true, false]);
+    expect(rowsInList(rows, '')).toBe(1);
+  });
+
+  it('finds them by a search', () => {
+    expect(isShown(rows[1]!, { term: 'gone', tags: [] })).toBe(true);
+  });
+
+  it('lists them when their filter is chosen', () => {
+    expect(isShown(rows[1]!, { term: '', tags: ['left'] })).toBe(true);
+    expect(rowsInList(rows, '', ['left'])).toBe(2);
+    expect(choiceCounts(rows, [], [null, 'left'])).toEqual([1, 1]);
+  });
+});

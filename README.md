@@ -44,14 +44,14 @@ happens.
 | Path | What |
 | :--- | :--- |
 | `apps/site/src/pages/` | Routes: the public site, `members/`, `admin/`, `registrar/`, `signin/` |
-| `apps/site/src/lib/` | Every rule, unit tested without a database: `credits/`, `training/`, `membership/`, `safeguarding/`, `emergency/`, `app/`, `reports/`, `auth/`, `sync/`, `http/`, `supabase/` |
+| `apps/site/src/lib/` | Every rule, unit tested without a database: `credits/`, `training/`, `membership/`, `safeguarding/`, `emergency/`, `app/`, `reports/`, `auth/`, `sync/`, `http/`, `supabase/`, `admin/`, `stripe/`, and `testing/` for a fake service-role client |
 | `apps/site/src/layouts/` | `Layout.astro` for the site, members' area and admin; `OfflineSectionLayout.astro` for Registration and Emergency contacts; `AdminLayout.astro` |
 | `apps/site/src/components/registrar/`, `emergency/` | The two offline sections' React islands |
 | `apps/site/src/components/app/` | The section switcher, bar and sheet shared by all four sections |
 | `apps/site/src/data/training-schedule.ts` | Published training times |
 | `apps/site/public/app/` | The club app's manifest, icons and launch page worker |
 | `apps/site/public/registrar/`, `emergency/` | Each offline section's service worker (and the registrar's old manifest, for icons installed before the club app) |
-| `apps/site/scripts/` | The Klubfunder sync CLI |
+| `apps/site/scripts/` | The Klubfunder sync CLI, which also does the club's housekeeping (`lib/sync/housekeeping.ts`) |
 | `supabase/migrations/` | The schema, as numbered migrations |
 | `supabase/scripts/` | One-off SQL: removing test data, clearing it at go-live |
 | `roadmap/` | The plan, and every review in `roadmap/reviews/` |

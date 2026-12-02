@@ -94,7 +94,8 @@ Session times for the home page, the juniors page, the About page and
 explicit `start` and `end`. The site shows the period covering today; once every period has
 lapsed it keeps showing the most recent one and adds a note saying the times may have been
 updated since. **Extend or replace the last period before its `end` date to keep that note
-away.** A group with no sessions must explain itself with a `notice` (that's how "juniors
+away.** The Klubfunder sync's dry run reminds you two weeks before it runs
+out (*Klubfunder sync*). A group with no sessions must explain itself with a `notice` (that's how "juniors
 off in July" is expressed).
 
 The `Summer 2026` style heading is derived from the current calendar season and is only a
@@ -420,8 +421,10 @@ the rules; `components/registrar/{GuestRow,AddGuest}.tsx` draw them.
   members** and **Recent guests**. Without a search it stays short, and
   lapsed members are treated as guests are: those who've trained with any
   squad in the last eight weeks (lapsed members from `squad_regulars`
-  across every squad). A search reaches every guest and lapsed member. The header's Guests
-  figure counts lapsed members signed in too
+  across every squad). A search reaches every guest and lapsed member,
+  except a guest anonymised a year after they last came (see *Guests in the
+  admin area*). The header's Guests figure counts lapsed members signed in
+  too
 - **A lapsed member trains as a guest, on their own record** (Phase 13,
   `LapsedMemberRow.tsx`). After grace they leave Usuals and Everyone for Guests, and are listed
   beneath the members on Signed in. A search on Everyone finds them too, beneath the

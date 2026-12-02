@@ -807,6 +807,7 @@ had settled the code.
 
 - [x] **Simplification** ([findings](reviews/round-5-simplification.md)) — every screen, looking for features to pare down. U1 to U6, all made: squads search for members rather than listing the club, the admin session charge and the day report went, the registrar's Check again gave way to a refresh, the lists lost their database columns, and the household page leads with credit
 - [x] **The registrar app, screen by screen** ([findings](reviews/round-6-registrar-app.md)) — at phone size with the live data. R1 to R7, all made, the first being a Paid view whose rows added up to nearly twice the tin
+- [x] **Guests, coaches and associates** ([findings](reviews/round-7-guests-and-coaches.md)), Phases 14 and 15, 2 Dec 2026 — security, performance, data integrity, code quality and the screens. G1 to G14, none high: all made but G5 and G10 (decided against), the Members filter label (parked for a rethink of the filters) and G14 (watched). G7 put the club's housekeeping in the Klubfunder sync, and G13's tests found a sign-in left behind when adding an associate failed
 
 ---
 
@@ -1377,6 +1378,12 @@ and when one joins the club, their history follows them.
   guest page says whether one is on file and can replace it
 - **Guests on file before this are cleared** (still in beta), so none is
   under 18 without a contact
+- **A guest is anonymised a year after they last came** (2 Dec 2026, review
+  round 7): contact deleted, name made *Anonymised Guest*, Under 18 cleared,
+  nights and cash kept, and left out of every list and search, so one who
+  comes back is added again with a contact. Deleting only the contact left
+  an under-18 guest to be ticked in with none; deleting the guest would
+  have taken their cash out of old nights' figures
 
 ### Work
 
@@ -1391,7 +1398,9 @@ and when one joins the club, their history follows them.
 - [x] The sync removes a contact given as a guest when it writes Klubfunder's
 - [x] The ZZ and go-live scripts clear guests' contacts, guest openings, contacts a linked guest brought to a member and the *Was a guest* date
 - [x] `CLAUDE.md` (*Guests are a third list*, *Emergency contacts*, *Guests in the admin area*) and `OPERATIONS.md` (the test-data scripts)
-- [ ] Clear the guests on file before `0040` (SQL in the Supabase console)
+- [x] Clear the guests on file before `0040` (SQL in the Supabase console, 1 Dec 2026)
+- [x] Members reads when each guest was last seen from `guests_seen` (`0043`), not every guest sign-in
+- [x] The Klubfunder sync's housekeeping anonymises guests a year after they last came (`0044`, `0045`), removes a contact given at the gate once a form or Klubfunder gives one, deletes lapsed safeguarding forms, and reminds when the training times or the Microsoft secret are about to run out
 - [ ] The privacy notice: guests' contacts, who sees them and how long they're kept (with Phase 8's revision). Retention is built: the Klubfunder sync anonymises a guest a year after they last came, deleting their contact and name (2 December 2026). The notice should say so
 
 ## Phase 15 — Coaches
@@ -1413,9 +1422,11 @@ contacts, which a coach is given as a flag when they need it.
 - **The registrar records the coaches on the night**, since the coaches sort
   among themselves who takes which night. An admin can set them when creating
   a session too, or put them right afterwards
-- **No coaches per squad.** They change too often. The coach sheet offers
-  whoever has coached this squad in the last eight weeks instead, and a search
-  reaches every coach
+- **No coaches per squad.** They change too often. The coach sheet lists
+  every coach, those who have coached this squad in the last eight weeks
+  first (2 Dec 2026; it listed only those until review round 7), and a
+  search narrows it. A coach whose member has left, or whose associate is
+  off the list, isn't offered
 - **In the registrar app it's a line under the session's time**, on every
   view: *+ Add coach*, or the name (and *+1* for more). It opens a sheet like
   the cash sheet. Putting it on today's session list was turned down: several

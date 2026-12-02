@@ -7,27 +7,12 @@ import { normaliseForSearch } from './names';
 /** Guests not seen for this long are left off the Members list until searched for. */
 export const GUEST_LIST_MONTHS = 12;
 
-export interface GuestAttendance {
-  guestId: string;
-  startsAt: string;
-}
-
-export interface GuestSeen {
-  sessions: number;
-  lastSeen: string | null;
-}
-
-/** How many sessions each guest came to, and when they last did. */
-export function seenByGuest(attendance: readonly GuestAttendance[]): Map<string, GuestSeen> {
-  const seen = new Map<string, GuestSeen>();
-  for (const row of attendance) {
-    const current = seen.get(row.guestId) ?? { sessions: 0, lastSeen: null };
-    seen.set(row.guestId, {
-      sessions: current.sessions + 1,
-      lastSeen: current.lastSeen && current.lastSeen > row.startsAt ? current.lastSeen : row.startsAt,
-    });
-  }
-  return seen;
+/** Whether a guest was seen, or added, within the last so many months. */
+export function seenOrAddedWithin(guest: { createdAt: string; lastSeen: string | null }, months: number, now: Date): boolean {
+  const since = new Date(now);
+  since.setMonth(since.getMonth() - months);
+  const latest = guest.lastSeen && guest.lastSeen > guest.createdAt ? guest.lastSeen : guest.createdAt;
+  return Date.parse(latest) >= since.getTime();
 }
 
 /**
@@ -35,10 +20,7 @@ export function seenByGuest(attendance: readonly GuestAttendance[]): Map<string,
  * the last twelve months. Everybody else is still found by a search.
  */
 export function isListedWithoutSearch(guest: { createdAt: string; lastSeen: string | null }, now: Date): boolean {
-  const since = new Date(now);
-  since.setMonth(since.getMonth() - GUEST_LIST_MONTHS);
-  const latest = guest.lastSeen && guest.lastSeen > guest.createdAt ? guest.lastSeen : guest.createdAt;
-  return Date.parse(latest) >= since.getTime();
+  return seenOrAddedWithin(guest, GUEST_LIST_MONTHS, now);
 }
 
 export type GuestNameEdit = { update: { first_name: string; surname: string } } | { problem: string };

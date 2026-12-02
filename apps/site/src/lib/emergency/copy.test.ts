@@ -124,8 +124,8 @@ describe('assembleCopy', () => {
     ],
     guestContacts: [{ guest_id: 'g-1', contact_name: 'Mary Doyle', contact_phone: '07700 900789' }],
     sessionCoaches: [
-      { session_id: 's-1', coach: { id: 'c-2', member: null, associate: { name: 'Seán O’Neill' } } },
-      { session_id: 's-1', coach: { id: 'c-1', member: { first_name: 'Mary', surname: 'Kelly' }, associate: null } },
+      { session_id: 's-1', coach: { id: 'c-2', member: null, associate: { name: 'Seán O’Neill', is_active: true } } },
+      { session_id: 's-1', coach: { id: 'c-1', member: { first_name: 'Mary', surname: 'Kelly', is_active: true }, associate: null } },
     ],
   };
 

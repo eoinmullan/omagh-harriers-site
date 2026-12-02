@@ -252,6 +252,8 @@ export type GuestRow = {
   under_18: boolean;
   created_by: string;
   created_at: string;
+  // Migration 0044: when they were anonymised, a year after they last came.
+  anonymised_at: string | null;
 };
 
 export type GuestInsert = {
@@ -261,6 +263,7 @@ export type GuestInsert = {
   under_18?: boolean;
   created_by: string;
   created_at?: string;
+  anonymised_at?: string | null;
 };
 
 export type GuestUpdate = {
@@ -270,6 +273,7 @@ export type GuestUpdate = {
   under_18?: boolean;
   created_by?: string;
   created_at?: string;
+  anonymised_at?: string | null;
 };
 
 // Migration 0040. A guest's emergency contact, required for one under 18. A
@@ -879,10 +883,22 @@ export type Database = {
         Row: { group_id: string; member_id: string; sessions_attended: number; last_attended_at: string };
         Relationships: [];
       };
+      // Migration 0043. Each guest who has signed in, once: how many
+      // sessions, and when they last came. Read by the admin pages.
+      guests_seen: {
+        Row: { guest_id: string; sessions: number; last_seen: string };
+        Relationships: [];
+      };
     };
     Functions: {
       // Migration 0037. Deletes forms from a lapsed season with the
       // emergency contacts they gave, for /admin/settings. Service role.
+      // Migration 0044. Anonymises guests not seen or added for a year,
+      // keeping any that were, and says how many. Service role.
+      anonymise_guests: {
+        Args: { p_guest_ids: string[] };
+        Returns: number;
+      };
       delete_safeguarding_forms: {
         Args: { p_member_ids: string[] };
         Returns: number;

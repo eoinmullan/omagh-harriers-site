@@ -12,11 +12,29 @@ export interface Coach extends SearchableName {
   id: string;
 }
 
+/** The select that reads a coach with the member or associate it names. */
+export const COACH_NAMES = 'id, member:member_id(first_name, surname, is_active), associate:associate_id(name, is_active)' as const;
+
 /** A coach row with the member or associate it names, as PostgREST embeds them. */
 export interface CoachNamed {
   id: string;
-  member: { first_name: string; surname: string } | null;
-  associate: { name: string } | null;
+  member: { first_name: string; surname: string; is_active: boolean } | null;
+  associate: { name: string; is_active: boolean } | null;
+}
+
+/**
+ * Whether a coach can still be chosen: a member the Klubfunder sync hasn't
+ * deactivated, or an associate still on the list. The sync leaves coaching
+ * alone, so a member who leaves keeps their coach row, and comes back to the
+ * lists if they rejoin.
+ */
+export function isStillWithTheClub(row: CoachNamed): boolean {
+  return row.member?.is_active ?? row.associate?.is_active ?? false;
+}
+
+/** Every coach who can be chosen, by surname. */
+export function coachesToChoose(rows: readonly CoachNamed[]): Coach[] {
+  return rows.filter(isStillWithTheClub).map(coachFrom).sort(bySurname);
 }
 
 /**
@@ -56,14 +74,15 @@ export interface CoachesToOffer {
   tonight: Coach[];
   /** The squad's recent coaches not ticked, most recent first. Left out while searching. */
   recent: Coach[];
-  /** Any other coach matching the search. */
-  found: Coach[];
+  /** Every other coach by surname, or, while searching, every coach the search matches. */
+  others: Coach[];
 }
 
 /**
  * What the coach sheet lists. Tonight's coaches always stay in view, so one
  * can be unticked mid-search. Without a search, the squad's recent coaches
- * are offered; a search reaches every coach.
+ * come first and every other coach follows: the club has a handful, so the
+ * whole list stays short. A search narrows it to the coaches it matches.
  */
 export function coachesToOffer(options: {
   coaches: readonly Coach[];
@@ -73,16 +92,15 @@ export function coachesToOffer(options: {
 }): CoachesToOffer {
   const byId = new Map(options.coaches.map((coach) => [coach.id, coach]));
   const tonight = [...options.tonight].flatMap((id) => byId.get(id) ?? []).sort(bySurname);
+  const untickedBySurname = options.coaches.filter((coach) => !options.tonight.has(coach.id)).sort(bySurname);
 
   if (options.term.trim()) {
-    const found = options.coaches
-      .filter((coach) => !options.tonight.has(coach.id) && matchesName(coach, options.term))
-      .sort(bySurname);
-    return { tonight, recent: [], found };
+    return { tonight, recent: [], others: untickedBySurname.filter((coach) => matchesName(coach, options.term)) };
   }
 
   const recent = options.recent.flatMap((id) => (options.tonight.has(id) ? [] : (byId.get(id) ?? [])));
-  return { tonight, recent, found: [] };
+  const recentIds = new Set(recent.map((coach) => coach.id));
+  return { tonight, recent, others: untickedBySurname.filter((coach) => !recentIds.has(coach.id)) };
 }
 
 /**

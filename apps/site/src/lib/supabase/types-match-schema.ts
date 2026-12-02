@@ -76,4 +76,5 @@ export const tables: TableMatches = {
 export const views: ViewMatches = {
   principal_balances: true,
   squad_regulars: true,
+  guests_seen: true,
 };

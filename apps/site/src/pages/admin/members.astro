@@ -27,8 +27,9 @@ import { standingsOf, NEVER_A_MEMBER } from '../../lib/membership/read';
 import { memberPill } from '../../lib/membership/prompts';
 import { planSeasonRecord } from '../../lib/membership/record';
 import { SEASONS, seasonOnSale } from '../../lib/membership/seasons';
-import { isListedWithoutSearch, seenByGuest } from '../../lib/training/guest-records';
+import { isListedWithoutSearch } from '../../lib/training/guest-records';
 import { formatClubDate } from '../../lib/training/club-time';
+import { COACH_NAMES, isStillWithTheClub } from '../../lib/training/coaches';
 import { addAssociate } from '../../lib/auth/associate-login';
 
 const { login: actingLogin } = whoIsSignedIn(Astro.locals);
@@ -118,28 +119,49 @@ if (success) {
 }
 success = takeFlash(Astro.cookies);
 
-const members = orThrow(await adminClient
-  .from('members')
-  .select('id, first_name, surname, date_of_birth, is_active, principal_id, trains_free')
-  .order('surname'));
-
-const principals = orThrow(await adminClient
-  .from('principals')
-  .select('id, display_name')
-  .eq('is_active', true)
-  .order('display_name'));
-
-// Every active login that's one person's: a member's own, for the badges, and
-// an associate's, for theirs. Associates are listed after the members, with a
-// login or without (0041).
-const ownLogins = orThrow(await adminClient
-  .from('logins')
-  .select('id, principal_id, member_id, associate_id, role, registers_runners, opens_emergency_contacts, emergency_contacts_reason')
-  .eq('is_active', true)
-  .or('member_id.not.is.null,associate_id.not.is.null')) ?? [];
-const associates = orThrow(await adminClient.from('associates').select('id, name').eq('is_active', true)) ?? [];
-const coachRows = orThrow(await adminClient.from('coaches').select('member_id, associate_id').eq('is_active', true)) ?? [];
-const coaching = new Set(coachRows.flatMap((row) => [row.member_id, row.associate_id].filter((id): id is string => id !== null)));
+// Independent reads, sent together.
+const [members, principals, ownLogins, associates, coachRows, guests, guestsSeen] = await Promise.all([
+  adminClient
+    .from('members')
+    .select('id, first_name, surname, date_of_birth, is_active, principal_id, trains_free')
+    .order('surname')
+    .then(orThrow),
+  adminClient.from('principals').select('id, display_name').eq('is_active', true).order('display_name').then(orThrow),
+  // Every active login that's one person's: a member's own, for the badges,
+  // and an associate's, for theirs. Associates are listed after the members,
+  // with a login or without (0041).
+  adminClient
+    .from('logins')
+    .select('id, principal_id, member_id, associate_id, role, registers_runners, opens_emergency_contacts, emergency_contacts_reason')
+    .eq('is_active', true)
+    .or('member_id.not.is.null,associate_id.not.is.null')
+    .then((result) => orThrow(result) ?? []),
+  // Those taken off the list too, listed last and muted.
+  adminClient.from('associates').select('id, name, is_active').then((result) => orThrow(result) ?? []),
+  // A member who has left keeps their coach row, but isn't counted as a coach.
+  adminClient
+    .from('coaches')
+    .select(`member_id, associate_id, ${COACH_NAMES}`)
+    .eq('is_active', true)
+    .then((result) => orThrow(result) ?? []),
+  // Guests, listed after the associates (1 December 2026). Those not seen for
+  // a year are found by a search but not listed, so the list doesn't grow
+  // with every walk-in the club has ever had. The sync then anonymises them
+  // (0044), and they're left out altogether: there's no name to find.
+  everyRow((from, to) =>
+    adminClient
+      .from('guests')
+      .select('id, first_name, surname, under_18, created_at')
+      .is('anonymised_at', null)
+      .order('id')
+      .range(from, to),
+  ),
+  // One row per guest who has come (0043), rather than every sign-in.
+  everyRow((from, to) => adminClient.from('guests_seen').select('guest_id, sessions, last_seen').order('guest_id').range(from, to)),
+]);
+const coaching = new Set(
+  coachRows.filter(isStillWithTheClub).flatMap((row) => [row.member_id, row.associate_id].filter((id): id is string => id !== null)),
+);
 
 const loginByMember = new Map(ownLogins.flatMap((login) => (login.member_id ? [[login.member_id, login] as const] : [])));
 const notMembers = peopleWhoAreNotMembers(associates, ownLogins, {
@@ -147,26 +169,7 @@ const notMembers = peopleWhoAreNotMembers(associates, ownLogins, {
   withMembers: new Set((members ?? []).filter((m) => m.is_active).map((m) => m.principal_id)),
 });
 
-// Guests, listed after the associates (1 December 2026). Those not seen for a
-// year are found by a search but not listed, so the list doesn't grow with
-// every walk-in the club has ever had.
-const guests = await everyRow((from, to) =>
-  adminClient.from('guests').select('id, first_name, surname, under_18, created_at').order('id').range(from, to),
-);
-const guestAttendance = await everyRow((from, to) =>
-  adminClient
-    .from('attendance')
-    .select('id, guest_id, session:session_id(starts_at)')
-    .not('guest_id', 'is', null)
-    .order('id')
-    .range(from, to),
-);
-type GuestAttendanceRow = { id: string; guest_id: string | null; session: { starts_at: string } | null };
-const seenGuests = seenByGuest(
-  (guestAttendance satisfies GuestAttendanceRow[]).flatMap((row) =>
-    row.guest_id && row.session ? [{ guestId: row.guest_id, startsAt: row.session.starts_at }] : [],
-  ),
-);
+const seenGuests = new Map(guestsSeen.map((row) => [row.guest_id, { sessions: row.sessions, lastSeen: row.last_seen }]));
 const guestRows = guests
   .map((guest) => {
     const seen = seenGuests.get(guest.id) ?? { sessions: 0, lastSeen: null };
@@ -386,8 +389,9 @@ function tagsOf(m: { id: string; date_of_birth: string; is_active: boolean }): s
           <tr
             data-href={`/admin/associates/${person.associateId}`}
             data-search={`${person.name} ${person.householdName ?? ''}`.toLowerCase()}
-            data-tags={['not-member', coaching.has(person.associateId) && 'coach', ...(person.holds ? accessOf(person.holds) : [])].filter(Boolean).join(' ')}
+            data-tags={person.isActive ? ['not-member', coaching.has(person.associateId) && 'coach', ...(person.holds ? accessOf(person.holds) : [])].filter(Boolean).join(' ') : 'not-member'}
             data-under-heading="not-member"
+            class:list={[!person.isActive && 'is-muted']}
           >
             <td class="cell-primary">
               <span class="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
@@ -396,9 +400,9 @@ function tagsOf(m: { id: string; date_of_birth: string; is_active: boolean }): s
                 {person.holds && <AccessPills holds={person.holds} viewer={actingLogin.role} />}
               </span>
             </td>
-            <td class="mobile-only cell-secondary">Associate{person.householdName && ` · ${person.householdName}`}{!person.holds && ' · doesn’t sign in'}</td>
+            <td class="mobile-only cell-secondary">{person.isActive ? 'Associate' : 'Associate · off the list'}{person.householdName && ` · ${person.householdName}`}{person.isActive && !person.holds && ' · doesn’t sign in'}</td>
             <td class="mobile-only cell-trailing"></td>
-            <td class="text-gray-500">Associate</td>
+            <td class="text-gray-500">{person.isActive ? 'Associate' : 'Off the list'}</td>
             <td class="text-gray-600">{person.householdName ?? <span class="text-gray-400">—</span>}</td>
             <td class="text-gray-400">—</td>
             <td></td>

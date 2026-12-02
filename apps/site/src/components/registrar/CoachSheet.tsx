@@ -7,9 +7,9 @@ import { Note } from './ui';
 // and focus comes back to the line that opened it. Each tick queues at once,
 // like a sign-in, so there's nothing to save: Done only closes.
 //
-// Without a search it offers who has coached this squad lately, since the
-// coaches sort among themselves who takes which night. A search reaches every
-// coach. It doesn't focus the search on opening: the usual tap is a name
+// Without a search it lists every coach, those who have coached this squad
+// lately first, since the coaches sort among themselves who takes which
+// night. The club has a handful, so a search is rarely needed. It doesn't focus the search on opening: the usual tap is a name
 // already on the sheet, and a keyboard would cover it.
 
 export function CoachSheet({
@@ -68,7 +68,6 @@ export function CoachSheet({
 
   const offer = coachesToOffer({ coaches, tonight, recent, term });
   const searching = term.trim() !== '';
-  const others = searching ? offer.found : offer.recent;
 
   return (
     <div
@@ -108,23 +107,22 @@ export function CoachSheet({
           className="mt-4 min-h-14 w-full rounded-xl border border-neutral-800 bg-neutral-900 px-4 text-lg text-white placeholder:text-neutral-400"
         />
 
-        {others.length > 0 ? (
-          <>
-            {!searching && <p className="mt-4 text-base text-neutral-400">Coached this squad lately</p>}
-            <ul className="mt-2 flex flex-col gap-2">
-              {others.map((coach) => (
-                <CoachChoice key={coach.id} coach={coach} chosen={false} onToggle={onToggle} />
-              ))}
-            </ul>
-          </>
-        ) : (
+        {offer.recent.length > 0 && <CoachList heading="Coached this squad lately" coaches={offer.recent} onToggle={onToggle} />}
+        {offer.others.length > 0 && (
+          <CoachList
+            heading={offer.recent.length > 0 ? 'Other coaches' : undefined}
+            coaches={offer.others}
+            onToggle={onToggle}
+          />
+        )}
+        {offer.recent.length === 0 && offer.others.length === 0 && (
           <div className="mt-4">
             <Note>
               {searching
                 ? `No coach matches "${term}". Coaches are marked on the website, on their page under Members.`
                 : coaches.length === 0
                   ? 'Nobody is marked as a coach yet. That’s done on the website, on their page under Members.'
-                  : 'Search for whoever is coaching.'}
+                  : 'Every coach is ticked.'}
             </Note>
           </div>
         )}
@@ -138,6 +136,27 @@ export function CoachSheet({
         </button>
       </div>
     </div>
+  );
+}
+
+function CoachList({
+  heading,
+  coaches,
+  onToggle,
+}: {
+  heading: string | undefined;
+  coaches: readonly Coach[];
+  onToggle: (coach: Coach) => void;
+}) {
+  return (
+    <>
+      {heading && <p className="mt-4 text-base text-neutral-400">{heading}</p>}
+      <ul className="mt-2 flex flex-col gap-2">
+        {coaches.map((coach) => (
+          <CoachChoice key={coach.id} coach={coach} chosen={false} onToggle={onToggle} />
+        ))}
+      </ul>
+    </>
   );
 }
 

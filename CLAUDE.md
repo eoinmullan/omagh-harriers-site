@@ -305,8 +305,9 @@ neutrals for everything else.
   *+1* for more (`describeCoaches`). The pill is smaller than its 44px button,
   so the header grows by less than a row. It opens a sheet (`CoachSheet.tsx`)
   that behaves as the cash sheet does, listing tonight's coaches, then who
-  has coached this squad in the last eight weeks, and a search reaching every
-  coach (`coachesToOffer` in `lib/training/coaches.ts`). The search isn't
+  has coached this squad in the last eight weeks, then every other coach by
+  surname, since the club has ten at most, with a search to narrow it
+  (`coachesToOffer` in `lib/training/coaches.ts`). The search isn't
   focused on opening, since the usual tap is a name already there. Each tick
   queues at once (`coach_add`, `coach_remove`), keyed on the session and the
   coach rather than an id minted on the phone: two phones adding the same
@@ -736,11 +737,12 @@ in that file's go-live list.
   (Phase 8 review, D8-1). The
   registrar's check is the same rule in SQL, `season_still_counts`, and the
   two must agree
-- **A lapsed season's forms are deleted at a yearly step**, a button on
-  `/admin/settings` (`formsToDelete`, `delete_safeguarding_forms`), with
-  the emergency contacts and details they gave. The function itself
-  refuses a form whose season still counts, whatever it's asked (`0039`). A nightly job wasn't realistic, so it's
-  in `OPERATIONS.md`'s once-a-year list. A form whose season still counts is
+- **A lapsed season's forms are deleted by the Klubfunder sync**, or a
+  button on `/admin/settings` (`formsToDelete`, `delete_safeguarding_forms`),
+  with the emergency contacts and details they gave. The function itself
+  refuses a form whose season still counts, whatever it's asked (`0039`). A
+  nightly job wasn't realistic, so the sync does it as housekeeping (see
+  *Klubfunder sync*), and the button is there for doing it at once. A form whose season still counts is
   kept even after the questions change: filling it in again replaces it
 - **Changing the questions means raising `QUESTIONS_VERSION`.** A form
   answering older questions no longer counts as on file (`isOnFile`), so
@@ -896,6 +898,26 @@ season went on sale, whose "paid" meant last season. Don't apply that one.
 Members have no `status` column any more (migration `0034`). The export's
 Status lives only on the parsed row, as `KlubfunderStatus`.
 
+**The sync does the club's housekeeping too** (2 December 2026,
+`lib/sync/housekeeping.ts`). Nothing on the site runs on a schedule, and the
+sync is the one job somebody runs every so often, so anything periodic goes
+there: the dry run lists it with the plan, and `--apply` carries it out.
+Each step is safe to repeat and safe to miss for a while. Today it:
+
+- anonymises a guest a year after they last came, or were added
+  (`GUEST_KEPT_MONTHS`; see *Guests in the admin area*)
+- removes a contact a member gave at the gate as a guest once a
+  safeguarding form or Klubfunder gives one
+- deletes safeguarding forms from lapsed seasons, as the button on
+  `/admin/settings` does, with the same `formsToDelete` and
+  `delete_safeguarding_forms`
+- reminds, without doing anything, when the training times in
+  `training-schedule.ts` run out within two weeks, and when Microsoft
+  sign-in's secret is within 60 days of expiring
+
+**Something new that has to happen every so often goes there**, with a line
+in the dry run, rather than in a step somebody has to remember.
+
 ### Member identity
 
 Members are matched on Klubfunder's own `MemberId`, not on their name. Name and
@@ -971,13 +993,15 @@ overwrite, was dropped in `0034`.
   `associates`, not a login, because a coach may never sign in: any admin
   adds one by name alone (**Add associate** on Members), and a login may
   belong to one as a login may belong to a member. Listed after the members
-  on Members, with a page at `/admin/associates/[id]`; the old
+  on Members, those taken off the list last and muted, with a page at `/admin/associates/[id]`; the old
   `/admin/volunteers/[id]` redirects, since each named login became an
   associate under its own id. "Volunteer" was dropped because some are
   paid. On a parent's account (a shared Klubfunder login, an account name
   that isn't one of its members) the superuser gets **Make Mary Kelly an
   associate** (`associateToOffer` in `whose.ts`), which warns that it's only
-  for an email that's theirs alone
+  for an email that's theirs alone. An associate already on file by that
+  name with no login, such as one added as a coach, is linked rather than
+  added twice
 
 ## Training credits
 
@@ -1342,7 +1366,21 @@ page, `/admin/guests/[id]`. Rules in `lib/training/guest-records.ts`.
 
 - **The list shows guests seen or added in the last twelve months**; older
   ones are rows marked `data-search-only`, found by a search but not listed
-  (`isShown` and `rowsInList` in `lib/admin/list-filter.ts`)
+  (`isShown` and `rowsInList` in `lib/admin/list-filter.ts`). When each was
+  last seen comes from the `guests_seen` view (migration `0043`), one row
+  per guest, rather than every guest sign-in ever
+- **A guest is anonymised a year after they last came, or were added**, by
+  the Klubfunder sync's housekeeping (`anonymise_guests`, migrations `0044`
+  and `0045`): the contact deleted, the name made *Anonymised Guest*, Under
+  18 cleared, `anonymised_at` set. Their nights and cash stay, so old
+  sessions' Money collected still adds up. Deleting them would have meant
+  deleting their sign-ins. Only keeping the guest and deleting the contact
+  was turned down: an under-18 guest coming back would be found by name and
+  ticked in with no contact, since only adding a guest asks for one. An
+  anonymised guest is left out of Members and the registrar app, so one who
+  comes back is added again, contact and all. Their page says so and offers
+  no changes. The function keeps any guest seen within the year whatever
+  it's asked, the same rule as `seenOrAddedWithin`, and the two must agree
 - **Any admin edits a guest**: name, under 18 (only with a contact on file),
   and the contact, which is replaced, never shown, as a member's number isn't
 - **Linking a guest to the member they became** is `link_guest_to_member`,
@@ -1365,6 +1403,11 @@ writes in `lib/training/coach-page.ts`.
   and *Sessions coached*. Taking it away clears `is_active`, so the sessions
   they coached keep their name. Members has a *Coaches* filter. Being a coach
   opens nothing: Registration and Emergency contacts are flags of their own
+- **A member who leaves stops being offered as a coach**, without the sync
+  touching coaching: every list of coaches leaves out a coach whose member
+  is inactive or whose associate is off the list (`coachesToChoose`,
+  `isStillWithTheClub`), so one who rejoins is offered again. Every read
+  names a coach through `COACH_NAMES`
 - **A session's coaches** (`session_coaches`, keyed on the pair) are usually
   recorded by the registrar on the night. An admin can tick them in New
   session, under *Coaches (optional)*, and change them on the session's page,

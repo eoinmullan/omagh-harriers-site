@@ -36,6 +36,37 @@ import {
   planMemberships,
 } from '../src/lib/sync/memberships';
 import { seasonOnSale } from '../src/lib/membership/seasons';
+import {
+  applyHousekeeping,
+  describeHousekeeping,
+  housekeepingIsEmpty,
+  loadHousekeepingFacts,
+  loadLapsedFormMembers,
+  planHousekeeping,
+  type HousekeepingPlan,
+} from '../src/lib/sync/housekeeping';
+import { formsToDelete } from '../src/lib/safeguarding/forms';
+import { seasonsNow } from '../src/lib/safeguarding/seasons-now';
+import { trainingSchedule } from '../src/data/training-schedule';
+import { todayInOmagh } from '../src/lib/training/schedule';
+import type { SupabaseAdminClient } from '../src/lib/supabase/admin';
+
+// What the club keeps only for a while, and reminders (lib/sync/housekeeping.ts).
+async function housekeepingFor(supabase: SupabaseAdminClient): Promise<HousekeepingPlan> {
+  const now = new Date();
+  const [facts, forms, seasons] = await Promise.all([
+    loadHousekeepingFacts(supabase),
+    loadLapsedFormMembers(supabase),
+    seasonsNow(supabase, now),
+  ]);
+  return planHousekeeping({
+    ...facts,
+    lapsedForms: formsToDelete(forms, seasons),
+    scheduleEnds: trainingSchedule.at(-1)!.end,
+    today: todayInOmagh(now),
+    now,
+  });
+}
 
 interface CliArgs {
   csvPath: string;
@@ -128,8 +159,18 @@ async function main() {
   console.log(describeMembershipPlan(membershipsBefore));
   if (!planIsEmpty(plan)) console.log('  (plus any members added above who have paid)');
 
+  const housekeepingBefore = await housekeepingFor(supabase);
+  console.log('');
+  console.log(describeHousekeeping(housekeepingBefore));
+
   const contactsChange = contactsBefore.set.length > 0 || contactsBefore.clear.length > 0;
-  if (planIsEmpty(plan) && !contactsChange && linksBefore.length === 0 && membershipsBefore.record.length === 0) {
+  if (
+    planIsEmpty(plan) &&
+    !contactsChange &&
+    linksBefore.length === 0 &&
+    membershipsBefore.record.length === 0 &&
+    housekeepingIsEmpty(housekeepingBefore)
+  ) {
     console.log('');
     console.log('Plan is empty — nothing to apply.');
     return;
@@ -168,7 +209,21 @@ async function main() {
   console.log(`Own logins: linked ${links.length - linkErrors.length}`);
   for (const error of linkErrors) console.log(`  ✗ ${error}`);
 
-  if ((result && result.errors.length > 0) || contactErrors.length > 0 || linkErrors.length > 0 || membershipErrors.length > 0) {
+  // Planned again now Klubfunder's contacts are written, since writing one
+  // removes a contact given at the gate already.
+  const housekeeping = await housekeepingFor(supabase);
+  const housekeepingErrors = await applyHousekeeping({ ...housekeeping, reminders: [] }, supabase);
+  console.log('');
+  console.log(describeHousekeeping({ ...housekeeping, reminders: [] }, true));
+  for (const error of housekeepingErrors) console.log(`  ✗ ${error}`);
+
+  if (
+    (result && result.errors.length > 0) ||
+    contactErrors.length > 0 ||
+    linkErrors.length > 0 ||
+    membershipErrors.length > 0 ||
+    housekeepingErrors.length > 0
+  ) {
     process.exit(1);
   }
 }

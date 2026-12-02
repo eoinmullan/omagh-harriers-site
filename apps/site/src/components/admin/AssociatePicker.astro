@@ -29,6 +29,13 @@ const onFile = [...(current ? [current] : []), ...free.filter((associate) => ass
           <option value={associate.id} selected={associate.id === current?.id}>{associate.name}</option>
         ))}
       </select>
+      {current && (
+        <p class="text-xs text-gray-500 mt-1">
+          To correct {current.name}’s name, change it on
+          <a href={`/admin/associates/${current.id}`} class="underline hover:text-gray-700">their page</a>. Somebody new
+          adds a second person.
+        </p>
+      )}
     </div>
   )}
   <div class="new-name">

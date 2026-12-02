@@ -13,10 +13,12 @@ export interface NotAMember {
   householdName: string | null;
   /** What their login holds, or null when they have none. */
   holds: Holds | null;
+  /** False once they're taken off the list: listed last, muted, as a member who has left is. */
+  isActive: boolean;
 }
 
 export function peopleWhoAreNotMembers(
-  associates: readonly { id: string; name: string }[],
+  associates: readonly { id: string; name: string; is_active: boolean }[],
   logins: readonly {
     principal_id: string;
     associate_id: string | null;
@@ -39,9 +41,13 @@ export function peopleWhoAreNotMembers(
             ? (households.namesById.get(login.principal_id) ?? null)
             : null,
         holds: login ? holdsOf(login) : null,
+        isActive: associate.is_active,
       };
     })
-    .sort((a, b) => surnameFirst(a.name).localeCompare(surnameFirst(b.name), 'en-GB'));
+    .sort(
+      (a, b) =>
+        Number(b.isActive) - Number(a.isActive) || surnameFirst(a.name).localeCompare(surnameFirst(b.name), 'en-GB'),
+    );
 }
 
 // Members are listed by surname, so the people after them are too.

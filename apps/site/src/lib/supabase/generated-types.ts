@@ -428,6 +428,7 @@ export type Database = {
       }
       guests: {
         Row: {
+          anonymised_at: string | null
           created_at: string
           created_by: string
           first_name: string
@@ -437,6 +438,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          anonymised_at?: string | null
           created_at?: string
           created_by: string
           first_name: string
@@ -445,6 +447,7 @@ export type Database = {
           under_18?: boolean
         }
         Update: {
+          anonymised_at?: string | null
           created_at?: string
           created_by?: string
           first_name?: string
@@ -917,6 +920,23 @@ export type Database = {
       }
     }
     Views: {
+      guests_seen: {
+        Row: {
+          guest_id: string | null
+          last_seen: string | null
+          sessions: number | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "attendance_guest_id_fkey"
+            columns: ["guest_id"]
+            isOneToOne: false
+            referencedRelation: "guests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       principal_balances: {
         Row: {
           balance_pence: number | null
@@ -967,6 +987,7 @@ export type Database = {
         }
         Returns: string
       }
+      anonymise_guests: { Args: { p_guest_ids: string[] }; Returns: number }
       can_run_a_session: { Args: Record<PropertyKey, never>; Returns: boolean }
       current_app_role: { Args: Record<PropertyKey, never>; Returns: string }
       current_associate_id: {

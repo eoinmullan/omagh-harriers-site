@@ -213,13 +213,30 @@ Safeguarding forms follow the same seasons. From step 1, Home asks each
 account for the new season's form; last season's still counts until grace
 ends. Then:
 
-4. **After the grace period ends**, open `/admin/settings` and, under
-   *Safeguarding form*, *Forms from lapsed seasons*, press **Delete**. It deletes
-   every form whose season is over, with the emergency contacts those forms
-   gave (Klubfunder's stay). This is the club's retention rule for the
-   forms: a child who doesn't re-register has their form deleted. Nothing
-   runs it on a schedule, so it's this step or nothing. The count there says
-   how many are waiting, so a missed year shows itself.
+4. **After the grace period ends**, the next Klubfunder sync deletes every
+   form whose season is over, with the emergency contacts those forms gave
+   (Klubfunder's stay). Its dry run says how many. This is the club's
+   retention rule for the forms: a child who doesn't re-register has their
+   form deleted. To do it at once, open `/admin/settings` and, under
+   *Safeguarding form*, *Forms from lapsed seasons*, press **Delete**. The
+   count there says how many are waiting.
+
+---
+
+## Housekeeping, every sync
+
+Nothing on the site runs on a schedule, so the Klubfunder sync does what has
+to happen every so often (`CLAUDE.md`, *Klubfunder sync*). Run it every few
+weeks, even with no change in Klubfunder, and read the dry run's
+**Housekeeping** and **Reminders** lines:
+
+- guests not seen for a year, anonymised: the contact deleted and the name
+  replaced, their nights and cash kept
+- a contact a member gave at the gate, removed once a form or Klubfunder
+  gives one
+- safeguarding forms from lapsed seasons, deleted (step 4 above)
+- a reminder when the training times run out within two weeks, and when
+  Microsoft sign-in's secret is within 60 days of expiring
 
 ---
 

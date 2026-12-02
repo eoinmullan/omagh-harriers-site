@@ -40,7 +40,9 @@ import {
 import { guestsFound, guestsTab, guestsToShow, type Guest } from '../../lib/training/guests';
 import type { SelectableSession } from '../../lib/training/tonight';
 import {
+  COACH_NAMES,
   coachFrom,
+  coachesToChoose,
   describeCoaches,
   listCoaches,
   recentCoaches,
@@ -172,8 +174,6 @@ function withCoaches(known: readonly Coach[], more: readonly Coach[]): Coach[] {
   return [...known, ...more.filter((coach) => !ids.has(coach.id))];
 }
 
-const COACH_NAMES = 'id, member:member_id(first_name, surname), associate:associate_id(name)' as const;
-
 /** One per session, so last Monday's list is never mistaken for tonight's. */
 function snapshotKey(sessionId: string): string {
   return `night:${sessionId}`;
@@ -300,7 +300,9 @@ export function AttendanceView({
               .from('credit_transactions')
               .select('principal_id, type, amount_pence')
               .eq('session_id', session.id),
-            supabase.from('guests').select('id, first_name, surname'),
+            // Not those anonymised a year after they last came (0044): a guest
+            // who comes back is added again, with a contact.
+            supabase.from('guests').select('id, first_name, surname').is('anonymised_at', null),
             // Which children have no safeguarding form, as ids and nothing
             // else (migration 0032).
             supabase.rpc('members_with_no_safeguarding_form', { p_questions_version: QUESTIONS_VERSION }),
@@ -418,7 +420,7 @@ export function AttendanceView({
       setState({
         phase: 'ready',
         data: {
-          coaches: coachRows.error ? undefined : withCoaches((coachRows.data ?? []).map(coachFrom), tonightsCoaches?.named ?? []),
+          coaches: coachRows.error ? undefined : withCoaches(coachesToChoose(coachRows.data ?? []), tonightsCoaches?.named ?? []),
           coachesTonight: tonightsCoaches?.ids,
           recentCoaches: recentCoachRows.error
             ? undefined
@@ -506,7 +508,7 @@ export function AttendanceView({
     const supabase = createSupabaseBrowserClient();
 
     try {
-      const [attendanceRows, cashRows, balances, tonightCoachRows] = await Promise.all([
+      const [attendanceRows, cashRows, balances, tonightCoachRows, coachRows] = await Promise.all([
         supabase
           .from('attendance')
           .select('id, member_id, guest_id, amount_paid_pence')
@@ -517,6 +519,9 @@ export function AttendanceView({
           .eq('session_id', session.id),
         supabase.from('principal_balances').select('principal_id, balance_pence'),
         supabase.from('session_coaches').select(`coach_id, coach:coach_id(${COACH_NAMES})`).eq('session_id', session.id),
+        // Every coach too, so one an admin has just marked can be found. The
+        // club has ten at most.
+        supabase.from('coaches').select(COACH_NAMES).eq('is_active', true),
       ]);
 
       if (attendanceRows.error || cashRows.error || balances.error) return;
@@ -544,10 +549,11 @@ export function AttendanceView({
             guestPayments,
             memberCash,
             households,
-            ...(tonightsCoaches && {
-              coachesTonight: tonightsCoaches.ids,
-              coaches: withCoaches(current.data.coaches ?? [], tonightsCoaches.named),
-            }),
+            coaches: withCoaches(
+              coachRows.error ? (current.data.coaches ?? []) : coachesToChoose(coachRows.data ?? []),
+              tonightsCoaches?.named ?? [],
+            ),
+            ...(tonightsCoaches && { coachesTonight: tonightsCoaches.ids }),
             cash: (cashRows.data ?? []).map((row): CashRow => ({
               principalId: row.principal_id,
               type: row.type,

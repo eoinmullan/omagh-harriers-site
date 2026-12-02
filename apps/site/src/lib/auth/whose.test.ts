@@ -246,4 +246,17 @@ describe('associateToOffer', () => {
   it('only names the Klubfunder login, not one the superuser added', () => {
     expect(associateToOffer('Mary Kelly', [{ ...shared, source: 'manual' }], children)).toBeUndefined();
   });
+
+  it('offers the associate already on file by that name, rather than a second one', () => {
+    const onFile = [
+      { id: 'a-pat', name: 'Pat Doyle' },
+      { id: 'a-mary', name: 'mary  kelly' },
+    ];
+
+    expect(associateToOffer('Mary Kelly', [shared], children, onFile)).toEqual({
+      loginId: 'l-kelly',
+      name: 'mary  kelly',
+      associateId: 'a-mary',
+    });
+  });
 });

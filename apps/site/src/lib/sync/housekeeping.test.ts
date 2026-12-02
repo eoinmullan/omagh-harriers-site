@@ -1,0 +1,94 @@
+import { describe, expect, it } from 'vitest';
+import { describeHousekeeping, housekeepingIsEmpty, planHousekeeping, type HousekeepingFacts } from './housekeeping';
+
+const now = new Date('2026-12-02T12:00:00Z');
+
+function facts(overrides: Partial<HousekeepingFacts> = {}): HousekeepingFacts {
+  return {
+    guests: [],
+    memberContacts: [],
+    lapsedForms: [],
+    scheduleEnds: '2027-06-30',
+    today: '2026-12-02',
+    now,
+    ...overrides,
+  };
+}
+
+describe('planHousekeeping', () => {
+  it('anonymises a guest not seen or added for a year', () => {
+    const plan = planHousekeeping(
+      facts({
+        guests: [
+          { id: 'g-gone', createdAt: '2024-05-01T18:00:00Z', lastSeen: '2025-11-20T18:45:00Z' },
+          { id: 'g-seen', createdAt: '2024-05-01T18:00:00Z', lastSeen: '2026-01-10T18:45:00Z' },
+          { id: 'g-new', createdAt: '2026-11-30T18:00:00Z', lastSeen: null },
+        ],
+      }),
+    );
+
+    expect(plan.guestsToAnonymise).toEqual(['g-gone']);
+  });
+
+  it('removes a contact given at the gate once a form or Klubfunder gives one', () => {
+    const plan = planHousekeeping(
+      facts({
+        memberContacts: [
+          { member_id: 'm-form', source: 'guest' },
+          { member_id: 'm-form', source: 'form' },
+          { member_id: 'm-kf', source: 'klubfunder' },
+          { member_id: 'm-kf', source: 'guest' },
+          { member_id: 'm-only', source: 'guest' },
+        ],
+      }),
+    );
+
+    expect(plan.gateContacts).toEqual(['m-form', 'm-kf']);
+  });
+
+  it('passes the lapsed forms through', () => {
+    expect(planHousekeeping(facts({ lapsedForms: ['m-1'] })).lapsedForms).toEqual(['m-1']);
+  });
+
+  it('reminds that the training times run out within two weeks', () => {
+    const plan = planHousekeeping(facts({ scheduleEnds: '2026-12-10' }));
+
+    expect(plan.reminders).toEqual([
+      'The training times on the website run out on 10 December 2026. Extend apps/site/src/data/training-schedule.ts before then.',
+    ]);
+  });
+
+  it('says when the training times have already run out', () => {
+    const plan = planHousekeeping(facts({ scheduleEnds: '2026-11-30' }));
+
+    expect(plan.reminders[0]).toMatch(/^The training times on the website ran out on 30 November 2026/);
+  });
+
+  it('reminds about nothing while the times run for longer', () => {
+    expect(planHousekeeping(facts()).reminders).toEqual([]);
+  });
+});
+
+describe('describeHousekeeping', () => {
+  it('says there is nothing to do', () => {
+    const plan = planHousekeeping(facts());
+
+    expect(housekeepingIsEmpty(plan)).toBe(true);
+    expect(describeHousekeeping(plan)).toBe('Housekeeping: nothing to do.');
+  });
+
+  it('lists each step and the reminders', () => {
+    const plan = { guestsToAnonymise: ['g'], gateContacts: [], lapsedForms: ['a', 'b'], reminders: ['Do the thing.'] };
+
+    expect(describeHousekeeping(plan)).toBe(
+      [
+        'Housekeeping:',
+        '  - 1 guest to anonymise, with their contacts: not seen or added for 12 months',
+        '  - 2 safeguarding forms from lapsed seasons to delete, with the contacts they gave',
+        '',
+        'Reminders:',
+        '  ! Do the thing.',
+      ].join('\n'),
+    );
+  });
+});

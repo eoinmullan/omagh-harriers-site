@@ -6,24 +6,9 @@ import {
   planGuestAge,
   planGuestContact,
   planGuestName,
-  seenByGuest,
 } from './guest-records';
 
 const now = new Date('2026-12-01T12:00:00Z');
-
-describe('seenByGuest', () => {
-  it('counts each guest’s sessions and keeps the latest', () => {
-    const seen = seenByGuest([
-      { guestId: 'g1', startsAt: '2026-11-03T18:45:00Z' },
-      { guestId: 'g1', startsAt: '2026-11-24T18:45:00Z' },
-      { guestId: 'g1', startsAt: '2026-11-10T18:45:00Z' },
-      { guestId: 'g2', startsAt: '2026-10-01T18:45:00Z' },
-    ]);
-
-    expect(seen.get('g1')).toEqual({ sessions: 3, lastSeen: '2026-11-24T18:45:00Z' });
-    expect(seen.get('g2')).toEqual({ sessions: 1, lastSeen: '2026-10-01T18:45:00Z' });
-  });
-});
 
 describe('isListedWithoutSearch', () => {
   it('lists a guest seen within the last twelve months', () => {

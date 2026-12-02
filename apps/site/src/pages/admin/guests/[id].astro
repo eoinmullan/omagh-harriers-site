@@ -41,7 +41,7 @@ if (!id) return Astro.redirect('/admin/members');
 const adminClient = createSupabaseAdminClientFromLocals(Astro.locals);
 
 const loadGuest = async () =>
-  orThrow(await adminClient.from('guests').select('id, first_name, surname, under_18').eq('id', id).maybeSingle());
+  orThrow(await adminClient.from('guests').select('id, first_name, surname, under_18, anonymised_at').eq('id', id).maybeSingle());
 const loadHasContact = async () =>
   Boolean(orThrow(await adminClient.from('guest_contacts').select('guest_id').eq('guest_id', id).maybeSingle()));
 
@@ -58,6 +58,10 @@ if (Astro.request.method === 'POST') {
 
   if (!guest) {
     error = 'That guest has already been linked to a member, or no longer exists.';
+  } else if (guest.anonymised_at) {
+    // Anonymised a year after they last came (0044): there's nobody left to
+    // name or contact. A guest who comes back is added again.
+    error = 'This guest has been anonymised, so their details can’t be changed.';
   } else if (action === 'name') {
     const plan = planGuestName({ firstName: field('first_name'), surname: field('surname') });
     if ('problem' in plan) error = plan.problem;
@@ -116,7 +120,7 @@ success = takeFlash(Astro.cookies);
 const guest = orThrow(
   await adminClient
     .from('guests')
-    .select('id, first_name, surname, under_18, created_at, creator:logins!created_by(associate:associate_id(name), member:member_id(first_name, surname), household:principal_id(display_name))')
+    .select('id, first_name, surname, under_18, created_at, anonymised_at, creator:logins!created_by(associate:associate_id(name), member:member_id(first_name, surname), household:principal_id(display_name))')
     .eq('id', id)
     .maybeSingle(),
 );
@@ -173,8 +177,16 @@ const DIALOG_ACTIONS = ['name', 'age', 'contact', 'link'];
     <Fragment slot="pills">
       <Pill tone="gray">Guest</Pill>
       {guest.under_18 && <Pill tone="amber">Under 18</Pill>}
+      {guest.anonymised_at && <Pill tone="gray">Anonymised</Pill>}
     </Fragment>
-    <p class="text-gray-500">Trains as a guest, paying at the gate. Guests can't sign in to the site.</p>
+    {guest.anonymised_at ? (
+      <p class="text-gray-500">
+        Not seen for a year, so their name and contact were removed on {formatClubDate(guest.anonymised_at)}. Their
+        sessions and what they paid stay. If they come back, they’re added as a new guest.
+      </p>
+    ) : (
+      <p class="text-gray-500">Trains as a guest, paying at the gate. Guests can't sign in to the site.</p>
+    )}
     <Fragment slot="figures">
       <Figure label="Sessions" value={sessions.length} hint={sessions[0] ? `last ${formatClubDateTime(sessions[0].starts_at)}` : 'not trained yet'} />
       <Figure label="Paid" value={formatPounds(totalPaid)} hint="in cash, at the gate" />
@@ -185,15 +197,17 @@ const DIALOG_ACTIONS = ['name', 'age', 'contact', 'link'];
     <SummaryList>
       <SummaryRow label="Name">
         {name}
-        <button slot="action" type="button" data-open-dialog="guest-name" class="btn-link text-sm">Change</button>
+        {!guest.anonymised_at && <button slot="action" type="button" data-open-dialog="guest-name" class="btn-link text-sm">Change</button>}
       </SummaryRow>
       <SummaryRow label="Under 18">
         {guest.under_18 ? 'Yes' : 'No'}
-        <button slot="action" type="button" data-open-dialog="guest-age" class="btn-link text-sm">Change</button>
+        {!guest.anonymised_at && <button slot="action" type="button" data-open-dialog="guest-age" class="btn-link text-sm">Change</button>}
       </SummaryRow>
       <SummaryRow label="Emergency contact">
         {contact ? `On file · given ${formatClubDate(contact.updated_at)}` : <span class="text-gray-400">None on file</span>}
-        <button slot="action" type="button" data-open-dialog="guest-contact" class="btn-link text-sm">{contact ? 'Replace' : 'Add'}</button>
+        {!guest.anonymised_at && (
+          <button slot="action" type="button" data-open-dialog="guest-contact" class="btn-link text-sm">{contact ? 'Replace' : 'Add'}</button>
+        )}
       </SummaryRow>
       <SummaryRow label="Added">
         {formatClubDate(guest.created_at)} by {loginName(guest.creator)}
@@ -201,6 +215,7 @@ const DIALOG_ACTIONS = ['name', 'age', 'contact', 'link'];
     </SummaryList>
   </Section>
 
+  {!guest.anonymised_at && (
   <Section title="Joined the club?" description="Once they're a member and the Klubfunder sync has added them, link them to their member record.">
     <button slot="actions" type="button" data-open-dialog="guest-link" class="btn btn-secondary btn-sm">Link to a member</button>
     <p class="text-sm text-gray-600">
@@ -213,6 +228,7 @@ const DIALOG_ACTIONS = ['name', 'age', 'contact', 'link'];
       </p>
     )}
   </Section>
+  )}
 
   <Section title="Training history" count={sessions.length}>
     {sessions.length === 0 ? (

@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '../supabase/types';
 import { everyRow } from '../supabase/every-row';
+import { COACH_NAMES } from '../training/coaches';
 import { clubDayWindow } from '../training/tonight';
 import { assembleCopy, type EmergencyCopy } from './copy';
 
@@ -54,7 +55,7 @@ export async function fetchCopy(supabase: SupabaseClient<Database>, authUserId: 
       ? { data: [], error: null }
       : await supabase
           .from('session_coaches')
-          .select('session_id, coach:coach_id(id, member:member_id(first_name, surname), associate:associate_id(name))')
+          .select(`session_id, coach:coach_id(${COACH_NAMES})`)
           .in('session_id', sessionIds);
   if (sessionCoaches.error) throw new Error(sessionCoaches.error.message);
 

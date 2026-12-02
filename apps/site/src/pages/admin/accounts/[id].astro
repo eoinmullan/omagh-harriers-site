@@ -329,7 +329,8 @@ const contactEmail = contactEmailOf(principal, logins);
 const loginOfMember = new Map(logins.flatMap((login) => (login.member_id && login.is_active ? [[login.member_id, login] as const] : [])));
 const activeMembers = members.filter((m) => m.is_active);
 // A parent's account: one tap makes the account holder an associate (Phase 13).
-const associate = isSuperuser ? associateToOffer(principal.display_name, logins, members) : undefined;
+const associatesWithNoLogin = isSuperuser ? await loadAssociatesWithNoLogin(adminClient) : [];
+const associate = isSuperuser ? associateToOffer(principal.display_name, logins, members, associatesWithNoLogin) : undefined;
 // A member has one login of their own at most, stopped or not.
 const loginIdOfMember = new Map(logins.flatMap((login) => (login.member_id ? [[login.member_id, login.id] as const] : [])));
 const memberName = (memberId: string) => {
@@ -343,7 +344,6 @@ function describeWhose(login: (typeof logins)[number]): string {
   return 'Shared';
 }
 const addLoginFormId = newFormId();
-const associatesWithNoLogin = isSuperuser ? await loadAssociatesWithNoLogin(adminClient) : [];
 const radioClass =
   'flex items-start gap-3 border border-gray-200 rounded-md px-3 py-2.5 min-h-11 cursor-pointer has-[:checked]:border-gray-900 has-[:checked]:bg-gray-50';
 
@@ -712,9 +712,14 @@ const reopenDialog = error ? DIALOG_FOR_ACTION[postedAction] : undefined;
       <input type="hidden" name="action" value="login_whose" />
       <input type="hidden" name="login_id" value={associate.loginId} />
       <input type="hidden" name="whose" value="person" />
-      <input type="hidden" name="associate_name" value={associate.name} />
+      {associate.associateId ? (
+        <input type="hidden" name="associate_id" value={associate.associateId} />
+      ) : (
+        <input type="hidden" name="associate_name" value={associate.name} />
+      )}
       <p class="text-sm text-gray-600">
         This account’s Klubfunder email becomes {associate.name}’s own, so it can be given access.
+        {associate.associateId && ` They’re already on file as an associate, and this is linked to them.`}
       </p>
       <p class="text-sm text-gray-600">
         Only if the email is theirs alone. Access given to it reaches whoever reads that email, so a family email

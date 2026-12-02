@@ -183,24 +183,28 @@ export function planAssociateLogin(request: { email: string; account: string; ac
   return { email, accountId: request.account };
 }
 
-
 /**
  * The account holder to offer as an associate (Phase 13): an account whose
  * Klubfunder login is shared and whose name isn't one of its members, which
  * is a parent's. Naming the login after them is what makes them an
- * associate, who can then be given access. Undefined when there's nothing to
- * offer.
+ * associate, who can then be given access. An associate already on file by
+ * that name with no login, such as one added as a coach, is offered rather
+ * than a second one. Undefined when there's nothing to offer.
  */
 export function associateToOffer(
   accountName: string,
   logins: readonly ({ id: string; source: string; is_active: boolean } & LoginOwner)[],
   members: readonly { first_name: string; surname: string; is_active: boolean }[],
-): { loginId: string; name: string } | undefined {
+  associatesWithNoLogin: readonly { id: string; name: string }[] = [],
+): { loginId: string; name: string; associateId?: string } | undefined {
   const login = logins.find((candidate) => candidate.source === 'klubfunder' && candidate.is_active && !isOnePersons(candidate));
   if (!login) return undefined;
   const named = normaliseForSearch(accountName);
   if (members.some((member) => member.is_active && normaliseForSearch(`${member.first_name} ${member.surname}`) === named)) {
     return undefined;
   }
-  return { loginId: login.id, name: accountName.trim() };
+  const onFile = associatesWithNoLogin.find((associate) => normaliseForSearch(associate.name) === named);
+  return onFile
+    ? { loginId: login.id, name: onFile.name, associateId: onFile.id }
+    : { loginId: login.id, name: accountName.trim() };
 }

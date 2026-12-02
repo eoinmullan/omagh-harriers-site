@@ -1,7 +1,7 @@
 import type { SupabaseAdminClient } from '../supabase/admin';
 import { everyRow } from '../supabase/every-row';
 import { orThrow } from '../supabase/or-throw';
-import { bySurname, coachFrom, type Coach, type CoachChanges } from './coaches';
+import { COACH_NAMES, bySurname, coachFrom, coachesToChoose, type Coach, type CoachChanges } from './coaches';
 
 // The reads and the write behind coaching on a member's page and an
 // associate's (0041). The rules are in coaches.ts; this only reaches the
@@ -67,12 +67,10 @@ export async function loadSessionsCoached(
   return { shown: sessions.slice(0, SESSIONS_SHOWN), total: sessions.length };
 }
 
-const COACH_NAMES = 'id, member:member_id(first_name, surname), associate:associate_id(name)' as const;
-
 /** Every coach an admin can choose for a session, by surname. */
 export async function loadCoachChoices(adminClient: SupabaseAdminClient): Promise<Coach[]> {
   const rows = orThrow(await adminClient.from('coaches').select(COACH_NAMES).eq('is_active', true)) ?? [];
-  return rows.map(coachFrom).sort(bySurname);
+  return coachesToChoose(rows);
 }
 
 /** Who coached each of these sessions, by session id, each list by surname. */

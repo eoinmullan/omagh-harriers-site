@@ -12,7 +12,8 @@ and on desktop with a ZZ superuser login, a ZZ coach who doesn't sign in, a
 ZZ guest under 18 and a ZZ session. All of it was removed afterwards. No real
 record was touched.
 
-**Nothing here has been fixed yet.** Severity is how much it matters before
+**What was done** is under each finding. G1–G4 and G6–G9 were fixed on
+2 December, and G5 and G10 were decided against. Severity is how much it matters before
 go-live: **High** loses or misattributes data or opens something it
 shouldn't; **Medium** is a real problem somebody will meet; **Low** is polish,
 consistency or code quality.
@@ -59,6 +60,13 @@ member, so filter after the read, or in a view. Or have the sync set
 `coaches.is_active = false` when it deactivates a member. Filtering is
 simpler and survives a reactivation.
 
+**Done (2 December):** filtered. `coachesToChoose` in `coaches.ts` leaves
+out a coach whose member is inactive or whose associate is off the list,
+for the coach sheet and the admin choices, and Members' Coaches filter uses
+the same `isStillWithTheClub`. Every read uses one `COACH_NAMES` select,
+which takes the select-string point of G12 with it. Checked with a ZZ member
+who had left: not in the sheet, its search or the filter.
+
 ## G2. "Make Mary Kelly an associate" makes a second Mary Kelly
 
 **Medium · data integrity**
@@ -73,6 +81,11 @@ login. Add account and the login forms were fixed for exactly this on
 **What to do:** have `associateToOffer` look for an associate with no login
 whose name matches the account's (`normaliseForSearch`). If there is one,
 offer to link that one, posting its `associate_id`.
+
+**Done (2 December):** `associateToOffer` takes the associates with no login
+and offers the one whose name matches, and the dialog says they're already
+on file. Checked with a ZZ account and associate both named ZZ Mary Kelly:
+the login was linked, and there was still one ZZ Mary Kelly.
 
 ## G3. Changing whose a login is to "Somebody new" leaves the old associate behind
 
@@ -91,6 +104,10 @@ the associate, so a superuser fixing a typo the old way now gets a duplicate.
 - when the login's own associate is replaced, offer to take the old one off
   the list.
 
+**Done (2 December):** the first. Under *Which associate*, for a login that's
+already an associate's: "To correct Mary Kely's name, change it on their
+page. Somebody new adds a second person", linking to the page.
+
 ## G4. The coach sheet is empty until a squad has history
 
 **Medium · usability**
@@ -106,6 +123,11 @@ in the browser: two coaches on file, neither offered.
 surname. The club has a handful, so the list stays short. Alternatively,
 list every coach under the recent ones, as "Other coaches".
 
+**Done (2 December):** the sheet lists every coach: the squad's recent
+coaches first, under *Coached this squad lately*, then *Other coaches* by
+surname. With no recent coaches it's the whole list, unheaded. The search
+narrows it. The club has ten coaches at most.
+
 ## G5. A snapshot from before the update says nobody is a coach
 
 **Low · offline**
@@ -120,6 +142,9 @@ It lasts until the next online load.
 **What to do:** treat `coaches === undefined` as "not known on this phone",
 and say coaches can be added once there's signal.
 
+**Decided against (2 December):** nothing is live yet, so no phone holds a
+snapshot from before the update.
+
 ## G6. A newly marked coach can't be found until the night reloads
 
 **Low · registrar app**
@@ -132,6 +157,10 @@ the other phone ticks them in, or the session is reopened.
 
 **What to do:** add the active coaches to the catch-up. It's one small query,
 or only refetch it on a nudge.
+
+**Done (2 December):** the catch-up reads every active coach too. Checked
+with a night open: a ZZ associate marked as a coach behind it appeared in the
+sheet without reopening the night.
 
 ## G7. Guest contacts brought to a member can outlive their reason
 
@@ -148,6 +177,21 @@ which has no retention yet. Both belong with Phase 14's unticked privacy item.
 year after last seen). Also drop a `guest` contact once a safeguarding form
 gives one.
 
+**Done (2 December):** in the Klubfunder sync, as housekeeping
+(`lib/sync/housekeeping.ts`), since it's the one job run every so often. It
+anonymises a guest a year after they last came or were added (`0044`,
+`0045`): contact deleted, name made *Anonymised Guest*, Under 18 cleared,
+nights and cash kept, and left out of Members and the registrar app. Keeping
+the guest and deleting only the contact was the first version, and was
+dropped as a trap: an under-18 guest coming back would be ticked in with no
+contact. Deleting the guest would have taken their sign-ins, and the cash on
+them, out of old nights' figures. It also removes a member's `guest` contact
+once a form or Klubfunder gives one. The same pass
+now deletes lapsed safeguarding forms (the yearly button on Settings stays)
+and reminds when the training times or the Microsoft secret are about to run
+out. Against the live data on 2 December it had nothing to do. The privacy
+notice still has to say a year, with Phase 14's item.
+
 ## G8. Members reads every guest sign-in ever
 
 **Low · performance**
@@ -162,6 +206,10 @@ round trips (`:140–141`).
 `starts_at` (sized by guests, as `squad_regulars` is sized by membership).
 Read associates and coaches in parallel with the other reads.
 
+**Done (2 December):** migration `0043` adds `guests_seen`, one row per guest
+with their count and last session, read only with the service role. Members'
+seven independent reads now go together.
+
 ## G9. Associates taken off the list can't be found again
 
 **Low · admin**
@@ -172,6 +220,9 @@ somebody holding the address can reach it.
 
 **What to do:** list them as inactive members are: muted, at the end of
 Associates, or found only by a search (`data-search-only`).
+
+**Done (2 December):** listed muted at the end of Associates, as inactive
+members are, saying *off the list*, and carrying no filter tags.
 
 ## G10. Session coaches aren't checked against the session or the coach
 
@@ -185,6 +236,10 @@ that's what database checks are for.
 **What to do:** optional. A `BEFORE INSERT` trigger refusing an inactive
 coach or a cancelled session, with a sentence, like the guards in
 `sign_in_member`.
+
+**Decided against (2 December):** an admin may want to add a coach who has
+since stopped to a past session, or a coach to a cancelled session that's
+being put back on.
 
 ## G11. Wording and small inconsistencies
 
@@ -215,12 +270,8 @@ coach or a cancelled session, with a sentence, like the guards in
   `AttendanceView.tsx` (`:162`, `:170`, `:807`). The other optimistic changes
   are pure functions in `night.ts`, with tests. These have none, against "the
   island decides nothing"
-- The coach-name select string is written three times:
-  - `COACH_NAMES` in `AttendanceView.tsx:175`
-  - again in `coach-page.ts`
-  - inline in `lib/emergency/fetch-copy.ts:57`
-  
-  One exported constant would keep them in step
+- ~~The coach-name select string is written three times~~. Done with G1:
+  one `COACH_NAMES` in `coaches.ts`
 - `planCoach` takes a `name` both pages pass as `'They'`, and its `success`
   sentence is ignored, because the pages write their own
   (`members/[id].astro:98`, `associates/[id].astro:96`). Drop the parameter,

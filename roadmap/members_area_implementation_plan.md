@@ -1392,7 +1392,7 @@ and when one joins the club, their history follows them.
 - [x] The ZZ and go-live scripts clear guests' contacts, guest openings, contacts a linked guest brought to a member and the *Was a guest* date
 - [x] `CLAUDE.md` (*Guests are a third list*, *Emergency contacts*, *Guests in the admin area*) and `OPERATIONS.md` (the test-data scripts)
 - [ ] Clear the guests on file before `0040` (SQL in the Supabase console)
-- [ ] The privacy notice: guests' contacts, who sees them and how long they're kept (with Phase 8's revision). Retention isn't built yet: the proposal is a year after the guest was last seen
+- [ ] The privacy notice: guests' contacts, who sees them and how long they're kept (with Phase 8's revision). Retention is built: the Klubfunder sync anonymises a guest a year after they last came, deleting their contact and name (2 December 2026). The notice should say so
 
 ## Phase 15 — Coaches
 

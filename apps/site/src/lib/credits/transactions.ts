@@ -37,7 +37,12 @@ function reasonFor(entry: LedgerEntry): string {
     case 'top_up_stripe':
       return 'paid by card via Stripe';
     case 'top_up_cash':
-      return attributed(onTheNight('paid by cash at training', entry), entry.recordedBy);
+      // Cash with a session was taken at training; without one, an admin
+      // recorded it away from training.
+      return attributed(
+        entry.sessionStartsAt ? onTheNight('paid by cash at training', entry) : 'paid in cash',
+        entry.recordedBy,
+      );
     case 'session':
       return onTheNight(forMember(sessionName(entry.sessionSquad), entry.memberName), entry);
     case 'refund':
@@ -115,7 +120,7 @@ export function summariseEntry(entry: LedgerEntry): EntrySummary {
     case 'top_up_stripe':
       return summary('Card payment', []);
     case 'top_up_cash':
-      return summary('Cash paid at training', [by]);
+      return summary(entry.sessionStartsAt ? 'Cash paid at training' : 'Cash payment', [by]);
     case 'session':
       return summary(capitalised(sessionName(entry.sessionSquad)), [entry.memberName]);
     case 'refund':

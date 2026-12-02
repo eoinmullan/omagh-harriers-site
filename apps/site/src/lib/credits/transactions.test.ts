@@ -24,13 +24,13 @@ describe('describeEntry', () => {
       entry({ type: 'top_up_cash', amountPence: 1000, recordedBy: 'Eoin Mullan' }),
     );
 
-    expect(description).toBe('£10.00 added — paid by cash at training, recorded by Eoin Mullan');
+    expect(description).toBe('£10.00 added — paid in cash, recorded by Eoin Mullan');
   });
 
   it('omits the recorder when nobody is recorded', () => {
     const description = describeEntry(entry({ type: 'top_up_cash', amountPence: 1000 }));
 
-    expect(description).toBe('£10.00 added — paid by cash at training');
+    expect(description).toBe('£10.00 added — paid in cash');
   });
 
   it('says which member a session was charged for', () => {
@@ -212,8 +212,14 @@ describe('summariseEntry', () => {
   });
 
   it('says who took cash at training', () => {
+    expect(
+      summariseEntry({ type: 'top_up_cash', amountPence: 1000, recordedBy: 'Eoin Mullan', sessionStartsAt: '2026-11-17T19:00:00Z' }),
+    ).toEqual({ title: 'Cash paid at training', detail: 'recorded by Eoin Mullan' });
+  });
+
+  it('calls cash an admin recorded away from training a cash payment', () => {
     expect(summariseEntry({ type: 'top_up_cash', amountPence: 1000, recordedBy: 'Eoin Mullan' })).toEqual({
-      title: 'Cash paid at training',
+      title: 'Cash payment',
       detail: 'recorded by Eoin Mullan',
     });
   });

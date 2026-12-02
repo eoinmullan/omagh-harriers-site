@@ -599,6 +599,10 @@ const reopenDialog = error ? DIALOG_FOR_ACTION[postedAction] : undefined;
 
   <FormDialog id="record-cash" title="Record a cash payment" submitLabel="Record" error={error} reopen={reopenDialog === 'record-cash'}>
     <input type="hidden" name="action" value="cash" />
+    <p class="text-sm text-gray-600">
+      Cash handed over away from training. It adds to the balance and counts in the money report as cash the club took.
+      Cash taken at training is recorded in the registrar app.
+    </p>
     <input type="hidden" name="idempotency_key" value={`cash:${idempotencyKey}`} />
     <div class="grid grid-cols-[8rem_1fr] gap-4">
       <div>
@@ -607,13 +611,17 @@ const reopenDialog = error ? DIALOG_FOR_ACTION[postedAction] : undefined;
       </div>
       <div>
         <label class="field-label" for="cash-note">Note <span class="text-gray-400 font-normal">(optional)</span></label>
-        <input id="cash-note" type="text" name="note" placeholder="Paid at Monday track" class="field" />
+        <input id="cash-note" type="text" name="note" placeholder="Handed to the treasurer" class="field" />
       </div>
     </div>
   </FormDialog>
 
   <FormDialog id="adjust-balance" title="Adjust the balance" submitLabel="Adjust" error={error} reopen={reopenDialog === 'adjust-balance'}>
     <input type="hidden" name="action" value="adjust" />
+    <p class="text-sm text-gray-600">
+      A correction, not a payment: for when no money changed hands, such as putting a mistake right. It isn't counted in
+      the money report. Use Record cash for money handed over.
+    </p>
     <input type="hidden" name="idempotency_key" value={`adjust:${idempotencyKey}`} />
     <div class="grid grid-cols-2 gap-4">
       <div>

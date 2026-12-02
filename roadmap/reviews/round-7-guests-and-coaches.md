@@ -263,11 +263,12 @@ being put back on.
 - The go-live script's dry-run summary doesn't count session coaches, though
   it clears them (`clear-training-data.sql:30`)
 
-**Done (2 December), except the filter label:**
+**Done (2 December):**
 
 - The Coach row says *Yes* or *No*
-- The filter label is parked: the Members filters need rethinking as a
-  whole, on desktop and above all on a phone
+- The filter label was parked, then went with the rethink of the Members
+  filters it pointed to: Coach is under a **Role** menu now, beside **Who**
+  and **Status** (`f1be4b6`)
 - The Coach pill is teal, a colour of its own (`Pill.astro`)
 - Past sessions on a phone name their coaches, as upcoming ones do
 - Add account's name box is required for somebody new, and not once an

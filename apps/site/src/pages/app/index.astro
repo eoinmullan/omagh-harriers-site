@@ -58,10 +58,11 @@ export const prerender = true;
           <button type="button" data-try-again>Try again</button>
         </div>
         <noscript>
-          <style is:inline>[data-opening], main::after { display: none; } .lap { animation: none !important; }</style>
+          <style is:inline>[data-opening], .splash-sheen { display: none; } .lap { animation: none !important; }</style>
           <p>This needs JavaScript switched on.</p>
         </noscript>
       </div>
+      <div class="splash-sheen" aria-hidden="true"></div>
     </main>
   </body>
 </html>
@@ -154,8 +155,7 @@ export const prerender = true;
   .launch-status :is(a, button):focus-visible { outline: 3px solid white; outline-offset: 3px; }
   @media (prefers-reduced-motion: no-preference) {
     main:has([data-opening]:not([hidden])) .lap { animation: lap 1.8s linear infinite; }
-    main:has([data-opening]:not([hidden]))::after {
-      content: "";
+    main:has([data-opening]:not([hidden])) .splash-sheen {
       position: absolute;
       inset: 0;
       max-width: 32rem;
@@ -165,12 +165,13 @@ export const prerender = true;
       background: linear-gradient(100deg, transparent calc(50% - 2.75rem), #fff5dc80 calc(50% - 0.75rem),
         #fffcfa 50%, #fff5dc80 calc(50% + 0.75rem), transparent calc(50% + 2.75rem))
         100% 50% / 300% 100% no-repeat;
-      animation: splash-sheen 2.8s ease-in-out infinite;
+      /* Skip the offscreen approach while keeping the reflection's speed across the artwork. */
+      animation: splash-sheen 2.52s ease-in-out -0.7s;
     }
   }
   @keyframes splash-sheen {
     from { background-position-x: 100%; }
-    90%, to { background-position-x: 0%; }
+    to { background-position-x: 0%; }
   }
   @keyframes lap { to { stroke-dashoffset: -100; } }
 </style>
@@ -223,11 +224,12 @@ export const prerender = true;
     choose.hidden = false;
   }
 
-  async function launch() {
+  async function launch(sweepFinished?: Promise<unknown>) {
     opening.hidden = false;
     offline.hidden = true;
     choose.hidden = true;
-    const where = whereToLaunch(readRemembered(phoneStore), await hasSignal());
+    const [online] = await Promise.all([hasSignal(), sweepFinished]);
+    const where = whereToLaunch(readRemembered(phoneStore), online);
     if ('goTo' in where) {
       openSection(where.goTo);
       return;
@@ -249,5 +251,12 @@ export const prerender = true;
   }
 
   const previewSplash = import.meta.env.DEV && new URLSearchParams(window.location.search).has('preview');
-  if (!previewSplash) void launch();
+  const sheen = document.querySelector<HTMLElement>('.splash-sheen')!;
+  if (previewSplash) {
+    sheen.style.animationIterationCount = 'infinite';
+  } else {
+    const sweep = sheen.getAnimations()[0];
+    // Changing to reduced motion mid-sweep cancels the animation and releases the launch.
+    void launch(sweep?.finished.catch(() => {}));
+  }
 </script>

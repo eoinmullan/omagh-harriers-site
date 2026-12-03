@@ -1096,6 +1096,9 @@ Dashboard steps are under *Card top-ups* in `OPERATIONS.md`.
   while it was open, because the money has been taken. The page refuses to
   open Checkout for an account nobody on is a member of; the ledger trigger
   refuses only cash (migration `0035`)
+- **A recorded top-up nudges the registrar app** (`nudgeTheRegistrarApp`),
+  so a parent paying at the gate shows on the phones within a second. There's
+  no "pending" state: an account may sit in the red until the parent tops up
 - **The Home button carries `data-wip`** until card payments go live, and
   without `STRIPE_SECRET_KEY` the page says they aren't switched on
 

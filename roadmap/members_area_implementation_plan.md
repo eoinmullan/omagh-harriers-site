@@ -166,14 +166,14 @@ switched on, so production is unchanged until both are dealt with.
 
 **Open questions, to settle before building:**
 
-- **Amounts.** £10 / £20 / £40 was pencilled in and never confirmed. Fixed buttons only, or a custom amount with a minimum?
+- ~~**Amounts.**~~ Fixed buttons, £10 / £20 / £40, no custom amount (agreed with the chair 1 Dec 2026)
 - ~~**Who pays the fee.**~~ The club, agreed with the chair 1 Dec 2026
 - **Stripe account access.** Partly settled (29 Nov 2026): the club already has a Stripe **Standard** account, connected through Klubfunder for membership payments (`acct_1Fk5E3KoJr6vuBOT`, shown under Stripe Account in Klubfunder). Top-ups use the same account, with a restricted key rather than the full secret key. Eoin was added as a Developer on 1 Dec 2026
 - ~~**Refunds.**~~ In cash at launch, as the terms say (agreed with the chair 1 Dec 2026). Refunds to the card through Stripe are a possible follow-up in 2027
 - ~~**Running on Cloudflare.**~~ Settled: plain `fetch` and SubtleCrypto, no Stripe SDK. The site makes one call and checks one signature
 - ~~**Middleware.**~~ Settled: the webhook is `/api/stripe/webhook`, outside the gate
 - **Terms and privacy notice.** Stripe becomes a processor of payment data, and card payment needs its own terms (see the Ts&Cs work in Phase 8)
-- **Registrar app.** Does the balance a registrar sees need to say a card top-up is pending? A webhook normally lands within seconds, so probably not
+- ~~**Registrar app.**~~ No pending state (3 Dec 2026). The webhook nudges the registrar app, so a card top-up shows on the phones within a second or so of Stripe sending it. And an account may go into the red for a while: a parent who drops two children off and tops up after the session is fine
 
 - [~] Get added to the club's Stripe account (the one Klubfunder uses) as a Developer (done, 1 Dec 2026), and create a restricted key with write access to Checkout Sessions
 - [ ] Add `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` to env (`.env.example` lists them; test keys from any Stripe account for dev)

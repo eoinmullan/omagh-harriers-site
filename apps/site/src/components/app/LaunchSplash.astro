@@ -1,0 +1,234 @@
+---
+import runner from '../../../public/favicon-v2.svg?raw';
+---
+
+<main class="launch" data-launch-splash>
+  <div class="splash-art" data-splash-art>
+    <div class="track" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+    <div class="launch-content">
+      <div class="runner" data-splash-runner aria-hidden="true" set:html={runner} />
+      <h1 class="wordmark"><span>Omagh</span> Harriers</h1>
+      <div data-opening class="opening" role="status">
+        <span class="loading-lane" aria-hidden="true"></span>
+        <span>Opening…</span>
+      </div>
+      <slot />
+    </div>
+  </div>
+  <div class="runner-landing" aria-hidden="true"><span data-runner-landing></span></div>
+</main>
+
+<style is:inline>
+  :root {
+    color-scheme: dark;
+    background: #000;
+    font-family: system-ui, sans-serif;
+    --amber: #fcd03d;
+  }
+  *, *::before, *::after {
+    box-sizing: border-box;
+  }
+  body {
+    margin: 0;
+  }
+  .launch {
+    position: relative;
+    isolation: isolate;
+    background: radial-gradient(ellipse at 50% 43%, #241b09 0%, #100c05 33%, #000 76%);
+    color: #fff4da;
+  }
+  .splash-art {
+    position: relative;
+    display: grid;
+    place-items: center;
+    min-height: 100vh;
+    min-height: 100dvh;
+    overflow: hidden;
+    padding: max(2rem, env(safe-area-inset-top)) max(1.25rem, env(safe-area-inset-right))
+      max(2rem, env(safe-area-inset-bottom)) max(1.25rem, env(safe-area-inset-left));
+    background: #000;
+    mix-blend-mode: screen;
+  }
+  .runner-landing {
+    position: absolute;
+    inset: env(safe-area-inset-top) env(safe-area-inset-right) auto env(safe-area-inset-left);
+    display: flex;
+    align-items: center;
+    max-width: 80rem;
+    height: 4rem;
+    margin-inline: auto;
+    padding-inline: 1rem;
+    visibility: hidden;
+  }
+  .runner-landing span {
+    /* The runner is centred 364 × 83 pixels into the 428 × 167 Registration logo. */
+    height: calc(3rem * 157 / 167);
+    margin-inline-start: calc(3rem * 364 / 167);
+  }
+  @media (min-width: 40rem) {
+    .runner-landing { padding-inline: 1.5rem; }
+  }
+  @media (min-width: 64rem) {
+    .runner-landing { padding-inline: 2rem; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .launch::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: #000;
+      opacity: 0;
+      transition: opacity 300ms ease-out;
+    }
+    .track, .wordmark, .opening {
+      transition: opacity 250ms ease-out;
+    }
+    .splash-art::after {
+      content: '';
+      position: absolute;
+      z-index: 1;
+      inset: 0;
+      pointer-events: none;
+      background: linear-gradient(104deg, transparent 42%, #d7b47770 47%, #ecd19c 50%, #d7b47770 53%, transparent 58%)
+        100% center / 280% 100% no-repeat;
+      mix-blend-mode: color-dodge;
+      animation: splash-gleam 1400ms cubic-bezier(0.25, 0.45, 0.75, 0.55) both;
+      transition: opacity 200ms ease-out;
+    }
+    .launch[data-finishing]::before {
+      opacity: 1;
+    }
+    .launch[data-finishing] :is(.track, .wordmark, .opening),
+    .launch[data-finishing] .splash-art::after {
+      opacity: 0;
+    }
+  }
+  @keyframes splash-gleam {
+    from { background-position-x: 100%; }
+    to { background-position-x: 0%; }
+  }
+  .track {
+    position: absolute;
+    z-index: -1;
+    top: 50%;
+    left: 50%;
+    width: clamp(42rem, 105vw, 85rem);
+    height: clamp(23rem, 53vw, 42rem);
+    transform: translate(-50%, -50%) rotate(-32deg);
+    border-radius: 50%;
+    background: repeating-linear-gradient(90deg, #fcd03d03 0 1px, transparent 1px 4px);
+    mask-image: linear-gradient(90deg, #000, #000a 32%, #0008 66%, #000);
+  }
+  .track span {
+    position: absolute;
+    inset: calc(var(--lane, 0) * clamp(0.85rem, 2.15vw, 1.8rem));
+    border: 1px solid #fcd03db8;
+    border-radius: 50%;
+  }
+  .track span:nth-child(2) { --lane: 1; }
+  .track span:nth-child(3) { --lane: 2; }
+  .track span:nth-child(4) { --lane: 3; }
+  .launch-content {
+    display: grid;
+    justify-items: center;
+    width: min(100%, 26rem);
+    text-align: center;
+  }
+  .runner {
+    width: clamp(5rem, 23vw, 7.75rem);
+    margin-bottom: clamp(0.85rem, 3vw, 1.5rem);
+    filter: drop-shadow(0 0 1.5rem #fcd03d35);
+  }
+  .runner svg {
+    display: block;
+    width: 100%;
+  }
+  .runner svg > path {
+    fill: transparent;
+  }
+  .wordmark {
+    margin: 0;
+    font-size: clamp(2.1rem, 10.8vw, 4.6rem);
+    font-weight: 950;
+    font-style: italic;
+    line-height: 0.95;
+    letter-spacing: -0.055em;
+    text-transform: uppercase;
+  }
+  .wordmark span {
+    display: block;
+    margin-bottom: 0.65rem;
+    color: var(--amber);
+    font-size: 0.31em;
+    font-style: normal;
+    letter-spacing: 0.33em;
+    text-indent: 0.33em;
+  }
+  .opening {
+    margin-top: 1.85rem;
+    color: #d0c2a7;
+    font-size: 0.72rem;
+    font-weight: 650;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+  }
+  .loading-lane {
+    display: block;
+    position: relative;
+    width: 5rem;
+    height: 2px;
+    margin: 0 auto 0.8rem;
+    overflow: hidden;
+    background: #fcd03d38;
+    transform: skewX(-28deg);
+  }
+  .loading-lane::after {
+    content: '';
+    display: block;
+    width: 42%;
+    height: 100%;
+    background: var(--amber);
+    transform: translateX(70%);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .loading-lane::after {
+      animation: run-lane 1s cubic-bezier(0.5, 0, 0.4, 1) 4;
+    }
+  }
+  @keyframes run-lane {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(240%); }
+  }
+  .offline-panel {
+    width: min(100%, 21rem);
+    margin-top: 1.5rem;
+    color: #e1d5bc;
+    line-height: 1.5;
+  }
+  .offline-panel p {
+    margin: 0 0 1rem;
+  }
+  .section-links {
+    display: grid;
+    gap: 0.65rem;
+  }
+  .launch-action {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    min-height: 3.5rem;
+    padding: 0.65rem 1rem;
+    border: 1px solid var(--amber);
+    border-radius: 0.5rem;
+    background: #211806;
+    color: #fff4da;
+    cursor: pointer;
+    font: inherit;
+    font-weight: 650;
+    text-decoration: none;
+  }
+  .launch-action:focus-visible {
+    outline: 2px solid var(--amber);
+    outline-offset: 3px;
+  }
+</style>

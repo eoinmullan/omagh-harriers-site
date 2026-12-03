@@ -1,0 +1,37 @@
+---
+import LaunchSplash from '../components/app/LaunchSplash.astro';
+
+if (!import.meta.env.DEV) return new Response(null, { status: 404 });
+---
+
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#000000" />
+    <meta name="robots" content="noindex" />
+    <link rel="icon" href="/favicon-v2.svg" type="image/svg+xml" />
+    <title>Harriers splash preview</title>
+  </head>
+  <body>
+    <LaunchSplash />
+    <a class="launch-action replay" href="/splash-preview/">Replay animation</a>
+  </body>
+</html>
+
+<script>
+  import { finishSplash } from '../components/app/finish-splash';
+
+  void finishSplash({ waitForGleam: true });
+</script>
+
+<style>
+  .replay {
+    position: fixed;
+    inset-inline-start: 50%;
+    inset-block-end: max(1.25rem, env(safe-area-inset-bottom));
+    width: max-content;
+    transform: translateX(-50%);
+  }
+</style>

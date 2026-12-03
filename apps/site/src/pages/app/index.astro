@@ -48,7 +48,7 @@ export const prerender = true;
 
 <script>
   import { phoneStore, readRemembered, whereToLaunch } from '../../lib/app/launch';
-  import { sectionOfPath, type AppSection } from '../../lib/app/sections';
+  import type { AppSection } from '../../lib/app/sections';
   import { openSection } from '../../lib/app/open-section';
   import { finishSplash } from '../../components/app/finish-splash';
 
@@ -111,7 +111,7 @@ export const prerender = true;
     ]);
     const where = whereToLaunch(remembered, online);
     if ('goTo' in where) {
-      if (sectionOfPath(where.goTo) === 'registration') await finishSplash().catch(() => {});
+      await finishSplash().catch(() => {});
       openSection(where.goTo);
       return;
     }

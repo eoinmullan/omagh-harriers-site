@@ -5,6 +5,7 @@ import SiteNav from '../components/SiteNav.astro';
 import SectionBar from '../components/app/SectionBar.astro';
 import SectionSheet from '../components/app/SectionSheet.astro';
 import SectionSwitcher from '../components/app/SectionSwitcher.astro';
+import StartupSplash from '../components/app/StartupSplash.astro';
 import { sectionOfPath, sectionsFor, switcherIsWorthShowing } from '../lib/app/sections';
 
 interface Props {
@@ -27,6 +28,10 @@ const login = Astro.locals.login;
 const appSection = login ? sectionOfPath(Astro.url.pathname) : undefined;
 const heldSections = appSection ? sectionsFor(login) : [];
 const switching = appSection !== undefined && switcherIsWorthShowing(heldSections);
+const pagePath = Astro.url.pathname.replace(/\/$/, '');
+const receivesAppLaunch = Boolean(appSection)
+  || ['/signin', '/signin/terms', '/500'].includes(pagePath)
+  || Astro.response.status === 500;
 ---
 
 <!doctype html>
@@ -57,6 +62,7 @@ const switching = appSection !== undefined && switcherIsWorthShowing(heldSection
     <HeadMarks />
   </head>
   <body class="bg-white text-gray-900">
+    {receivesAppLaunch && <StartupSplash />}
     <SiteNav>
       {switching && (
         <div slot="app" class="app-only">

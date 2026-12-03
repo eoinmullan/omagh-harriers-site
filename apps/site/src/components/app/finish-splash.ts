@@ -1,3 +1,5 @@
+const SLIDE_MS = 440;
+
 export async function finishSplash({ waitForGleam = false } = {}) {
   const motion = window.matchMedia('(prefers-reduced-motion: no-preference)');
   if (!motion.matches || !Element.prototype.animate) return;
@@ -32,7 +34,16 @@ export async function finishSplash({ waitForGleam = false } = {}) {
       { transform: 'none' },
       { transform: `translate(${x}px, ${y}px) scale(${scale})`, filter: 'none' },
     ],
-    { duration: 440, easing: 'cubic-bezier(0.25, 0.65, 0.25, 1)', fill: 'forwards' },
+    { duration: SLIDE_MS, easing: 'cubic-bezier(0.25, 0.65, 0.25, 1)', fill: 'forwards' },
   );
-  await flight.finished.catch(() => {});
+  // Backgrounded browsers can defer animation completion callbacks.
+  let deadline: number | undefined;
+  try {
+    await Promise.race([
+      flight.finished,
+      new Promise<void>((resolve) => { deadline = window.setTimeout(resolve, SLIDE_MS + 100); }),
+    ]);
+  } finally {
+    window.clearTimeout(deadline);
+  }
 }

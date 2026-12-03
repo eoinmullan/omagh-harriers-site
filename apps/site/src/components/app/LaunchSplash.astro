@@ -19,25 +19,18 @@ import runner from '../../../public/favicon-v2.svg?raw';
 </main>
 
 <style is:inline>
-  :root {
-    color-scheme: dark;
-    background: #000;
-    font-family: system-ui, sans-serif;
-    --amber: #fcd03d;
-  }
-  *, *::before, *::after {
+  :where(.launch, .launch *, .launch *::before, .launch *::after) {
     box-sizing: border-box;
   }
-  body {
-    margin: 0;
-  }
   .launch {
+    color-scheme: dark;
+    font-family: system-ui, sans-serif;
     position: relative;
     isolation: isolate;
     background: radial-gradient(ellipse at 50% 43%, #241b09 0%, #100c05 33%, #000 76%);
     color: #fff4da;
   }
-  .splash-art {
+  :where(.launch) .splash-art {
     position: relative;
     display: grid;
     place-items: center;
@@ -49,7 +42,7 @@ import runner from '../../../public/favicon-v2.svg?raw';
     background: #000;
     mix-blend-mode: screen;
   }
-  .runner-landing {
+  :where(.launch) .runner-landing {
     position: absolute;
     inset: env(safe-area-inset-top) env(safe-area-inset-right) auto env(safe-area-inset-left);
     display: flex;
@@ -60,16 +53,16 @@ import runner from '../../../public/favicon-v2.svg?raw';
     padding-inline: 1rem;
     visibility: hidden;
   }
-  .runner-landing span {
+  :where(.launch) .runner-landing span {
     /* The runner is centred 364 × 83 pixels into the 428 × 167 Registration logo. */
     height: calc(3rem * 157 / 167);
     margin-inline-start: calc(3rem * 364 / 167);
   }
   @media (min-width: 40rem) {
-    .runner-landing { padding-inline: 1.5rem; }
+    :where(.launch) .runner-landing { padding-inline: 1.5rem; }
   }
   @media (min-width: 64rem) {
-    .runner-landing { padding-inline: 2rem; }
+    :where(.launch) .runner-landing { padding-inline: 2rem; }
   }
   @media (prefers-reduced-motion: no-preference) {
     .launch::before {
@@ -80,10 +73,10 @@ import runner from '../../../public/favicon-v2.svg?raw';
       opacity: 0;
       transition: opacity 300ms ease-out;
     }
-    .track, .wordmark, .opening {
+    :where(.launch) .track, :where(.launch) .wordmark, :where(.launch) .opening {
       transition: opacity 250ms ease-out;
     }
-    .splash-art::after {
+    :where(.launch) .splash-art::after {
       content: '';
       position: absolute;
       z-index: 1;
@@ -93,6 +86,7 @@ import runner from '../../../public/favicon-v2.svg?raw';
         100% center / 280% 100% no-repeat;
       mix-blend-mode: color-dodge;
       animation: splash-gleam 1400ms cubic-bezier(0.25, 0.45, 0.75, 0.55) both;
+      animation-delay: var(--splash-animation-delay, 0ms);
       transition: opacity 200ms ease-out;
     }
     .launch[data-finishing]::before {
@@ -107,7 +101,7 @@ import runner from '../../../public/favicon-v2.svg?raw';
     from { background-position-x: 100%; }
     to { background-position-x: 0%; }
   }
-  .track {
+  :where(.launch) .track {
     position: absolute;
     z-index: -1;
     top: 50%;
@@ -119,34 +113,34 @@ import runner from '../../../public/favicon-v2.svg?raw';
     background: repeating-linear-gradient(90deg, #fcd03d03 0 1px, transparent 1px 4px);
     mask-image: linear-gradient(90deg, #000, #000a 32%, #0008 66%, #000);
   }
-  .track span {
+  :where(.launch) .track span {
     position: absolute;
     inset: calc(var(--lane, 0) * clamp(0.85rem, 2.15vw, 1.8rem));
     border: 1px solid #fcd03db8;
     border-radius: 50%;
   }
-  .track span:nth-child(2) { --lane: 1; }
-  .track span:nth-child(3) { --lane: 2; }
-  .track span:nth-child(4) { --lane: 3; }
-  .launch-content {
+  :where(.launch) .track span:nth-child(2) { --lane: 1; }
+  :where(.launch) .track span:nth-child(3) { --lane: 2; }
+  :where(.launch) .track span:nth-child(4) { --lane: 3; }
+  :where(.launch) .launch-content {
     display: grid;
     justify-items: center;
     width: min(100%, 26rem);
     text-align: center;
   }
-  .runner {
+  :where(.launch) .runner {
     width: clamp(5.75rem, 27vw, 7.75rem);
     margin-bottom: clamp(0.85rem, 3vw, 1.5rem);
     filter: drop-shadow(0 0 1.5rem #fcd03d35);
   }
-  .runner svg {
+  :where(.launch) .runner svg {
     display: block;
     width: 100%;
   }
-  .runner svg > path {
+  :where(.launch) .runner svg > path {
     fill: transparent;
   }
-  .wordmark {
+  :where(.launch) .wordmark {
     margin: 0;
     font-size: clamp(2.1rem, 10.8vw, 4.6rem);
     font-weight: 950;
@@ -155,16 +149,16 @@ import runner from '../../../public/favicon-v2.svg?raw';
     letter-spacing: -0.055em;
     text-transform: uppercase;
   }
-  .wordmark span {
+  :where(.launch) .wordmark span {
     display: block;
     margin-bottom: 0.65rem;
-    color: var(--amber);
+    color: #fcd03d;
     font-size: 0.31em;
     font-style: normal;
     letter-spacing: 0.33em;
     text-indent: 0.33em;
   }
-  .opening {
+  :where(.launch) .opening {
     margin-top: 1.85rem;
     color: #d0c2a7;
     font-size: 0.72rem;
@@ -172,7 +166,7 @@ import runner from '../../../public/favicon-v2.svg?raw';
     letter-spacing: 0.16em;
     text-transform: uppercase;
   }
-  .loading-lane {
+  :where(.launch) .loading-lane {
     display: block;
     position: relative;
     width: 5rem;
@@ -182,43 +176,45 @@ import runner from '../../../public/favicon-v2.svg?raw';
     background: #fcd03d38;
     transform: skewX(-28deg);
   }
-  .loading-lane::after {
+  :where(.launch) .loading-lane::after {
     content: '';
     display: block;
     width: 42%;
     height: 100%;
-    background: var(--amber);
+    background: #fcd03d;
     transform: translateX(70%);
   }
   @media (prefers-reduced-motion: no-preference) {
-    .loading-lane::after {
+    :where(.launch) .loading-lane::after {
       animation: run-lane 1s cubic-bezier(0.5, 0, 0.4, 1) 4;
+      animation-delay: var(--splash-animation-delay, 0ms);
     }
   }
   @keyframes run-lane {
     from { transform: translateX(-100%); }
     to { transform: translateX(240%); }
   }
-  .offline-panel {
+  :where(.launch) .offline-panel {
     width: min(100%, 21rem);
     margin-top: 1.5rem;
     color: #e1d5bc;
     line-height: 1.5;
   }
-  .offline-panel p {
+  :where(.launch) .offline-panel p {
     margin: 0 0 1rem;
   }
-  .section-links {
+  :where(.launch) .section-links {
     display: grid;
     gap: 0.65rem;
   }
   .launch-action {
+    box-sizing: border-box;
     display: grid;
     place-items: center;
     width: 100%;
     min-height: 3.5rem;
     padding: 0.65rem 1rem;
-    border: 1px solid var(--amber);
+    border: 1px solid #fcd03d;
     border-radius: 0.5rem;
     background: #211806;
     color: #fff4da;
@@ -228,7 +224,7 @@ import runner from '../../../public/favicon-v2.svg?raw';
     text-decoration: none;
   }
   .launch-action:focus-visible {
-    outline: 2px solid var(--amber);
+    outline: 2px solid #fcd03d;
     outline-offset: 3px;
   }
 </style>

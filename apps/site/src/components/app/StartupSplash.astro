@@ -1,0 +1,102 @@
+---
+import LaunchSplash from './LaunchSplash.astro';
+import { STARTUP_KEY } from '../../lib/app/startup';
+
+interface Props {
+  waitForIsland?: boolean;
+}
+
+const { waitForIsland = false } = Astro.props;
+---
+
+<script is:inline define:vars={{ startupKey: STARTUP_KEY }}>
+  try {
+    const startedAt = Number(sessionStorage.getItem(startupKey));
+    sessionStorage.removeItem(startupKey);
+    const from = document.referrer && new URL(document.referrer);
+    const elapsed = performance.timeOrigin + performance.now() - startedAt;
+    if (startedAt && from && from.origin === location.origin && from.pathname.replace(/\/$/, '') === '/app' &&
+        elapsed >= 0 && elapsed < 120000) {
+      document.documentElement.dataset.startupAt = String(startedAt);
+      document.documentElement.style.setProperty('--splash-animation-delay', `-${elapsed}ms`);
+    }
+  } catch {
+    // The launcher can hand off normally when storage is unavailable.
+  }
+</script>
+
+<style is:inline>
+  [data-startup-overlay] {
+    display: none;
+  }
+  html[data-startup-at] {
+    overflow: hidden;
+    background: #000;
+  }
+  html[data-startup-at] [data-startup-overlay] {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    overflow: auto;
+    background: #000;
+  }
+  html[data-startup-at] [data-startup-overlay] ~ :not(script, style) {
+    visibility: hidden;
+  }
+  [data-startup-retry] {
+    position: absolute;
+    inset-inline: 1.25rem;
+    inset-block-end: max(1.25rem, env(safe-area-inset-bottom));
+    max-width: 21rem;
+    margin-inline: auto;
+    visibility: hidden;
+    animation: show-startup-retry 0s 12s forwards;
+  }
+  @keyframes show-startup-retry {
+    to { visibility: visible; }
+  }
+</style>
+
+<div data-startup-overlay data-wait-for-island={waitForIsland ? '' : undefined}>
+  <LaunchSplash />
+  <a href="/app/" data-startup-retry class="launch-action">Try opening Harriers again</a>
+</div>
+
+<script>
+  import { waitForMinimumSplash } from '../../lib/app/startup';
+  import { finishSplash } from './finish-splash';
+
+  async function revealFirstScreen() {
+    const root = document.documentElement;
+    if (!root.dataset.startupAt) return;
+
+    const overlay = document.querySelector<HTMLElement>('[data-startup-overlay]')!;
+    try {
+      await Promise.all([
+        waitForMinimumSplash(Number(root.dataset.startupAt)),
+        overlay.hasAttribute('data-wait-for-island') ? waitForFirstScreen() : undefined,
+      ]);
+      await finishSplash();
+    } finally {
+      delete root.dataset.startupAt;
+      root.style.removeProperty('--splash-animation-delay');
+    }
+  }
+
+  function waitForFirstScreen(): Promise<void> {
+    if (document.querySelector('[data-startup-ready]')) return Promise.resolve();
+
+    return new Promise((resolve) => {
+      const observer = new MutationObserver(() => {
+        if (document.querySelector('[data-startup-ready]')) {
+          observer.disconnect();
+          resolve();
+        }
+      });
+      observer.observe(document.body, { childList: true, subtree: true, attributeFilter: ['data-startup-ready'] });
+    });
+  }
+
+  void revealFirstScreen().catch(() => {});
+</script>

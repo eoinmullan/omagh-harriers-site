@@ -62,7 +62,8 @@ function useCopy(authUserId: string): Load {
       } else if (stored) {
         setLoad({ state: 'ready', copy: stored.data, savedAt: stored.savedAt, live: false });
       }
-      await refresh();
+      if (navigator.onLine) await refresh();
+      else setLoad((current) => current.state === 'loading' ? { state: 'nothing' } : current);
     })();
     return () => {
       cancelled = true;
@@ -116,7 +117,7 @@ export function ContactsView({ authUserId, outbox, logo }: { authUserId: string;
 
   if (load.state === 'loading') {
     return (
-      <Screen title="Emergency contacts" switcher="emergency" logo={logo}>
+      <Screen title="Emergency contacts" switcher="emergency" logo={logo} startupReady={false}>
         <p className="text-lg text-neutral-400">Opening…</p>
       </Screen>
     );

@@ -93,14 +93,21 @@ export function SessionPicker({ authUserId, outbox }: { authUserId: string; outb
     // the night's data alone would never be seen. Keyed by Omagh's day, so
     // last Monday's session is never offered as tonight's.
     const tonightKey = `tonight:${clubDayKey(now)}`;
-    const fromThisPhone = async () => {
-      const stored = await loadSnapshot<SelectableSession[]>(tonightKey);
-      setLoad({ state: 'loaded', tonight: tonightsSessions(stored?.data ?? [], now), unseen: !stored });
-    };
+    const storedTonight = quietly
+      ? Promise.resolve(undefined)
+      : loadSnapshot<SelectableSession[]>(tonightKey).catch(() => undefined).then((stored) => {
+          if (stored) {
+            setLoad((current) => current.state === 'loading'
+              ? { state: 'loaded', tonight: tonightsSessions(stored.data, now) }
+              : current);
+          }
+          return stored;
+        });
+    const showUnseen = () => setLoad({ state: 'loaded', tonight: tonightsSessions([], now), unseen: true });
 
     // With no network at all, asking only makes the registrar wait.
     if (!navigator.onLine) {
-      if (!quietly) await fromThisPhone();
+      if (!quietly && !(await storedTonight)) showUnseen();
       return;
     }
 
@@ -141,15 +148,7 @@ export function SessionPicker({ authUserId, outbox }: { authUserId: string; outb
         .order('starts_at');
 
       if (error) {
-        if (quietly) return;
-        const stored = await loadSnapshot<SelectableSession[]>(tonightKey);
-        if (stored) {
-          setLoad({
-            state: 'loaded',
-            tonight: tonightsSessions(stored.data, now),
-          });
-          return;
-        }
+        if (quietly || (await storedTonight)) return;
 
         setLoad({ state: 'failed', problem: error.message });
         return;
@@ -159,11 +158,7 @@ export function SessionPicker({ authUserId, outbox }: { authUserId: string; outb
       void saveSnapshot(tonightKey, sessions);
       setLoad({ state: 'loaded', tonight: tonightsSessions(sessions, now) });
     } catch {
-      if (quietly) return;
-      // A request that never left the phone throws rather than returning
-      // an error, and this screen comes before the attendance view, so an
-      // uncaught throw hangs the app before the cache is ever consulted.
-      await fromThisPhone();
+      if (!quietly && !(await storedTonight)) showUnseen();
     }
   }, [authUserId]);
 
@@ -268,7 +263,7 @@ export function SessionPicker({ authUserId, outbox }: { authUserId: string; outb
 
   if (load.state === 'loading') {
     return (
-      <Screen title="Today" switcher="registration" status={status}>
+      <Screen title="Today" switcher="registration" status={status} startupReady={false}>
         <p className="text-lg text-neutral-400">Looking for today's sessions…</p>
       </Screen>
     );

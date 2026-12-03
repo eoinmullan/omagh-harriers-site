@@ -4,6 +4,7 @@ import HeadMarks from '../components/HeadMarks.astro';
 import SiteNav from '../components/SiteNav.astro';
 import SectionBar from '../components/app/SectionBar.astro';
 import SectionSheet from '../components/app/SectionSheet.astro';
+import StartupSplash from '../components/app/StartupSplash.astro';
 import { SECTIONS, type SectionKey } from '../lib/app/sections';
 
 // The page around an offline section of the club app, Registration and
@@ -54,6 +55,7 @@ const { section, description, logo } = Astro.props;
     <HeadMarks />
   </head>
   <body class="bg-black text-white antialiased">
+    <StartupSplash waitForIsland />
     <SiteNav logo={logo} browserOnly />
     <SectionBar current={section} sections={[...SECTIONS]} tone="dark" />
     <SectionSheet current={section} sections={[...SECTIONS]} />

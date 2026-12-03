@@ -13,6 +13,7 @@ export function Screen({
   switcher,
   status,
   logo = '/registrar/logo.jpg',
+  startupReady = true,
 }: {
   children: ReactNode;
   title?: string;
@@ -21,11 +22,12 @@ export function Screen({
   status?: ReactNode;
   /** Each offline section serves its own copy, so its worker keeps it. */
   logo?: string;
+  startupReady?: boolean;
 }) {
   return (
     <>
       <AppHeader logo={logo} switcher={switcher} />
-      <main className="mx-auto flex w-full max-w-xl flex-col gap-6 px-5 py-8">
+      <main data-startup-ready={startupReady ? '' : undefined} className="mx-auto flex w-full max-w-xl flex-col gap-6 px-5 py-8">
         {title && (
           <header className="flex items-center justify-between gap-4">
             <h1 className="text-3xl font-bold text-white">{title}</h1>

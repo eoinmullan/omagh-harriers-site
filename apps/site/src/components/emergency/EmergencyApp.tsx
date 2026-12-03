@@ -63,7 +63,7 @@ export function EmergencyApp() {
 
   if (session === undefined) {
     return (
-      <Screen logo={LOGO}>
+      <Screen logo={LOGO} startupReady={false}>
         <p className="text-lg text-neutral-400">Opening…</p>
       </Screen>
     );

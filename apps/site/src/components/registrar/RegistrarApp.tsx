@@ -66,7 +66,7 @@ export function RegistrarApp() {
 
   if (session === undefined) {
     return (
-      <Screen>
+      <Screen startupReady={false}>
         <p className="text-lg text-neutral-400">Opening…</p>
       </Screen>
     );

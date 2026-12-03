@@ -26,6 +26,8 @@ export const prerender = true;
     <meta name="apple-mobile-web-app-title" content="Harriers" />
     <title>Harriers</title>
     <style is:inline>
+      :root { background: #000; }
+      body { margin: 0; }
       @media (scripting: none) {
         [data-opening] { display: none; }
       }
@@ -50,9 +52,8 @@ export const prerender = true;
   import { phoneStore, readRemembered, whereToLaunch } from '../../lib/app/launch';
   import type { AppSection } from '../../lib/app/sections';
   import { openSection } from '../../lib/app/open-section';
+  import { carrySplash, nowInBrowser, waitForMinimumSplash } from '../../lib/app/startup';
   import { finishSplash } from '../../components/app/finish-splash';
-
-  const MIN_SPLASH_MS = 1000;
 
   // navigator.onLine says true on a phone with bars and no data, so the page
   // asks the site for something small. A captive wifi page answers with a
@@ -78,16 +79,26 @@ export const prerender = true;
   const choose = document.querySelector<HTMLElement>('[data-choose]')!;
   const choices = document.querySelector<HTMLElement>('[data-choose-sections]')!;
 
+  async function openFromSplash(href: string, startedAt: number) {
+    if (!carrySplash(startedAt)) {
+      await waitForMinimumSplash(startedAt);
+      await finishSplash().catch(() => {});
+    }
+    openSection(href);
+  }
+
   // One big button per section that opens with no signal, in the order
   // whereToLaunch gives them: Emergency contacts first.
-  function offerChoice(sections: AppSection[]) {
+  function offerChoice(sections: AppSection[], startedAt: number) {
     choices.replaceChildren(
       ...sections.map((section) => {
         const link = document.createElement('a');
         link.href = section.href;
         link.addEventListener('click', (event) => {
           event.preventDefault();
-          openSection(section.href);
+          choose.hidden = true;
+          opening.hidden = false;
+          void openFromSplash(section.href, startedAt);
         });
         link.textContent = section.label;
         link.className = 'launch-action';
@@ -103,20 +114,17 @@ export const prerender = true;
     offline.hidden = true;
     choose.hidden = true;
     const remembered = readRemembered(phoneStore);
-    const [online] = await Promise.all([
-      hasSignal(),
-      new Promise<void>((resolve) => {
-        requestAnimationFrame(() => window.setTimeout(resolve, MIN_SPLASH_MS));
-      }),
-    ]);
-    const where = whereToLaunch(remembered, online);
+    let paintedAt: number | undefined;
+    requestAnimationFrame(() => { paintedAt = nowInBrowser(); });
+    const where = whereToLaunch(remembered, await hasSignal());
+    const startedAt = paintedAt ?? nowInBrowser();
     if ('goTo' in where) {
-      await finishSplash().catch(() => {});
-      openSection(where.goTo);
+      await openFromSplash(where.goTo, startedAt);
       return;
     }
+    await waitForMinimumSplash(startedAt);
     if ('choose' in where) {
-      offerChoice(where.choose);
+      offerChoice(where.choose, startedAt);
       return;
     }
     opening.hidden = true;

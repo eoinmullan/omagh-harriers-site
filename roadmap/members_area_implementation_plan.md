@@ -185,7 +185,7 @@ beta, and Home's button is out of WIP so the committee can try it with card
 - [x] Apply migration `0035` (30 Nov 2026, with `0036`)
 - [x] Register webhook endpoint in the sandbox (`checkout.session.completed`, `checkout.session.async_payment_succeeded`), at `https://omaghharriers.com/api/stripe/webhook`
 - [x] Test: £10 top-up via Stripe Checkout → balance updates (on the live site with the sandbox's keys, 3 Dec 2026)
-- [ ] Test: replay the same webhook event → no duplicate transaction (`stripe events resend`)
+- [x] Test: replay the same webhook event → no duplicate transaction (resent from the sandbox's dashboard, answered `Already recorded`, 3 Dec 2026)
 - [x] Remove `data-wip` from Home's Top up by card button, so the committee can try it in the beta (3 Dec 2026)
 - [ ] Go-live: a live restricted key and a live webhook endpoint in the club's account, their values in Pages, and a redeploy
 

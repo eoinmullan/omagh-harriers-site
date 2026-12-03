@@ -75,12 +75,13 @@ export const prerender = true;
   }
 
   const opening = document.querySelector<HTMLElement>('[data-opening]')!;
+  const splashArt = document.querySelector<HTMLElement>('[data-splash-art]')!;
   const offline = document.querySelector<HTMLElement>('[data-offline]')!;
   const choose = document.querySelector<HTMLElement>('[data-choose]')!;
   const choices = document.querySelector<HTMLElement>('[data-choose-sections]')!;
 
   async function openFromSplash(href: string, startedAt: number) {
-    if (!carrySplash(startedAt)) {
+    if (!carrySplash(startedAt, splashArt.getBoundingClientRect())) {
       await waitForMinimumSplash(startedAt);
       await finishSplash().catch(() => {});
     }

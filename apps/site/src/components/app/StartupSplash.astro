@@ -1,6 +1,6 @@
 ---
 import LaunchSplash from './LaunchSplash.astro';
-import { STARTUP_KEY } from '../../lib/app/startup';
+import { STARTUP_FRAME_KEY, STARTUP_KEY } from '../../lib/app/startup';
 
 interface Props {
   waitForIsland?: boolean;
@@ -9,16 +9,26 @@ interface Props {
 const { waitForIsland = false } = Astro.props;
 ---
 
-<script is:inline define:vars={{ startupKey: STARTUP_KEY }}>
+<script is:inline define:vars={{ startupKey: STARTUP_KEY, startupFrameKey: STARTUP_FRAME_KEY }}>
   try {
     const startedAt = Number(sessionStorage.getItem(startupKey));
+    const savedFrame = sessionStorage.getItem(startupFrameKey);
     sessionStorage.removeItem(startupKey);
+    sessionStorage.removeItem(startupFrameKey);
     const from = document.referrer && new URL(document.referrer);
     const elapsed = performance.timeOrigin + performance.now() - startedAt;
     if (startedAt && from && from.origin === location.origin && from.pathname.replace(/\/$/, '') === '/app' &&
         elapsed >= 0 && elapsed < 120000) {
-      document.documentElement.dataset.startupAt = String(startedAt);
-      document.documentElement.style.setProperty('--splash-animation-delay', `-${elapsed}ms`);
+      const root = document.documentElement;
+      root.dataset.startupAt = String(startedAt);
+      root.style.setProperty('--splash-animation-delay', `-${elapsed}ms`);
+
+      // The usable viewport can change between documents. Keep the artwork
+      // aligned with the launch page unless the screen width has also changed.
+      const frame = JSON.parse(savedFrame ?? 'null');
+      if (frame && Math.abs(frame.width - innerWidth) < 1 && Number.isFinite(frame.height) && frame.height > 0) {
+        root.style.setProperty('--splash-frame-height', `${frame.height}px`);
+      }
     }
   } catch {
     // The launcher can hand off normally when storage is unavailable.
@@ -81,6 +91,7 @@ const { waitForIsland = false } = Astro.props;
     } finally {
       delete root.dataset.startupAt;
       root.style.removeProperty('--splash-animation-delay');
+      root.style.removeProperty('--splash-frame-height');
     }
   }
 

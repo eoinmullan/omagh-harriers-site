@@ -2,27 +2,12 @@
 import runner from '../../../public/favicon-v2.svg?raw';
 ---
 
-<main class="launch" data-launch-splash>
-  <div class="splash-art" data-splash-art>
-    <div class="track" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
-    <div class="launch-content">
-      <div class="runner" data-splash-runner aria-hidden="true" set:html={runner} />
-      <h1 class="wordmark"><span>Omagh</span> Harriers</h1>
-      <div data-opening class="opening" role="status">
-        <span class="loading-lane" aria-hidden="true"></span>
-        <span>Opening…</span>
-      </div>
-      <slot />
-    </div>
-  </div>
-  <div class="runner-landing" aria-hidden="true"><span data-runner-landing></span></div>
-</main>
-
 <style is:inline>
   :where(.launch, .launch *, .launch *::before, .launch *::after) {
     box-sizing: border-box;
   }
   .launch {
+    display: none;
     color-scheme: dark;
     font-family: system-ui, sans-serif;
     line-height: normal;
@@ -35,8 +20,8 @@ import runner from '../../../public/favicon-v2.svg?raw';
     position: relative;
     display: grid;
     place-items: center;
-    min-height: 100vh;
-    min-height: 100dvh;
+    min-height: var(--splash-frame-height, 100vh);
+    min-height: var(--splash-frame-height, 100dvh);
     overflow: hidden;
     padding: max(2rem, env(safe-area-inset-top)) max(1.25rem, env(safe-area-inset-right))
       max(2rem, env(safe-area-inset-bottom)) max(1.25rem, env(safe-area-inset-left));
@@ -228,4 +213,25 @@ import runner from '../../../public/favicon-v2.svg?raw';
     outline: 2px solid #fcd03d;
     outline-offset: 3px;
   }
+</style>
+
+<main class="launch" data-launch-splash>
+  <div class="splash-art" data-splash-art>
+    <div class="track" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+    <div class="launch-content">
+      <div class="runner" data-splash-runner aria-hidden="true" set:html={runner} />
+      <h1 class="wordmark"><span>Omagh</span> Harriers</h1>
+      <div data-opening class="opening" role="status">
+        <span class="loading-lane" aria-hidden="true"></span>
+        <span>Opening…</span>
+      </div>
+      <slot />
+    </div>
+  </div>
+  <div class="runner-landing" aria-hidden="true"><span data-runner-landing></span></div>
+</main>
+
+<style is:inline>
+  /* The splash can arrive in chunks. Reveal it only after the artwork is parsed. */
+  .launch { display: block; }
 </style>

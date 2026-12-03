@@ -158,11 +158,12 @@ Parked on 17 Nov 2026, approved on 26 Nov 2026. Already in place from when it
 was parked: the `top_up_stripe` transaction type, its CHECK constraint, and the
 *"paid by card via Stripe"* line format with its test.
 
-**Built on 29 Nov 2026, untested against Stripe.** The page, the success page
-and the webhook are in place, with the rules in `lib/credits/top-up.ts` and the
-signature check in `lib/stripe/signature.ts`. The Home button carries
-`data-wip`, and without `STRIPE_SECRET_KEY` the page says card payments aren't
-switched on, so production is unchanged until both are dealt with.
+**Built on 29 Nov 2026, tested on the live site in a Stripe sandbox on 3 Dec
+2026.** The page, the success page and the webhook are in place, with the
+rules in `lib/credits/top-up.ts` and the signature check in
+`lib/stripe/signature.ts`. Production holds the sandbox's test keys for the
+beta, and Home's button is out of WIP so the committee can try it with card
+4242 4242 4242 4242. No money moves until the live keys go in.
 
 **Open questions, to settle before building:**
 
@@ -176,16 +177,17 @@ switched on, so production is unchanged until both are dealt with.
 - ~~**Registrar app.**~~ No pending state (3 Dec 2026). The webhook nudges the registrar app, so a card top-up shows on the phones within a second or so of Stripe sending it. And an account may go into the red for a while: a parent who drops two children off and tops up after the session is fine
 
 - [~] Get added to the club's Stripe account (the one Klubfunder uses) as a Developer (done, 1 Dec 2026), and create a restricted key with write access to Checkout Sessions
-- [ ] Add `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` to env (`.env.example` lists them; test keys from any Stripe account for dev)
+- [x] Add `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` to Pages: a sandbox's test keys for the beta (3 Dec 2026)
 - [x] Create `src/pages/members/topup.astro` — fixed amount buttons (£10 / £20 / £40, agreed with the chair 1 Dec 2026), creates Stripe Checkout session with `principal_id` and `login_id` in metadata. Refuses an account nobody on is a member of
 - [x] Create `src/pages/members/topup/success.astro` — post-payment confirmation page, showing the amount once the webhook has recorded it
 - [~] **Not as written: keyed on the Checkout session, not the event.** `src/pages/api/stripe/webhook.ts` verifies Stripe's signature and writes `top_up_stripe` with the service-role client, keyed `stripe:<checkout session id>`. One payment can arrive as more than one event (completed, then async payment succeeded), each with its own id
 - [x] A paid Checkout is recorded even if the account lapsed while it was open: the money has been taken. Migration `0035` drops 0033's reference to a `top_up_card` type that never existed, so the trigger names only cash
 - [x] Apply migration `0035` (30 Nov 2026, with `0036`)
-- [ ] Register webhook endpoint in Stripe dashboard (`checkout.session.completed`, `checkout.session.async_payment_succeeded`)
-- [ ] Test: £10 top-up via Stripe Checkout → balance updates (test mode, card 4242 4242 4242 4242, `stripe listen` for the webhook)
+- [x] Register webhook endpoint in the sandbox (`checkout.session.completed`, `checkout.session.async_payment_succeeded`), at `https://omaghharriers.com/api/stripe/webhook`
+- [x] Test: £10 top-up via Stripe Checkout → balance updates (on the live site with the sandbox's keys, 3 Dec 2026)
 - [ ] Test: replay the same webhook event → no duplicate transaction (`stripe events resend`)
-- [ ] Remove `data-wip` from Home's Top up by card button
+- [x] Remove `data-wip` from Home's Top up by card button, so the committee can try it in the beta (3 Dec 2026)
+- [ ] Go-live: a live restricted key and a live webhook endpoint in the club's account, their values in Pages, and a redeploy
 
 ### Admin tools
 - [x] Create `src/pages/admin/credits.astro` — club float plus every household's balance, filterable, each linking to `/admin/credits/[id]` where the cash payment or adjustment is recorded. Two pages rather than one, mirroring `/admin/households`: the household you are recording against is the household you are looking at

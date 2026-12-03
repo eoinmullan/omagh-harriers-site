@@ -176,7 +176,7 @@ if (holdsAdmin) {
 
     {/* The balance is what most people come here for, so it leads, and the
         whole card is the way to the statement. Top up by card sits under it
-        (Phase 4), behind the WIP flag until card payments go live. */}
+        (Phase 4). */}
     <div class="mb-8 sm:mb-10">
     <a
       href="/members/credits"
@@ -197,7 +197,7 @@ if (holdsAdmin) {
       {lapsedCredit && <p class="text-sm text-gray-700 bg-gray-50 rounded-md px-3 py-2 mt-2">{lapsedCredit}</p>}
     </a>
     {canAddCredit && (
-      <a data-wip href="/members/topup" class="btn btn-primary mt-3 w-full sm:w-auto">Top up by card</a>
+      <a href="/members/topup" class="btn btn-primary mt-3 w-full sm:w-auto">Top up by card</a>
     )}
     </div>
 

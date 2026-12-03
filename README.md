@@ -64,7 +64,7 @@ happens.
 
 ## WIP feature flag
 
-Anything marked `data-wip` (today the nav's About and Members' area links, and Home's Top up by card) is hidden in production while in progress, and visible in dev automatically.
+Anything marked `data-wip` (today the nav's About and Members' area links) is hidden in production while in progress, and visible in dev automatically.
 
 To toggle in a production or staging environment, open the browser console and call:
 

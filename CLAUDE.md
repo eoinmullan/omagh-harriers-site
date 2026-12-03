@@ -76,7 +76,7 @@ The roadmap for the members area lives at `roadmap/members_area_implementation_p
 Anything marked `data-wip` is visible in dev and hidden in production
 (`components/HeadMarks.astro`, in every layout's head, before the page
 paints). Today that's the nav's About and Members' area links
-(`components/SiteNav.astro`) and Home's **Top up by card**. React code asks
+(`components/SiteNav.astro`). React code asks
 `wipIsShownHere()` (`lib/wip.ts`), the same rule. It hides, it doesn't
 protect: a hidden page's address still works. See README for the browser
 console toggle.
@@ -1099,8 +1099,11 @@ Dashboard steps are under *Card top-ups* in `OPERATIONS.md`.
 - **A recorded top-up nudges the registrar app** (`nudgeTheRegistrarApp`),
   so a parent paying at the gate shows on the phones within a second. There's
   no "pending" state: an account may sit in the red until the parent tops up
-- **The Home button carries `data-wip`** until card payments go live, and
-  without `STRIPE_SECRET_KEY` the page says they aren't switched on
+- **Production holds a Stripe sandbox's test keys during the beta** (3
+  December 2026), so the committee can try it with card 4242 4242 4242 4242
+  and no money moves. Home's button is out of WIP for that. Before go-live,
+  Pages gets a live restricted key and a live webhook endpoint's secret.
+  Without `STRIPE_SECRET_KEY` the page says card payments aren't switched on
 
 ## Training sessions and attendance
 

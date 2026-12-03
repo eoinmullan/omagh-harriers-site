@@ -28,6 +28,7 @@ export const prerender = true;
   </head>
   <body>
     <main>
+      <div class="header-frame" aria-hidden="true"><span class="header-runner"></span></div>
       <div class="club">
         <div class="track" aria-hidden="true">
           <svg class="lanes" viewBox="0 0 320 160" fill="none">
@@ -42,7 +43,7 @@ export const prerender = true;
               pathLength="100" stroke="#fcd03d" stroke-width="2.5" stroke-linecap="round"
               stroke-dasharray="13 87" />
           </svg>
-          <img class="runner" src={`data:image/svg+xml,${encodeURIComponent(runner)}`} alt="" />
+          <div class="runner"><img src={`data:image/svg+xml,${encodeURIComponent(runner)}`} alt="" width="1254" height="1254" /></div>
         </div>
         <h1><span>Omagh</span> Harriers</h1>
       </div>
@@ -80,6 +81,7 @@ export const prerender = true;
     background: radial-gradient(ellipse at 50% 42%, #211c0d, #0c0b07 37%, #000 72%);
   }
   main {
+    --splash-duration: 1.32s;
     position: relative;
     min-height: 100vh;
     min-height: 100dvh;
@@ -92,6 +94,24 @@ export const prerender = true;
     background: #000;
     mix-blend-mode: screen;
     text-align: center;
+  }
+  /* Match the safe area, frame and gutters of Registration's AppHeader. */
+  .header-frame {
+    position: absolute;
+    inset: env(safe-area-inset-top) env(safe-area-inset-right) auto env(safe-area-inset-left);
+    max-width: 80rem;
+    margin-inline: auto;
+    padding-inline: 1rem;
+    visibility: hidden;
+  }
+  @media (min-width: 40rem) { .header-frame { padding-inline: 1.5rem; } }
+  @media (min-width: 64rem) { .header-frame { padding-inline: 2rem; } }
+  /* Fit the padded splash icon over the runner in the header's 3rem-high wordmark. */
+  .header-runner {
+    display: block;
+    width: 2.8rem;
+    height: 3.5rem;
+    margin: 0.25rem 0 0 5.1rem;
   }
   .club { grid-row: 2; }
   .track {
@@ -111,9 +131,11 @@ export const prerender = true;
     left: 50%;
     bottom: 4%;
     width: 58%;
+    aspect-ratio: 1;
     transform: translateX(-50%);
     mix-blend-mode: screen;
   }
+  .runner img { display: block; width: 100%; height: 100%; transform-origin: top left; }
   h1 {
     margin: 0;
     color: #dedbd1;
@@ -165,13 +187,19 @@ export const prerender = true;
       background: linear-gradient(100deg, transparent calc(50% - 2.75rem), #fff5dc80 calc(50% - 0.75rem),
         #fffcfa 50%, #fff5dc80 calc(50% + 0.75rem), transparent calc(50% + 2.75rem))
         100% 50% / 300% 100% no-repeat;
-      /* Skip the offscreen approach while keeping the reflection's speed across the artwork. */
-      animation: splash-sheen 2.52s ease-in-out -0.7s;
+      animation: splash-sheen var(--splash-duration) cubic-bezier(.35, .29, .62, .78) var(--splash-repeats, 1);
+    }
+    main:has([data-opening]:not([hidden])) .runner img {
+      animation: runner-to-header var(--splash-duration) var(--splash-repeats, 1) forwards;
     }
   }
   @keyframes splash-sheen {
-    from { background-position-x: 100%; }
-    to { background-position-x: 0%; }
+    from { background-position-x: 84%; }
+    to { background-position-x: 8%; }
+  }
+  @keyframes runner-to-header {
+    0%, 64% { transform: none; animation-timing-function: cubic-bezier(.4, 0, .2, 1); }
+    to { transform: var(--runner-landing, none); }
   }
   @keyframes lap { to { stroke-dashoffset: -100; } }
 </style>
@@ -251,9 +279,23 @@ export const prerender = true;
   }
 
   const previewSplash = import.meta.env.DEV && new URLSearchParams(window.location.search).has('preview');
+  const main = document.querySelector('main')!;
   const sheen = document.querySelector<HTMLElement>('.splash-sheen')!;
+  const runnerBox = document.querySelector<HTMLElement>('.runner')!;
+  const headerRunner = document.querySelector<HTMLElement>('.header-runner')!;
+
+  function positionRunnerLanding() {
+    const start = runnerBox.getBoundingClientRect();
+    const end = headerRunner.getBoundingClientRect();
+    const translation = `translate(${end.x - start.x}px, ${end.y - start.y}px)`;
+    const scale = `scale(${end.width / start.width}, ${end.height / start.height})`;
+    runnerBox.style.setProperty('--runner-landing', `${translation} ${scale}`);
+  }
+
+  positionRunnerLanding();
+  new ResizeObserver(positionRunnerLanding).observe(main);
   if (previewSplash) {
-    sheen.style.animationIterationCount = 'infinite';
+    main.style.setProperty('--splash-repeats', 'infinite');
   } else {
     const sweep = sheen.getAnimations()[0];
     // Changing to reduced motion mid-sweep cancels the animation and releases the launch.

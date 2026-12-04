@@ -4,6 +4,7 @@ import { phoneStore, rememberSection } from '../../lib/app/launch';
 import { sectionsFor } from '../../lib/app/sections';
 import { runsSessions } from '../../lib/auth/roles';
 import { holdsFromAccessToken, roleClaimIsMissing } from '../../lib/training/registrar';
+import { forgetRegistrarSnapshots, forgetStaleSnapshots } from '../../lib/training/snapshot';
 import { createSupabaseBrowserClient } from '../../lib/supabase/browser';
 import { NotForYou } from './NotForYou';
 import { RolesNotArriving } from './RolesNotArriving';
@@ -41,6 +42,11 @@ export function RegistrarApp() {
   // somebody tapped Back.
   const outbox = useWriteQueue();
 
+  // The phone keeps two days of nights and no more (snapshot.ts).
+  useEffect(() => {
+    void forgetStaleSnapshots();
+  }, []);
+
   useEffect(() => {
     // supabase-js emits INITIAL_SESSION as soon as it has read the cookies, so
     // one subscription covers both the stored session and every change after
@@ -56,6 +62,14 @@ export function RegistrarApp() {
   const mayRegister = runsSessions(holds);
   const held = useMemo(() => sectionsFor(holds), [holds?.role, holds?.registersRunners, holds?.opensEmergencyContacts]);
   useMarkHeldSections(held);
+
+  // A login that no longer holds Registration keeps none of the club on the
+  // phone, as Emergency contacts forgets its copy. A token with no club claims
+  // at all is a broken hook, not a decision, so it changes nothing.
+  const lostRegistration = Boolean(session) && !mayRegister && !roleClaimIsMissing(session?.access_token);
+  useEffect(() => {
+    if (lostRegistration) void forgetRegistrarSnapshots();
+  }, [lostRegistration]);
 
   // The Harriers icon opens the section used last (lib/app/launch.ts).
   // Remembered once the app knows this login may register, so a member who

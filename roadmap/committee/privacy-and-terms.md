@@ -65,13 +65,11 @@ alongside these, since decisions 10 to 13 are what it assesses.
 The drafts describe what the club will do. These need code before they happen
 on their own rather than by hand:
 
-- **The copy on a registrar's phone** (round 1, P3). The notice says the app
-  keeps a night's list on the phone. Today it keeps every night it has
-  opened, indefinitely. The fix is small: drop snapshots older than a day or
-  two, and clear them when the phone stops being a registrar's.
 - **Deleting log entries after six years** (decision 14). Both logs are
   append-only and refuse DELETE, the service role included, so this needs a
-  migration and a step in the Klubfunder sync's housekeeping.
+  migration and a step in the Klubfunder sync's housekeeping. Built once the
+  committee agrees the period: the oldest entries are from November 2026, so
+  nothing is due before November 2032.
 
 Built since the first drafts: removing old guests (round 1, P5, now
 anonymised a year after they last came), deleting lapsed seasons'
@@ -80,7 +78,10 @@ years after the membership lapses or on request (round 1, P4, 4 December
 2026). The two years count from when a member was last involved, so a
 lapsed member who still trains is kept, and so is a coach, a volunteer with
 access, or anybody who trains free. An account with money on it is kept
-until the balance is settled.
+until the balance is settled. And the registrar's phone keeps each night's
+copy for two days (round 1, P3), plus the last night seen for each squad,
+which starting a session with no signal needs, and clears them all when the
+login no longer holds Registration.
 
 ## Since the first drafts: households are accounts
 

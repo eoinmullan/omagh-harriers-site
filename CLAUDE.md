@@ -593,6 +593,19 @@ under a registrar mid-session.
 night's data, keyed by session. The picker fails before the attendance view is
 ever reached, so caching only the latter would never be seen.
 
+**The phone keeps two days of them** (4 December 2026, round 1 privacy, P3).
+A night's data is most of the club: every name, account and balance. So each
+night's copy and each day's list go two days after they were last saved
+(`staleSnapshots`, run when the app opens), as the privacy notice's "a copy
+of a night's list" says. The last night seen for each squad, and for any
+squad, stays however old, at most one each and replaced every time, because
+a session started with no signal starts from it. A login that no longer
+holds Registration loses every registrar copy (`forgetRegistrarSnapshots`),
+as Emergency contacts forgets its own; a token with no club claims, a broken
+hook, doesn't. The outbox is never cleared, since a queued write is owed
+money. The keys are all in `snapshot.ts`, so a new one is either kept two
+days or said not to be.
+
 **The snapshot is taken on every change the registrar sees, not on a successful
 load.** A tick made offline is part of what this phone believes even though the
 write is still queued, and a registrar who closes the app and opens it again

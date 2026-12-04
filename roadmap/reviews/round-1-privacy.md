@@ -150,7 +150,11 @@ and `location` columns. It is fixed in its own commit.
 
 ## P3. The registrar's phone keeps a full-club snapshot forever
 
-**Severity: medium.**
+**Severity: medium. Fixed 4 December 2026**: each night's copy and each
+day's list go after two days, the last night per squad stays (one each,
+replaced every time) for starting a session with no signal, and every copy
+goes when the login no longer holds Registration. `CLAUDE.md`, *The phone
+keeps two days of them*.
 
 `AttendanceView` saves its whole loaded state to IndexedDB on every change, keyed
 by session. The loaded state includes the **entire active club**, because the

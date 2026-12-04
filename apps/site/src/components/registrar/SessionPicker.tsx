@@ -13,7 +13,7 @@ import { createSupabaseBrowserClient } from '../../lib/supabase/browser';
 import { WATCH_INTERVAL_MS } from '../../lib/training/watching';
 import { dayChannel } from '../../lib/training/nudge';
 import { listenForNudges } from './nudges';
-import { loadSnapshot, saveSnapshot } from '../../lib/training/snapshot';
+import { actorKey, loadSnapshot, saveSnapshot, SQUADS_KEY, tonightKey } from '../../lib/training/snapshot';
 import { syncStatus } from '../../lib/training/queue';
 import { SyncStatus } from './SyncStatus';
 import { planTrackSession, type SessionGroup } from '../../lib/training/track-session';
@@ -36,11 +36,6 @@ type Load =
   | { state: 'loaded'; tonight: TonightsSessions; unseen?: boolean }
   | { state: 'failed'; problem: string };
 
-// Kept on the phone so a session can be started with no signal.
-const SQUADS_KEY = 'squads';
-function actorKey(authUserId: string): string {
-  return `actor:${authUserId}`;
-}
 
 export function SessionPicker({ authUserId, outbox }: { authUserId: string; outbox: Outbox }) {
   const [load, setLoad] = useState<Load>({ state: 'loading' });
@@ -92,10 +87,10 @@ export function SessionPicker({ authUserId, outbox }: { authUserId: string; outb
     // The picker fails before the attendance view is ever reached, so caching
     // the night's data alone would never be seen. Keyed by Omagh's day, so
     // last Monday's session is never offered as tonight's.
-    const tonightKey = `tonight:${clubDayKey(now)}`;
+    const tonightsKey = tonightKey(clubDayKey(now));
     const storedTonight = quietly
       ? Promise.resolve(undefined)
-      : loadSnapshot<SelectableSession[]>(tonightKey).catch(() => undefined).then((stored) => {
+      : loadSnapshot<SelectableSession[]>(tonightsKey).catch(() => undefined).then((stored) => {
           if (stored) {
             setLoad((current) => current.state === 'loading'
               ? { state: 'loaded', tonight: tonightsSessions(stored.data, now) }
@@ -155,7 +150,7 @@ export function SessionPicker({ authUserId, outbox }: { authUserId: string; outb
       }
 
       const sessions = (data ?? []).map(asSelectable);
-      void saveSnapshot(tonightKey, sessions);
+      void saveSnapshot(tonightsKey, sessions);
       setLoad({ state: 'loaded', tonight: tonightsSessions(sessions, now) });
     } catch {
       if (!quietly && !(await storedTonight)) showUnseen();

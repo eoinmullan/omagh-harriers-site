@@ -72,6 +72,26 @@ export async function allKeys(store: string): Promise<string[]> {
   });
 }
 
+/** Every key in a store with its value, read in one transaction. */
+export async function entries(store: string): Promise<[string, unknown][]> {
+  const database = await open();
+  if (!database) return [];
+
+  return new Promise((resolve) => {
+    try {
+      const objects = database.transaction(store, 'readonly').objectStore(store);
+      const keys = objects.getAllKeys();
+      const values = objects.getAll();
+      values.onsuccess = () => resolve(keys.result.map((key, index) => [String(key), values.result[index]]));
+      values.onerror = () => resolve([]);
+    } catch {
+      resolve([]);
+    } finally {
+      database.close();
+    }
+  });
+}
+
 export async function remove(store: string, key: string): Promise<void> {
   const database = await open();
   if (!database) return;

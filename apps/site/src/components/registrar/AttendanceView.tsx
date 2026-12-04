@@ -27,7 +27,7 @@ import { moneyCaveat, syncStatus } from '../../lib/training/queue';
 import { safeToRefresh, WATCH_INTERVAL_MS } from '../../lib/training/watching';
 import { sessionChannel } from '../../lib/training/nudge';
 import { listenForNudges } from './nudges';
-import { loadSnapshot, newSessionParts, saveSnapshot } from '../../lib/training/snapshot';
+import { LATEST_NIGHT_KEY, loadSnapshot, newSessionParts, nightKey, saveSnapshot, squadNightKey } from '../../lib/training/snapshot';
 import { standingsOf, NEVER_A_MEMBER } from '../../lib/membership/read';
 import type { Standing } from '../../lib/membership/standing';
 import type { Outbox } from './useWriteQueue';
@@ -160,19 +160,6 @@ function isRenewingInGrace(standing: Standing | undefined): boolean {
   return standing?.kind === 'due' && standing.inGrace;
 }
 
-/** One per session, so last Monday's list is never mistaken for tonight's. */
-function snapshotKey(sessionId: string): string {
-  return `night:${sessionId}`;
-}
-
-/**
- * The last night this phone saw for a squad, and for any squad, which a
- * session started with no signal starts from (newSessionParts).
- */
-function squadSnapshotKey(groupId: string): string {
-  return `squad-night:${groupId}`;
-}
-const LATEST_NIGHT_KEY = 'latest-night';
 
 export function AttendanceView({
   authUserId,
@@ -211,13 +198,13 @@ export function AttendanceView({
   // (newSessionParts).
   const fromThisPhone = useCallback(
     async (problem: string) => {
-      const own = await loadSnapshot<Loaded>(snapshotKey(session.id));
+      const own = await loadSnapshot<Loaded>(nightKey(session.id));
       if (own) {
         setShowingSnapshotFrom(own.savedAt);
         setState({ phase: 'ready', data: own.data });
         return;
       }
-      const sameSquad = await loadSnapshot<Loaded>(squadSnapshotKey(session.groupId));
+      const sameSquad = await loadSnapshot<Loaded>(squadNightKey(session.groupId));
       const last = sameSquad ?? (await loadSnapshot<Loaded>(LATEST_NIGHT_KEY));
       if (last) {
         setShowingSnapshotFrom(last.savedAt);
@@ -467,8 +454,8 @@ export function AttendanceView({
 
     const data = state.data;
     const save = setTimeout(() => {
-      void saveSnapshot(snapshotKey(session.id), data);
-      void saveSnapshot(squadSnapshotKey(session.groupId), data);
+      void saveSnapshot(nightKey(session.id), data);
+      void saveSnapshot(squadNightKey(session.groupId), data);
       void saveSnapshot(LATEST_NIGHT_KEY, data);
     }, 400);
     return () => clearTimeout(save);

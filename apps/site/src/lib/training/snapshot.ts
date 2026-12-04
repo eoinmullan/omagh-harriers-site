@@ -1,5 +1,5 @@
 import type { CashRow } from './cash';
-import { read, SNAPSHOTS, write } from './idb';
+import { entries, read, remove, SNAPSHOTS, write } from './idb';
 
 // What the phone last believed about a session, so it can be opened at a track
 // with no signal and still be useful.
@@ -14,6 +14,61 @@ import { read, SNAPSHOTS, write } from './idb';
 export interface Snapshot<T> {
   data: T;
   savedAt: number;
+}
+
+// The registrar's keys. A night's data holds every member's name, account and
+// balance, so it's most of the club (round 1 privacy, P3). The privacy notice
+// says the phone keeps a copy of a night's list, so each night's own copy and
+// each day's session list go after two days. The last night seen for each
+// squad stays, at most one per squad and replaced every time, because a
+// session started with no signal starts from it (newSessionParts). The squads
+// and the login's id say nothing about anybody else.
+
+/** Kept so a session can be started with no signal. */
+export const SQUADS_KEY = 'squads';
+export const actorKey = (authUserId: string): string => `actor:${authUserId}`;
+/** Omagh's day, so last Monday's sessions are never offered as tonight's. */
+export const tonightKey = (clubDay: string): string => `tonight:${clubDay}`;
+/** One per session, so last Monday's list is never mistaken for tonight's. */
+export const nightKey = (sessionId: string): string => `night:${sessionId}`;
+/** The last night this phone saw for a squad, and for any squad. */
+export const squadNightKey = (groupId: string): string => `squad-night:${groupId}`;
+export const LATEST_NIGHT_KEY = 'latest-night';
+
+const KEPT_FOR_TWO_DAYS = ['tonight:', 'night:'];
+const REGISTRARS = [SQUADS_KEY, 'actor:', ...KEPT_FOR_TWO_DAYS, 'squad-night:', LATEST_NIGHT_KEY];
+
+export const SNAPSHOT_KEPT_MS = 2 * 24 * 60 * 60 * 1000;
+
+/** Each night's copy and each day's list saved more than two days ago. */
+export function staleSnapshots(saved: readonly [string, unknown][], now: number): string[] {
+  return saved
+    .filter(([key]) => KEPT_FOR_TWO_DAYS.some((prefix) => key.startsWith(prefix)))
+    .filter(([, value]) => !isSnapshot(value) || now - value.savedAt > SNAPSHOT_KEPT_MS)
+    .map(([key]) => key);
+}
+
+/** Whether a key is the registrar's, as Emergency contacts' copy isn't. */
+export function isRegistrarSnapshot(key: string): boolean {
+  return REGISTRARS.some((prefix) => key === prefix || (prefix.endsWith(':') && key.startsWith(prefix)));
+}
+
+function isSnapshot(value: unknown): value is Snapshot<unknown> {
+  return typeof value === 'object' && value !== null && typeof (value as Snapshot<unknown>).savedAt === 'number';
+}
+
+export async function forgetStaleSnapshots(now: number = Date.now()): Promise<void> {
+  for (const key of staleSnapshots(await entries(SNAPSHOTS), now)) await remove(SNAPSHOTS, key);
+}
+
+/**
+ * Every copy the registrar app made, for a login that no longer holds
+ * Registration. The outbox stays: a queued write is owed money.
+ */
+export async function forgetRegistrarSnapshots(): Promise<void> {
+  for (const [key] of await entries(SNAPSHOTS)) {
+    if (isRegistrarSnapshot(key)) await remove(SNAPSHOTS, key);
+  }
 }
 
 export async function saveSnapshot<T>(key: string, data: T): Promise<void> {

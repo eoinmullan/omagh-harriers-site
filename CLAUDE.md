@@ -647,7 +647,10 @@ one outbox. Migration `0026`.
   Juniors", "Safeguarding officer") so that list explains itself
   (`emergency_contacts_reason`, migration `0027`). Required when it's given,
   cleared when it's taken away, as `trains_free_reason` is. It shows as a red
-  **Emergency** badge
+  **Emergency** badge. **The chair approves each change** (proposed for the
+  committee, 16 December 2026), so the list can change between meetings.
+  That's the club's rule, not the app's: admins are trusted (see *Roles*),
+  so nothing checks for the chair's approval
 - **Flag holders read the whole club**: every member's contact, today's
   sessions, who's signed in, guests. Restricting it to a holder's squads
   would fail at the incident. The flag is the restriction
@@ -764,6 +767,13 @@ in that file's go-live list.
   answering older questions no longer counts as on file (`isOnFile`), so
   every account is asked again and no placeholder answer stands in for a
   real form
+- **Klubfunder's sign-up takes the codes of conduct, so the form doesn't.**
+  Athletics NI's club safeguarding code says online membership must include
+  reading and agreeing to the codes of conduct, for parents and athletes.
+  Checked on 4 December 2026 against Athletics NI's template consent form
+  and codes (athleticsni.org/Safeguarding). **If membership ever moves from
+  Klubfunder to this site, check Athletics NI's latest safeguarding
+  guidance** for what sign-up must ask, codes of conduct included
 - **No login reads the table.** The members' pages and admin read and write
   it with the service role, scoped to the account (`whyNotThisChild`) or an
   admin's request

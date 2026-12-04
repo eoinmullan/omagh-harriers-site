@@ -118,8 +118,17 @@ these.
   policy page): **TBD**, at the committee meeting. Their view of who should
   hold Emergency contacts access, and whether they need to read the two
   access records themselves.
-- **Athletics NI / Sport NI safeguarding guidance:** **TBD.** Check the form
-  and the retention periods against it.
+- **Athletics NI guidance:** checked on 4 December 2026 against Athletics
+  NI's template parent consent form (`Welfare-ParentGuardianConsentForm.doc`)
+  and the UKA and Athletics NI codes of conduct. The form covers the
+  template's medical, emergency contact, participation and photo questions,
+  and leaves out the GP and health number on purpose. The template keeps a
+  form for 12 months before re-registering; ours is replaced each season.
+  The codes' requirement that online membership includes agreeing to the
+  codes of conduct is met by Klubfunder's sign-up. Left out for now (4
+  December 2026): the template's wider emergency-treatment consent,
+  travel to competitions, the GP and health number, and a child's own
+  signature.
 - **Parents:** told when the members' area opens, with the revised privacy
   notice, which has a section on the form (P8-1, drafted 4 December 2026).
 
@@ -220,7 +229,7 @@ Likelihood and severity are before the measures in section 6.
 |---|---|---|---|
 | R1 | Phones need their own lock and encryption (the volunteers' terms ask for this). A lost phone is reported to the committee straight away, and its login's access is removed, which deletes the copy the next time the app opens online. The copy expires after a year unrefreshed. **TBD:** confirm the phone's own encryption is enough for health data, not only contacts (P8-3) | Reduced | Medium → Low |
 | R2 | Sign-in is by email link or code, or Google or Microsoft. Access goes only on a login that's one person's own, never a shared family one. Every opening and view is recorded. Access is removed on one admin's page | Reduced | Low |
-| R3 | Emergency contacts access is a named list, each with a reason, given and removed one person at a time; nobody gets it by role. Every opening and every admin view is recorded. **TBD:** the committee names the holders before go-live, and reviews the list each season | Reduced | Low |
+| R3 | Emergency contacts access is a named list, each with a reason, given and removed one person at a time; nobody gets it by role. Every opening and every admin view is recorded. The chair approves each addition and removal, so the list can change between meetings, and administrators make the change once the chair agrees. **TBD:** the committee agrees this, and reviews the list each season | Reduced | Low |
 | R4 | A form is renewed every season. Parents agree to report changes and can edit at any time. Saving the form replaces its contacts and details together, so an old number is never left behind. Old answers are hidden once the questions change. Klubfunder's number is shown as a second number to try | Reduced | Medium |
 | R5 | Works offline from a copy refreshed every minute while open. The registrar app marks each child with no form, and Home asks parents for missing forms. Klubfunder's contact remains as a fallback | Reduced | Medium |
 | R6 | A step in the Klubfunder sync, with a count on the admin page showing forms waiting to be deleted, so a missed step shows itself. The database refuses to delete a current form (D8-2) | Reduced | Low |
@@ -250,7 +259,7 @@ starting. None is, once the TBD items are done.
 ### Actions before go-live
 
 1. Approve and publish the privacy notice section (R8, P8-1).
-2. Confirm who holds Emergency contacts access, and that a phone's own
+2. Agree that the chair approves who holds Emergency contacts access, and that a phone's own
    encryption is enough (R1, R3, P8-3).
 3. Set the retention period for the access records (R11, P8-4).
 4. Get the safeguarding officers' view, and check against Athletics NI

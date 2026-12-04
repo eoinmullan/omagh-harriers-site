@@ -1,69 +1,97 @@
 # Privacy notice and terms: what the committee is approving
 
-Drafts at `/privacy` and `/terms`, rewritten on 21 November 2026 against the
-system as built and the round 1 and Phase 6 privacy reviews
-(`roadmap/reviews/round-1-privacy.md`). Both end with "Draft for the club
-committee's approval". That line comes off once they're agreed.
+Drafts at `/privacy` and `/terms`, first written on 21 November 2026 against
+the system as built and the round 1 and Phase 6 privacy reviews
+(`roadmap/reviews/round-1-privacy.md`), and revised on 4 December 2026 for
+everything built since: accounts, safeguarding forms and emergency contacts
+(Phase 8), card top-ups (Phase 4), logins of their own (Phase 12),
+membership by season (Phase 13), guests' contacts (Phase 14) and coaches
+(Phase 15). Both end with "Draft for the club committee's approval". That
+line comes off once they're agreed.
 
 Each decision below is written into the drafts as a proposal. Agreeing the
 drafts means agreeing these, so each one is worth a sentence in the minutes.
+Decisions 1 to 9 were in the first drafts; 10 onwards are new.
+
+**The terms say what a member agrees to, not how the app works.** They name
+no prices, amounts, screens, roles or suppliers, so the app can change
+without a new revision. The privacy notice is different: the law asks it to
+say what's held, who sees it, who handles it and for how long, so it has to
+change whenever those do. Updating it needs no one's acceptance, only that it
+stays true.
+
+The safeguarding form's DPIA (`dpia-safeguarding-form.md`) is approved
+alongside these, since decisions 10 to 13 are what it assesses.
 
 ## Decisions the drafts propose
 
 | # | Decision | What the draft says | Why |
 |---|---|---|---|
-| 1 | Lawful basis | Membership: necessary for the membership. Attendance, including guests: legitimate interests (knowing who was in our care, charging correctly). Financial records: the club's duty to keep accounts. No reliance on consent. | Round 1, C3. Consent would be withdrawable, which doesn't work for a ledger or an attendance record. |
-| 2 | Retention, members and households | Two years after membership lapses, then name, date of birth, gender, Athletics NI number and email are removed. | Round 1, C4. Long enough for someone who misses a season to rejoin without re-entering everything. |
+| 1 | Lawful basis | Membership: necessary for the membership. Attendance, including guests and coaches: legitimate interests (knowing who was in our care, charging correctly). Financial records: the club's duty to keep financial records. Safeguarding forms and emergency contacts: legitimate interests in keeping people safe. Medical and support information: explicit consent (decision 10). Nothing else relies on consent. | Round 1, C3. Consent would be withdrawable, which doesn't work for a ledger or an attendance record. |
+| 2 | Retention, members and accounts | Two years after membership lapses, then name, date of birth, gender, Athletics NI number, email and emergency contact are removed. | Round 1, C4. Long enough for someone who misses a season to rejoin without re-entering everything. |
 | 3 | Retention, training credit | Six years, as financial records, kept without personal details once those are removed. | Six years is the usual period for accounting records. The ledger can't be deleted, only made anonymous. |
-| 4 | Retention, guests | Removed with their attendance a year after the last session they came to. | Round 1, P5. |
+| 4 | Retention, guests | **Changed.** A year after their last session, their name and contact are deleted. Their attendance and what they paid are kept without them. | The first draft deleted their attendance too, which would have made old nights' takings stop adding up. Built (migrations `0044`, `0045`), and run by the Klubfunder sync. |
 | 5 | Retention, paper sheets and downloaded reports | Destroyed once recorded or no longer needed. | Round 1, C8, and P7. No fixed period, because it's a volunteer's judgement. |
 | 6 | Response time for requests | One month. | The legal maximum for a subject access request. |
-| 7 | Credit handed back | A registrar or administrator can hand credit back as cash; only an administrator can move it between households; leavers' credit is returned on request. | Describes what the system already allows. If the club wants unused credit to be non-refundable, the terms and the registrar app both change. |
-| 8 | Volunteers' obligations | A section of the terms for registrars and administrators: use data only for the club, keep devices locked, secure and destroy sheets and exports, report a lost device. | Round 1, C8, and the Phase 6 pass, P7. |
+| 7 | Credit handed back | **Changed.** Credit paid in is the account's, and is returned on request or when leaving, without saying how (cash today). The club can move credit between accounts on request. | The first draft said cash only, a registrar or an administrator, and only an administrator moves it. Those are how the app works today, and may change, for example to refund a card payment to the card. |
+| 8 | Volunteers' obligations | A section of the terms for anybody trusted with other people's information: use it only for the club, keep devices locked with a passcode, secure and destroy anything printed or downloaded, report a lost device, and open emergency contacts, medical information or a safeguarding form only when needed. | Round 1, C8, and the Phase 6 pass, P7. It names no role or screen, so new roles and screens are covered as they come. |
 | 9 | Contact | `info@omaghharriers.com` for every request. | Already the club's address. Whoever reads it needs to know these requests have a deadline. |
-
-## Since the drafts: households are accounts
-
-On 28 November 2026 the site stopped saying **household** and started saying
-**account** for who pays: the person or family whose balance a member's
-sessions come out of, and whose email signs in. A member who pays for
-themselves was a "household" of one; an account of one is normal. The drafts
-still say household (decisions 2 and 7, *About each household*, *Your
-household's contact*), and should say account when they're next revised, so
-the notice matches the screens it describes.
-
-One phrase will need care: decision 1's "the club's duty to keep accounts"
-means financial records. Next to accounts in the new sense it reads two
-ways, so "keep financial records" says it once.
+| 10 | Safeguarding forms | The section proposed in Phase 8's privacy review (P8-1): what the form asks, medical and support information only with explicit consent, withdrawn by changing the form or emailing. Replaced each season, deleted once its season's grace period ends if the child isn't re-registered. | Phase 8, P8-1. The old notice said the club holds no medical information. Medical consent wording approved 30 Nov 2026. |
+| 11 | The adults' email addresses on the form | Used for contact about a safeguarding matter, where others in the club, such as the welfare officer, may be copied in. | P8-2, settled by the vice chair on 1 Dec 2026. |
+| 12 | Who can open emergency contacts | A small number of coaches and helpers chosen by the committee, each with a reason recorded. They see the whole club's contacts, junior members' medical and support information and first-aid answer, and that day's guests' contacts, on their phone, for up to a year without a refresh. Every opening is recorded. **The committee confirms the list**: 3 logins hold the flag today. | P8-3. Given before the committee signed off, and from go-live it's who can read children's medical details. |
+| 13 | Emergency contacts holders' obligations | Folded into decision 8: look at somebody's emergency contacts, medical information or safeguarding form only when needed; pass medical information only to the emergency services or whoever is looking after the child; don't keep it anywhere else; what's opened may be recorded and checked. | Phase 8's terms item: coaches' and officers' obligations, as decision 8 does for registrars. |
+| 14 | Retention, the two logs | Records of who opened emergency contacts and who viewed a safeguarding form: six years. | P8-4. Long enough to answer a complaint or a subject access request. They hold no health data but do say whose details somebody looked at. |
+| 15 | A "no" to photos | Passed privately to whoever takes photos for the club. Not shown in Emergency contacts. | Settled 1 Dec 2026 (administrators tell the PRO). |
+| 16 | Ways to pay | Credit can be added in any way the club offers, cash or card today. **Any fee is shown before paying** (the club pays the card fee today). The terms name no amounts, prices or payment provider; Stripe is named in the privacy notice, where the law asks for it. | So the amounts, the price of a session, the fee and the provider can change without a new revision. |
+| 17 | A lapsed account | Access may be limited or stopped when membership lapses or a member leaves. | Today a lapsed account can still sign in and see its statement, but can't take new credit (Phase 13). The terms don't fix that, so it can change. |
+| 18 | Logins of their own | More than one person can sign in to an account on request. | Phase 12, as built. Who sees what is in the privacy notice, not the terms. |
+| 19 | Bonus credit, discounts and plans | The club may offer bonus credit, discounts or other ways to pay (extra credit for a larger top-up, a monthly plan), each with its own conditions shown when it's offered. **Bonus credit and discounts are used for training but aren't paid back.** | Planned: rewards (add £40, get £50) and paying monthly at a discount. Without this, a parent could ask for £50 back for £40 paid. |
+| 20 | Improving the app | Features of the members' area and the club app may be added, changed or withdrawn, and that isn't a change to the terms. Prices and payment methods are the club's to set. What a parent has paid in is always theirs to have back, whatever changes. | So the app can keep improving without a new revision. The promise about paid-in credit is what keeps the flexibility fair to parents. |
 
 ## Still open, and not in the drafts
 
 - **Who can see the arrears list** (Phase 6 pass, C9). Every administrator can
-  see which households are overdrawn. The draft says administrators see
-  everything, which is true today.
+  see which accounts are overdrawn. The draft says administrators see
+  everything they need to manage accounts, which is true today.
 - **Whether to log report downloads** (Phase 6 pass, P7).
+- **Whether the welfare officer needs a screen to read the two logs** (P8-4).
+  Today only the site's owner can read them, in the database.
+- **A history of consent** (P8-5). The form keeps the latest consent, who gave
+  it and when. Earlier saves aren't kept.
+- **Records from an incident.** Incident reports are out of scope for now.
 
 ## What must be built before the notice is fully true
 
-The drafts describe what the club will do. Three things in them need code
-before they happen on their own rather than by hand:
+The drafts describe what the club will do. These need code before they happen
+on their own rather than by hand:
 
-- **Removing a person's details** (round 1, P4). Nothing in the system
-  anonymises a member or household today. The notice promises it on request
-  and after two years. Until it exists, a request means a developer doing it
-  by hand.
-- **Removing old guests** (round 1, P5). Guests are never removed today.
+- **Removing a person's details** (round 1, P4). Nothing anonymises a member
+  or account yet. The notice promises it on request and after two years.
+  Until it exists, a request means a developer doing it by hand.
 - **The copy on a registrar's phone** (round 1, P3). The notice says the app
   keeps a night's list on the phone. Today it keeps every night it has
   opened, indefinitely. The fix is small: drop snapshots older than a day or
   two, and clear them when the phone stops being a registrar's.
+- **Deleting log entries after six years** (decision 14). Both logs are
+  append-only and refuse DELETE, the service role included, so this needs a
+  migration and a step in the Klubfunder sync's housekeeping.
 
-None of these needs a decision beyond the retention periods above. They can
-be built once the periods are agreed.
+Built since the first drafts: removing old guests (round 1, P5, now
+anonymised a year after they last came), and deleting lapsed seasons'
+safeguarding forms.
+
+## Since the first drafts: households are accounts
+
+On 28 November 2026 the site stopped saying **household** and started saying
+**account** for who pays. The drafts now say account throughout, and decision
+1 says "financial records" rather than "accounts", so it reads one way.
 
 ## After approval
 
 - Remove the draft line from both pages.
-- Ask everyone to accept the new terms. The members' area records only that a
-  household accepted, not which version, so this needs a small change before
-  it can ask again.
+- Publish both, and tell account holders (both pages promise that).
+- Ask everyone to accept the new terms. The members' area records only that
+  a login accepted, not which version. Before go-live only a few committee
+  members have used it, so for this revision clearing `terms_accepted_at` on
+  every login is enough. A terms version is worth adding before the
+  revision after.

@@ -1000,12 +1000,12 @@ with test data at phone sizes, against the live database.
 
 ### Ts&Cs and privacy notice
 
-- [ ] Say **account** where the drafts say household, as the screens have since 28 Nov 2026 (`committee/privacy-and-terms.md`)
-- [ ] Update the privacy notice: what's collected, why, who sees it, how long it's kept, the Article 9 condition. Say that a small group named by the committee can open emergency contacts, and that every opening is recorded
-- [ ] Update the terms: guardians' responsibility to keep it current; coaches' and officers' obligations (as decision 8 does for registrars)
-- [ ] Card payments (Phase 4, Stripe) in the same revision
-- [ ] Guests' emergency contacts (Phase 14): taken at the gate for a child, optional for an adult, read only by holders of the Emergency contacts flag, and how long they're kept
-- [ ] Re-acceptance: existing members accepted the old terms. Does `terms_accepted_at` need a version, so everyone is asked again?
+- [x] Say **account** where the drafts say household, as the screens have since 28 Nov 2026 (`committee/privacy-and-terms.md`). Drafted 4 Dec 2026
+- [~] Update the privacy notice: what's collected, why, who sees it, how long it's kept, the Article 9 condition. Say that a small group named by the committee can open emergency contacts, and that every opening is recorded. Drafted 4 Dec 2026, for the committee
+- [~] Update the terms: guardians' responsibility to keep it current; coaches' and officers' obligations (as decision 8 does for registrars). Drafted 4 Dec 2026, for the committee
+- [~] Card payments (Phase 4, Stripe) in the same revision. Drafted 4 Dec 2026: the terms name no amounts, prices, fee or provider, and bonus credit isn't paid back, so rewards and monthly plans need no new revision (decisions 7, 16, 19 and 20)
+- [~] Guests' emergency contacts (Phase 14): taken at the gate for a child, optional for an adult, read only by holders of the Emergency contacts flag, and how long they're kept. Drafted 4 Dec 2026
+- [ ] Re-acceptance: existing members accepted the old terms. Does `terms_accepted_at` need a version, so everyone is asked again? Proposed: not yet, since only a few committee members have accepted; clear `terms_accepted_at` at go-live, and add a version before the next revision
 - [ ] Committee approval, as with `committee/privacy-and-terms.md`, including the Emergency contacts proposal: the flag and who holds it, the whole club on every holder's phone for up to a year, and the append-only log of every opening
 
 ### Open questions

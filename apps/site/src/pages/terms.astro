@@ -1,29 +1,28 @@
 ---
 export const prerender = true;
 import Layout from '../layouts/Layout.astro';
-import { formatPounds } from '../lib/credits/money';
-import { DEFAULT_SESSION_PRICE_PENCE } from '../lib/credits/ledger';
 
-// The terms a household contact accepts before using the members' area. The
-// training credit section describes the ledger as built: one balance per
-// household, a session charged when a runner is signed in, corrections made
-// as new entries. The decisions it rests on are listed for the committee in
+// The terms everybody who signs in accepts before using the members' area.
+// They say what a member agrees to, not how the app works, so the app can
+// keep changing without a new revision: no prices, amounts, screens or
+// suppliers. Those belong in the app and, where the law asks, the privacy
+// notice. The decisions they rest on are listed for the committee in
 // roadmap/committee/privacy-and-terms.md.
 
-const sessionPrice = formatPounds(DEFAULT_SESSION_PRICE_PENCE);
 const contact = 'info@omaghharriers.com';
 ---
 
 <Layout title="Terms & Conditions — Omagh Harriers AC">
   <div class="max-w-2xl mx-auto px-4 py-16">
     <h1 class="text-3xl font-bold mb-2">Terms and conditions</h1>
-    <p class="text-sm text-gray-500 mb-8">Last updated: November 2026</p>
+    <p class="text-sm text-gray-500 mb-8">Last updated: December 2026</p>
 
     <div class="prose prose-sm max-w-none text-gray-700 space-y-6">
       <p>
-        These terms cover the Omagh Harriers AC members' area and training credit. You accept them
-        when you first sign in. They sit alongside your membership of the club and the club's
-        constitution and policies, and they don't replace any of them. Our
+        These terms cover the Omagh Harriers AC members' area, the club app and training credit. You
+        accept them when you first sign in. They sit alongside your membership of the club and the
+        club's constitution and policies, including its Safeguarding and Photo &amp; Video Use
+        policies, and they don't replace any of them. Our
         <a href="/privacy" class="underline hover:text-gray-900">privacy notice</a> explains how we
         handle your information.
       </p>
@@ -31,89 +30,129 @@ const contact = 'info@omaghharriers.com';
       <h2 class="text-lg font-semibold text-gray-900">Your account</h2>
       <ul class="list-disc list-inside space-y-1">
         <li>
-          The members' area is for the contact of each member household. Your household is set up from
-          your Klubfunder membership, and you sign in with the email address the club has for it.
+          An account is whoever pays for training: one adult member, or a family with one or more
+          children. It's set up from your club membership.
         </li>
         <li>
-          Your account is personal. Don't share your sign-in link or let anyone else use your account.
-          If you use a shared computer, sign out when you've finished.
+          More than one person can sign in to an account, such as both parents, if you ask us.
         </li>
         <li>
-          If your membership lapses, your access to the members' area stops. It comes back if you
-          rejoin.
+          Your sign-in is personal. Don't share your sign-in details or let anyone else use them. If
+          you use a shared computer, sign out when you've finished.
+        </li>
+        <li>
+          What you can do in the members' area depends on your membership. If it lapses, or you leave
+          the club, we may limit or stop your access until you rejoin.
         </li>
       </ul>
 
       <h2 class="text-lg font-semibold text-gray-900">Training credit</h2>
       <ul class="list-disc list-inside space-y-1">
         <li>
-          Each household has one training credit balance, which any member of the household can use.
+          Each account has one training credit balance, which any member on the account can use.
         </li>
         <li>
-          When a registrar signs a member in at a session, the session's price is taken from the
-          balance. A session currently costs {sessionPrice}. The price of a session is fixed when the
-          session is set up, and a change in price never affects sessions that have already run.
+          Training is paid for from the balance, at the prices the club sets. A change in price never
+          affects training that has already happened.
         </li>
         <li>
-          You can add credit by paying cash to a registrar at training or to a club administrator.
-          Each payment appears on your statement with the date and the name of whoever recorded it.
+          You can add credit in any of the ways the club offers, such as cash at training or a card
+          payment in the members' area. Any fee is shown before you pay. Every payment appears on your
+          statement.
         </li>
         <li>
-          A balance can go below zero if a member trains without enough credit. Please top up at the
-          next session you attend.
+          The club may offer bonus credit, discounts or other ways to pay for training, such as extra
+          credit for a larger top-up or a monthly plan. Each one's conditions are shown when it's
+          offered.
         </li>
         <li>
-          If you'd like credit back as cash, ask a registrar at training or a club administrator. Only
-          an administrator can move credit to another household. If you leave the club with credit
-          remaining, contact us and we'll return it.
+          A balance can go below zero if a member trains without enough credit. Please top up soon
+          afterwards.
+        </li>
+        <li>
+          Credit you've paid in is yours. If you'd like it back, or you leave the club with credit
+          remaining, ask us and we'll return it. Bonus credit, and any discount, can be used for
+          training but isn't paid back. We can also move credit to another account at your request.
         </li>
         <li>
           Please check your statement. If something is wrong, tell a registrar or email us. Mistakes
-          are corrected with a new entry rather than by changing the old one, so your statement always
-          shows what happened and how it was put right.
+          are put right on your statement, so it always shows what happened and how it was corrected.
+        </li>
+      </ul>
+
+      <h2 class="text-lg font-semibold text-gray-900">Safeguarding forms</h2>
+      <ul class="list-disc list-inside space-y-1">
+        <li>
+          For each member under 18, a parent or guardian fills in the club's safeguarding form, and
+          renews it when the club asks.
+        </li>
+        <li>
+          Please keep it up to date. If a child's medical details, or an emergency contact's name or
+          number, change, update the form straight away: it's what a coach relies on if something
+          happens at training.
+        </li>
+        <li>
+          Medical and support information is optional, and kept only with your consent. You can
+          withdraw it at any time.
         </li>
       </ul>
 
       <h2 class="text-lg font-semibold text-gray-900">Using the members' area</h2>
       <ul class="list-disc list-inside space-y-1">
         <li>
-          Use it only to manage your own household's membership and training credit.
+          Use it only to manage your own account's membership, training credit and safeguarding forms.
         </li>
         <li>
-          Don't try to see another household's information, or get round how the members' area works.
+          Don't try to see another account's information, or get round how the members' area works.
+        </li>
+        <li>
+          We keep improving the members' area and the club app, so features may be added, changed or
+          withdrawn. That isn't a change to these terms.
         </li>
         <li>
           We aim to keep the members' area available but can't promise it always will be. If it isn't
-          working at a session, the registrar will use a paper sheet and record everything once it's
-          back.
+          working at a session, training is recorded another way and entered once it's back.
         </li>
       </ul>
 
-      <h2 class="text-lg font-semibold text-gray-900">If you volunteer as a registrar or administrator</h2>
-      <p>The club trusts you with other families' information. In return:</p>
+      <h2 class="text-lg font-semibold text-gray-900">If you volunteer for the club</h2>
+      <p>
+        These apply to anybody the club trusts with other people's information, such as registrars,
+        administrators and coaches. In return:
+      </p>
       <ul class="list-disc list-inside space-y-1">
         <li>
           use it only to run training sessions or the club, and don't share, copy or screenshot it for
           anything else
         </li>
-        <li>keep the phone or computer you use locked, and sign out of shared devices</li>
-        <li>record payments when you take them, and never use another volunteer's account</li>
+        <li>keep the phone or computer you use locked with a passcode, and sign out of shared devices</li>
+        <li>record payments when you take them, and never use another volunteer's sign-in</li>
         <li>
-          keep printed sign-in sheets and downloaded reports secure, and destroy them once what's on
-          them has been recorded or is no longer needed
+          keep anything printed or downloaded secure, and destroy it once what's on it has been
+          recorded or is no longer needed
         </li>
         <li>
           tell the committee straight away if a phone or computer with club information on it is lost
-          or stolen
+          or stolen, so that its access can be withdrawn
+        </li>
+        <li>
+          look at somebody's emergency contacts, medical information or safeguarding form only when
+          you need to: to look after them, or to reach their family. What you open may be recorded
+          and checked
+        </li>
+        <li>
+          pass on a child's medical information only to the emergency services, or to whoever is
+          looking after the child at the time, and don't write it down or keep it anywhere else
         </li>
       </ul>
-      <p>The club may withdraw registrar or administrator access at any time.</p>
+      <p>The club may withdraw any volunteer's access at any time.</p>
 
       <h2 class="text-lg font-semibold text-gray-900">Changes to these terms</h2>
       <p>
         We may update these terms. We'll change the date at the top, and if a change affects your
-        training credit or what you've agreed to, we'll tell household contacts by email or in the
-        members' area before it takes effect.
+        training credit or what you've agreed to, we'll tell account holders before it takes effect,
+        and may ask you to accept the new terms when you next sign in. Credit you've paid in is
+        always yours to have back, whatever changes.
       </p>
 
       <h2 class="text-lg font-semibold text-gray-900">Contact</h2>

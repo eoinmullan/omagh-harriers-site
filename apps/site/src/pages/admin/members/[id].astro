@@ -2,7 +2,7 @@
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 import { nudgeTheRegistrarApp } from '../../../lib/training/admin-nudge';
 import { createSupabaseAdminClientFromLocals } from '../../../lib/supabase/admin';
-import { ageOn, describeMembers, FREE_TRAINING_REASON_MAX, planFreeTraining, planMemberEdit } from '../../../lib/people';
+import { ageOn, describeMembers, formatDateOfBirth, FREE_TRAINING_REASON_MAX, planFreeTraining, planMemberEdit } from '../../../lib/people';
 import { ACCESS_LOGIN_COLUMNS, changeAccess, loadSuperuserNames } from '../../../lib/auth/access-page';
 import { holdsOf } from '../../../lib/auth/roles';
 import { needsALoginOfTheirOwn, theirLoginIsStopped } from '../../../lib/auth/whose';
@@ -39,6 +39,8 @@ import { standingsOf, NEVER_A_MEMBER } from '../../../lib/membership/read';
 import { memberPill } from '../../../lib/membership/prompts';
 import { standingLabel } from '../../../lib/membership/standing';
 import { planSeasonRecord, seasonsToOffer, whyNotRemoveSeason } from '../../../lib/membership/record';
+import { whyNotRemoveDetails } from '../../../lib/membership/retention';
+import { removeDetails } from '../../../lib/membership/remove-details';
 
 const { id } = Astro.params;
 if (!id) return Astro.redirect('/admin/members');
@@ -74,9 +76,15 @@ if (Astro.request.method === 'POST') {
   const action = formData.get('action') as string;
   const field = (name: string) => ((formData.get(name) as string) ?? '').toString();
 
-  const accessOutcome = await changeAccess({ adminClient, action, field, login: await loadOwnLogin(), acting: actingLogin });
+  // Once their details are removed (0046) there's nobody left to change.
+  const anonymised = orThrow(await adminClient.from('members').select('anonymised_at').eq('id', id).maybeSingle())?.anonymised_at;
+  const accessOutcome = anonymised
+    ? undefined
+    : await changeAccess({ adminClient, action, field, login: await loadOwnLogin(), acting: actingLogin });
 
-  if (accessOutcome) {
+  if (anonymised) {
+    error = "Their details have been removed, so there's nothing here to change.";
+  } else if (accessOutcome) {
     if ('error' in accessOutcome) error = accessOutcome.error;
     else success = accessOutcome.success;
     if (action === 'set_emergency') {
@@ -147,6 +155,20 @@ if (Astro.request.method === 'POST') {
       const { error: e } = await adminClient.from('memberships').delete().eq('member_id', id).eq('season', season).eq('source', 'manual');
       if (e) error = e.message;
       else success = `${season} taken away.`;
+    }
+  } else if (action === 'remove_details') {
+    const subject = orThrow(await adminClient.from('members').select('first_name, principal_id').eq('id', id).maybeSingle());
+    const why = subject && whyNotRemoveDetails(subject.first_name, (await standingsOf(adminClient, [id])).get(id) ?? NEVER_A_MEMBER);
+    if (!subject) {
+      error = 'That member is no longer on file.';
+    } else if (why) {
+      error = why;
+    } else {
+      // The account goes too if nobody else is left on it and nothing's owed;
+      // anonymise_accounts decides that, whatever it's asked.
+      const failures = await removeDetails(adminClient, [id], [subject.principal_id], true);
+      if (failures.length > 0) error = failures.join(' ');
+      else success = `${subject.first_name}'s details were removed.`;
     }
   } else if (action === 'deactivate') {
     const { error: e } = await adminClient
@@ -244,9 +266,6 @@ const squads = ((squadRows ?? []) as { group: { id: string; name: string; is_act
 
 const today = new Date().toISOString().slice(0, 10);
 
-function formatDob(dob: string): string {
-  return new Date(dob).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
-}
 
 type AttendanceWithSession = {
   id: string;
@@ -286,11 +305,17 @@ const history = recentAttendance(
   <RecordHeader title={`${member.first_name} ${member.surname}`}>
     <Fragment slot="pills">
       <Pill tone={standingPill.tone}>{standingPill.label}</Pill>
-      {!member.is_active && <Pill tone="gray">Inactive</Pill>}
+      {member.anonymised_at ? <Pill tone="gray">Anonymised</Pill> : !member.is_active && <Pill tone="gray">Inactive</Pill>}
       {member.trains_free && <Pill tone="amber">Trains free</Pill>}
       {coach?.is_active && <Pill tone="teal">Coach</Pill>}
       {ownLogin?.is_active && <AccessPills holds={holdsOf(ownLogin)} viewer={actingLogin.role} />}
     </Fragment>
+    {member.anonymised_at && (
+      <p class="text-gray-600">
+        Their details were removed on {formatClubDate(member.anonymised_at)}. Their seasons, nights and payments are kept,
+        without their name.
+      </p>
+    )}
     {principal && (
       <p>
         <a href={`/admin/accounts/${principal.id}`} class="underline hover:text-gray-700">{principal.display_name}</a>
@@ -299,7 +324,7 @@ const history = recentAttendance(
       </p>
     )}
     <Fragment slot="figures">
-      <Figure label="Age" value={ageOn(member.date_of_birth, today)} />
+      {member.date_of_birth && <Figure label="Age" value={ageOn(member.date_of_birth, today)} />}
       <Figure
         label="Sessions"
         value={history.total}
@@ -309,11 +334,11 @@ const history = recentAttendance(
   </RecordHeader>
 
   <Section title="Details">
-    {isSuperuser && (
+    {isSuperuser && !member.anonymised_at && (
       <button slot="actions" type="button" data-open-dialog="edit-member" class="btn btn-secondary btn-sm">Edit details</button>
     )}
     <SummaryList>
-      <SummaryRow label="Date of birth">{formatDob(member.date_of_birth)}</SummaryRow>
+      <SummaryRow label="Date of birth">{formatDateOfBirth(member.date_of_birth)}</SummaryRow>
       <SummaryRow label="Gender">{member.gender ?? <span class="text-gray-400">Not given</span>}</SummaryRow>
       <SummaryRow label="Athletics NI number">
         {member.athletic_association_number ?? <span class="text-gray-400">None</span>}
@@ -464,15 +489,32 @@ const history = recentAttendance(
 
   {sessionsCoached.total > 0 && <SessionsCoached sessions={sessionsCoached} />}
 
-  {isSuperuser && member.is_active && (
+  {isSuperuser && !member.anonymised_at && (
     <DangerZone>
+      {member.is_active && (
+        <DangerAction
+          title="Deactivate this member"
+          description="They drop off the registrar app and are marked lapsed. Their history is kept, and they can be reactivated."
+        >
+          <form method="POST">
+            <input type="hidden" name="action" value="deactivate" />
+            <button type="submit" class="btn btn-danger" onclick="return confirm('Deactivate this member?')">Deactivate</button>
+          </form>
+        </DangerAction>
+      )}
       <DangerAction
-        title="Deactivate this member"
-        description="They drop off the registrar app and are marked lapsed. Their history is kept, and they can be reactivated."
+        title="Remove personal details"
+        description="For a request to delete their information. Their name, date of birth, gender, Athletics NI number, emergency contacts, safeguarding form and their own email are removed for good. Their seasons, nights and payments are kept, without their name, and so is their account while anybody else is on it or money is. Take them out of Klubfunder first, or the next sync adds them back."
       >
         <form method="POST">
-          <input type="hidden" name="action" value="deactivate" />
-          <button type="submit" class="btn btn-danger" onclick="return confirm('Deactivate this member?')">Deactivate</button>
+          <input type="hidden" name="action" value="remove_details" />
+          <button
+            type="submit"
+            class="btn btn-danger"
+            onclick={`return confirm(${JSON.stringify(`Remove ${member.first_name} ${member.surname}'s details for good? This can't be undone.`)})`}
+          >
+            Remove details
+          </button>
         </form>
       </DangerAction>
     </DangerZone>

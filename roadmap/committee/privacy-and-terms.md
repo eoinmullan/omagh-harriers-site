@@ -65,9 +65,6 @@ alongside these, since decisions 10 to 13 are what it assesses.
 The drafts describe what the club will do. These need code before they happen
 on their own rather than by hand:
 
-- **Removing a person's details** (round 1, P4). Nothing anonymises a member
-  or account yet. The notice promises it on request and after two years.
-  Until it exists, a request means a developer doing it by hand.
 - **The copy on a registrar's phone** (round 1, P3). The notice says the app
   keeps a night's list on the phone. Today it keeps every night it has
   opened, indefinitely. The fix is small: drop snapshots older than a day or
@@ -77,8 +74,13 @@ on their own rather than by hand:
   migration and a step in the Klubfunder sync's housekeeping.
 
 Built since the first drafts: removing old guests (round 1, P5, now
-anonymised a year after they last came), and deleting lapsed seasons'
-safeguarding forms.
+anonymised a year after they last came), deleting lapsed seasons'
+safeguarding forms, and removing a member's and an account's details two
+years after the membership lapses or on request (round 1, P4, 4 December
+2026). The two years count from when a member was last involved, so a
+lapsed member who still trains is kept, and so is a coach, a volunteer with
+access, or anybody who trains free. An account with money on it is kept
+until the balance is settled.
 
 ## Since the first drafts: households are accounts
 

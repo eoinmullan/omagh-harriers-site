@@ -77,4 +77,5 @@ export const views: ViewMatches = {
   principal_balances: true,
   squad_regulars: true,
   guests_seen: true,
+  members_last_trained: true,
 };

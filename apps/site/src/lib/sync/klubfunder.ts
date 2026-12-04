@@ -7,6 +7,7 @@ import type {
   PrincipalRow,
 } from '../supabase/types';
 import type { SupabaseAdminClient } from '../supabase/admin';
+import { ANONYMISED_EMAIL_LIKE } from '../membership/retention';
 
 // =============================================================================
 // Types
@@ -321,12 +322,14 @@ function memberNaturalKey(
   return `${firstName.toLowerCase().trim()}|${surname.toLowerCase().trim()}|${dob}`;
 }
 
+// An anonymised member has no date of birth (0046), so no row of an export
+// can share their key. loadExistingState leaves them out anyway.
 function memberNaturalKeyFromRow(m: {
   first_name: string;
   surname: string;
-  date_of_birth: string;
+  date_of_birth: string | null;
 }): string {
-  return memberNaturalKey(m.first_name, m.surname, m.date_of_birth);
+  return memberNaturalKey(m.first_name, m.surname, m.date_of_birth ?? '');
 }
 
 // An id match is definitive. Falling back to the natural key is only safe for a
@@ -732,9 +735,14 @@ export async function loadExistingState(
 ): Promise<ExistingState> {
   const [{ data: principals, error: pErr }, { data: logins, error: lErr }, { data: members, error: mErr }] =
     await Promise.all([
-      supabase.from('principals').select('*'),
-      supabase.from('logins').select('id, principal_id, email, auth_user_id, member_id, associate_id, source, is_active'),
-      supabase.from('members').select('*'),
+      // Not what's been anonymised (0046): nothing in an export can be them
+      // any more, and a rejoining member is added again.
+      supabase.from('principals').select('*').is('anonymised_at', null),
+      supabase
+        .from('logins')
+        .select('id, principal_id, email, auth_user_id, member_id, associate_id, source, is_active')
+        .not('email', 'like', ANONYMISED_EMAIL_LIKE),
+      supabase.from('members').select('*').is('anonymised_at', null),
     ]);
   if (pErr) throw new Error(`Failed to load principals: ${pErr.message}`);
   if (lErr) throw new Error(`Failed to load logins: ${lErr.message}`);

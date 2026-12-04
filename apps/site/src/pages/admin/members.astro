@@ -2,7 +2,7 @@
 import AdminLayout from '../../layouts/AdminLayout.astro';
 import { nudgeTheRegistrarApp } from '../../lib/training/admin-nudge';
 import { createSupabaseAdminClientFromLocals } from '../../lib/supabase/admin';
-import { ageOn, isJunior, planAssociateName, planMember } from '../../lib/people';
+import { ageOn, formatDateOfBirth, hasDateOfBirth, isJunior, planAssociateName, planMember } from '../../lib/people';
 import { redirectAfterPost, takeFlash } from '../../lib/http/after-post';
 import { newFormId, submittedFormId } from '../../lib/http/form-id';
 import { orThrow } from '../../lib/supabase/or-throw';
@@ -123,11 +123,14 @@ success = takeFlash(Astro.cookies);
 
 // Independent reads, sent together.
 const [members, principals, ownLogins, associates, coachRows, guests, guestsSeen] = await Promise.all([
+  // Not the anonymised (0046): there's nobody left to find, and nothing to
+  // change. Only they have no date of birth.
   adminClient
     .from('members')
     .select('id, first_name, surname, date_of_birth, is_active, principal_id, trains_free')
+    .is('anonymised_at', null)
     .order('surname')
-    .then(orThrow),
+    .then((result) => (orThrow(result) ?? []).filter(hasDateOfBirth)),
   adminClient.from('principals').select('id, display_name').eq('is_active', true).order('display_name').then(orThrow),
   // Every active login that's one person's: a member's own, for the badges,
   // and an associate's, for theirs. Associates are listed after the members,
@@ -189,13 +192,6 @@ const principalById = new Map(
   (principals ?? []).map((p) => [p.id, p]),
 );
 
-function formatDob(dob: string): string {
-  return new Date(dob).toLocaleDateString('en-GB', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  });
-}
 
 // What the figures across the top are made from: who is in which squad, and
 // who has signed in lately. Both grow with the club, so both page.
@@ -288,7 +284,7 @@ const memberRow = (m: NonNullable<typeof members>[number]) => {
     member: m,
     accountName: principalById.get(m.principal_id)?.display_name ?? null,
     squads: squadNamesByMember.get(m.id) ?? [],
-    dateOfBirth: formatDob(m.date_of_birth),
+    dateOfBirth: formatDateOfBirth(m.date_of_birth),
     age: ageOn(m.date_of_birth, today),
     membership: { ...memberPill(standing), onPhone: standing.kind !== 'member' },
     coaches: coaching.has(m.id),

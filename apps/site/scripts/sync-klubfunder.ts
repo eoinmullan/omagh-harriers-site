@@ -62,6 +62,7 @@ async function housekeepingFor(supabase: SupabaseAdminClient): Promise<Housekeep
   return planHousekeeping({
     ...facts,
     lapsedForms: formsToDelete(forms, seasons),
+    grace: seasons.grace,
     scheduleEnds: trainingSchedule.at(-1)!.end,
     today: todayInOmagh(now),
     now,

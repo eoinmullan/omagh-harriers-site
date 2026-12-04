@@ -161,7 +161,7 @@ const candidates = (members ?? []).map((member) => ({
   id: member.id,
   firstName: member.first_name,
   surname: member.surname,
-  detail: [`age ${ageOn(member.date_of_birth, today)}`, member.principal?.display_name].filter(Boolean).join(' · '),
+  detail: [member.date_of_birth && `age ${ageOn(member.date_of_birth, today)}`, member.principal?.display_name].filter(Boolean).join(' · '),
 }));
 const likely = likelyMembers({ firstName: guest.first_name, surname: guest.surname }, candidates);
 const likelyIds = new Set(likely.map((member) => member.id));

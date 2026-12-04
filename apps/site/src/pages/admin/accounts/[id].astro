@@ -4,7 +4,7 @@ import { newFormId, submittedFormId } from '../../../lib/http/form-id';
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 import { nudgeTheRegistrarApp } from '../../../lib/training/admin-nudge';
 import { createSupabaseAdminClientFromLocals } from '../../../lib/supabase/admin';
-import { planDisplayName } from '../../../lib/people';
+import { formatDateOfBirth, planDisplayName } from '../../../lib/people';
 import { redirectAfterPost, takeFlash } from '../../../lib/http/after-post';
 import { holdsOf } from '../../../lib/auth/roles';
 import { associateToOffer, isOnePersons, planNewLogin, planWhose, whoseLogin } from '../../../lib/auth/whose';
@@ -398,13 +398,6 @@ const history = householdHistory({
 // click, the back button — sends the same key, which the unique index refuses.
 const idempotencyKey = crypto.randomUUID();
 
-function formatDob(dob: string): string {
-  return new Date(dob).toLocaleDateString('en-GB', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  });
-}
 
 // Which dialog a failed form came from, so it opens again with the reason.
 const DIALOG_FOR_ACTION: Record<string, string> = {
@@ -485,9 +478,9 @@ const reopenDialog = error ? DIALOG_FOR_ACTION[postedAction] : undefined;
                   {loginOfMember.get(m.id) && <AccessPills holds={holdsOf(loginOfMember.get(m.id)!)} viewer={actingLogin.role} />}
                 </span>
               </td>
-              <td class="mobile-only cell-secondary">{formatDob(m.date_of_birth)}{m.gender && ` · ${m.gender}`}</td>
+              <td class="mobile-only cell-secondary">{formatDateOfBirth(m.date_of_birth)}{m.gender && ` · ${m.gender}`}</td>
               <td class="mobile-only cell-trailing">{pillOf(m.id).tone !== 'green' && <Pill tone={pillOf(m.id).tone}>{pillOf(m.id).label}</Pill>}</td>
-              <td class="text-gray-600">{formatDob(m.date_of_birth)}</td>
+              <td class="text-gray-600">{formatDateOfBirth(m.date_of_birth)}</td>
               <td class="text-gray-600">{m.gender ?? '—'}</td>
               <td><Pill tone={pillOf(m.id).tone}>{pillOf(m.id).label}</Pill></td>
               <td class="row-chevron" aria-hidden="true"></td>

@@ -182,8 +182,20 @@ export function ageOn(dateOfBirth: string, today: string): number {
   return year - birthYear - (monthDay < birthMonthDay ? 1 : 0);
 }
 
-export function isJunior(dateOfBirth: string, today: string): boolean {
-  return ageOn(dateOfBirth, today) < ADULT_AGE;
+/** An anonymised member has no date of birth (0046), and isn't a junior. */
+export function isJunior(dateOfBirth: string | null, today: string): boolean {
+  return dateOfBirth !== null && ageOn(dateOfBirth, today) < ADULT_AGE;
+}
+
+/** Every member but an anonymised one (0046). */
+export function hasDateOfBirth<T extends { date_of_birth: string | null }>(member: T): member is T & { date_of_birth: string } {
+  return member.date_of_birth !== null;
+}
+
+/** "4 March 2014", or nothing for an anonymised member. */
+export function formatDateOfBirth(dateOfBirth: string | null): string {
+  if (dateOfBirth === null) return '';
+  return new Date(dateOfBirth).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
 /**

@@ -50,7 +50,8 @@ export type FormStanding = 'current' | 'due' | 'missing';
 interface Child {
   id: string;
   first_name: string;
-  date_of_birth: string;
+  /** Empty only for an anonymised member (0046), who needs no form. */
+  date_of_birth: string | null;
 }
 
 /** A child under 18 needs a form. Adults don't, for now. */

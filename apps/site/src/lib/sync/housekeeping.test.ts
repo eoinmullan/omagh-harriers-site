@@ -8,6 +8,10 @@ function facts(overrides: Partial<HousekeepingFacts> = {}): HousekeepingFacts {
     guests: [],
     memberContacts: [],
     lapsedForms: [],
+    members: [],
+    anonymisedMembers: [],
+    accounts: [],
+    grace: new Map(),
     scheduleEnds: '2027-06-30',
     today: '2026-12-02',
     now,
@@ -69,6 +73,42 @@ describe('planHousekeeping', () => {
   });
 });
 
+describe('planHousekeeping, members and accounts', () => {
+  const lapsed = {
+    id: 'm-gone',
+    source: 'klubfunder' as const,
+    seasons: [2023],
+    addedOn: '2023-01-10',
+    lastTrainedOn: '2023-09-01',
+    coaches: false,
+    trainsFree: false,
+    holdsAccess: false,
+  };
+
+  it('anonymises a member two years after they lapsed, and an account left with nobody else', () => {
+    const plan = planHousekeeping(
+      facts({
+        members: [lapsed],
+        anonymisedMembers: ['m-before'],
+        accounts: [
+          { id: 'p-gone', name: 'The Kellys', memberIds: ['m-gone', 'm-before'], balancePence: 0, hasAssociateLogin: false },
+          { id: 'p-owed', name: 'The Doyles', memberIds: ['m-before'], balancePence: 600, hasAssociateLogin: false },
+        ],
+      }),
+    );
+
+    expect(plan.membersToAnonymise).toEqual(['m-gone']);
+    expect(plan.accountsToAnonymise).toEqual(['p-gone']);
+    expect(plan.accountsOwed).toEqual([{ id: 'p-owed', name: 'The Doyles', balancePence: 600 }]);
+  });
+
+  it('isn’t empty while somebody is due', () => {
+    const plan = planHousekeeping(facts({ members: [lapsed] }));
+
+    expect(housekeepingIsEmpty(plan)).toBe(false);
+  });
+});
+
 describe('describeHousekeeping', () => {
   it('says there is nothing to do', () => {
     const plan = planHousekeeping(facts());
@@ -78,13 +118,26 @@ describe('describeHousekeeping', () => {
   });
 
   it('lists each step and the reminders', () => {
-    const plan = { guestsToAnonymise: ['g'], gateContacts: [], lapsedForms: ['a', 'b'], reminders: ['Do the thing.'] };
+    const plan = {
+      guestsToAnonymise: ['g'],
+      gateContacts: [],
+      lapsedForms: ['a', 'b'],
+      membersToAnonymise: ['m'],
+      accountsToAnonymise: ['p'],
+      accountsOwed: [{ id: 'p-2', name: 'The Kellys', balancePence: -400 }],
+      reminders: ['Do the thing.'],
+    };
 
     expect(describeHousekeeping(plan)).toBe(
       [
         'Housekeeping:',
         '  - 1 guest to anonymise, with their contacts: not seen or added for 12 months',
         '  - 2 safeguarding forms from lapsed seasons to delete, with the contacts they gave',
+        '  - 1 member to anonymise: not involved with the club for 2 years since their membership lapsed',
+        '  - 1 account to anonymise, with their sign-ins: every member on them is',
+        '',
+        'Kept for the money on them (hand it back or write it off, and the next sync removes them):',
+        '  ! The Kellys: −£4.00',
         '',
         'Reminders:',
         '  ! Do the thing.',

@@ -585,9 +585,10 @@ export type Database = {
       }
       members: {
         Row: {
+          anonymised_at: string | null
           athletic_association_number: string | null
           created_at: string
-          date_of_birth: string
+          date_of_birth: string | null
           first_name: string
           gender: string | null
           id: string
@@ -604,9 +605,10 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          anonymised_at?: string | null
           athletic_association_number?: string | null
           created_at?: string
-          date_of_birth: string
+          date_of_birth?: string | null
           first_name: string
           gender?: string | null
           id?: string
@@ -622,9 +624,10 @@ export type Database = {
           was_a_guest_until?: string | null
         }
         Update: {
+          anonymised_at?: string | null
           athletic_association_number?: string | null
           created_at?: string
-          date_of_birth?: string
+          date_of_birth?: string | null
           first_name?: string
           gender?: string | null
           id?: string
@@ -728,6 +731,7 @@ export type Database = {
       }
       principals: {
         Row: {
+          anonymised_at: string | null
           created_at: string
           display_name: string
           id: string
@@ -738,6 +742,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          anonymised_at?: string | null
           created_at?: string
           display_name: string
           id?: string
@@ -747,6 +752,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          anonymised_at?: string | null
           created_at?: string
           display_name?: string
           id?: string
@@ -937,6 +943,22 @@ export type Database = {
           },
         ]
       }
+      members_last_trained: {
+        Row: {
+          last_trained: string | null
+          member_id: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "attendance_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       principal_balances: {
         Row: {
           balance_pence: number | null
@@ -987,7 +1009,15 @@ export type Database = {
         }
         Returns: string
       }
+      anonymise_accounts: {
+        Args: { p_principal_ids: string[] }
+        Returns: number
+      }
       anonymise_guests: { Args: { p_guest_ids: string[] }; Returns: number }
+      anonymise_members: {
+        Args: { p_member_ids: string[]; p_on_request?: boolean }
+        Returns: number
+      }
       can_run_a_session: { Args: Record<PropertyKey, never>; Returns: boolean }
       current_app_role: { Args: Record<PropertyKey, never>; Returns: string }
       current_associate_id: {
@@ -1012,6 +1042,10 @@ export type Database = {
       member_in_good_standing: {
         Args: { p_member_id: string }
         Returns: boolean
+      }
+      member_last_involved_on: {
+        Args: { p_member_id: string }
+        Returns: string
       }
       members_with_no_safeguarding_form: {
         Args: { p_questions_version: number }

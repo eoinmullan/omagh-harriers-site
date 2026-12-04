@@ -235,8 +235,27 @@ weeks, even with no change in Klubfunder, and read the dry run's
 - a contact a member gave at the gate, removed once a form or Klubfunder
   gives one
 - safeguarding forms from lapsed seasons, deleted (step 4 above)
+- members two years past their membership, anonymised, and accounts once
+  every member on them is, with their sign-ins deleted. An account with money
+  on it is listed under **Kept for the money on them**: hand the credit back
+  or write the debt off with an adjustment, and the next sync removes it
 - a reminder when the training times run out within two weeks, and when
   Microsoft sign-in's secret is within 60 days of expiring
+
+### A request to delete somebody's information
+
+The privacy notice promises a reply within a month.
+
+1. Take them out of Klubfunder, or the next sync adds them back as somebody
+   new. A season paid in Klubfunder can't be taken away here, so somebody
+   still in good standing can't be removed until it lapses
+2. If anybody else on their account is staying, nothing more is needed for
+   the account. If not, settle its balance first: credit handed back, or a
+   debt written off with an adjustment
+3. On their page in admin, **Remove personal details** (superuser). The
+   account goes with them if nobody else is on it and nothing's owed
+4. Reply to say it's done. Their nights and payments are kept without their
+   name, as the notice says
 
 ---
 

@@ -18,6 +18,8 @@ export type PrincipalRow = {
   is_active: boolean;
   source: RecordSource;
   last_seen_in_klubfunder_at: string | null;
+  // Migration 0046: when its details were removed, once all its members' were.
+  anonymised_at: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -28,6 +30,7 @@ export type PrincipalInsert = {
   is_active?: boolean;
   source?: RecordSource;
   last_seen_in_klubfunder_at?: string | null;
+  anonymised_at?: string | null;
   created_at?: string;
   updated_at?: string;
 };
@@ -81,7 +84,8 @@ export type MemberRow = {
   klubfunder_member_id: string | null;
   first_name: string;
   surname: string;
-  date_of_birth: string;
+  // Migration 0046: empty only once the member is anonymised.
+  date_of_birth: string | null;
   gender: string | null;
   athletic_association_number: string | null;
   is_active: boolean;
@@ -91,6 +95,9 @@ export type MemberRow = {
   trains_free_reason: string | null;
   // Migration 0040: when a guest was linked to this member, if one was.
   was_a_guest_until: string | null;
+  // Migration 0046: when their details were removed, two years after their
+  // membership lapsed or on request.
+  anonymised_at: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -109,6 +116,7 @@ export type MemberInsert = {
   last_seen_in_klubfunder_at?: string | null;
   trains_free?: boolean;
   trains_free_reason?: string | null;
+  anonymised_at?: string | null;
   created_at?: string;
   updated_at?: string;
 };
@@ -127,6 +135,7 @@ export type MemberUpdate = {
   last_seen_in_klubfunder_at?: string | null;
   trains_free?: boolean;
   trains_free_reason?: string | null;
+  anonymised_at?: string | null;
   created_at?: string;
   updated_at?: string;
 };
@@ -889,6 +898,11 @@ export type Database = {
         Row: { guest_id: string; sessions: number; last_seen: string };
         Relationships: [];
       };
+      // Migration 0047. When each member who has trained last did. Service role.
+      members_last_trained: {
+        Row: { member_id: string; last_trained: string };
+        Relationships: [];
+      };
     };
     Functions: {
       // Migration 0037. Deletes forms from a lapsed season with the
@@ -898,6 +912,22 @@ export type Database = {
       anonymise_guests: {
         Args: { p_guest_ids: string[] };
         Returns: number;
+      };
+      // Migration 0046. Anonymises members not in good standing and, unless
+      // on request, not involved for two years, with their own logins; then
+      // accounts whose members all are, with nothing on them. Each says how
+      // many. Service role.
+      anonymise_members: {
+        Args: { p_member_ids: string[]; p_on_request?: boolean };
+        Returns: number;
+      };
+      anonymise_accounts: {
+        Args: { p_principal_ids: string[] };
+        Returns: number;
+      };
+      member_last_involved_on: {
+        Args: { p_member_id: string };
+        Returns: string;
       };
       delete_safeguarding_forms: {
         Args: { p_member_ids: string[] };

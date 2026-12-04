@@ -131,7 +131,9 @@ const shown = typed ?? typedFrom(onFile, onSale);
     <Flash error={error} success={success} />
 
     <div class="max-w-xl">
-      <WhoseForm firstName={member.first_name} surname={member.surname} dateOfBirth={member.date_of_birth} gender={member.gender} today={today} />
+      {member.date_of_birth && (
+        <WhoseForm firstName={member.first_name} surname={member.surname} dateOfBirth={member.date_of_birth} gender={member.gender} today={today} />
+      )}
 
       {mode === 'view' && onFile ? (
         <>

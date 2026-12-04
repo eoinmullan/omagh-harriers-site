@@ -16,6 +16,7 @@ import { standingsOf, NEVER_A_MEMBER } from '../../lib/membership/read';
 import { accountCanAddCredit } from '../../lib/membership/standing';
 import { creditLine, memberPill, renewalPrompts } from '../../lib/membership/prompts';
 import { MEMBERSHIP_URL } from '../../lib/membership/seasons';
+import { formatDateOfBirth } from '../../lib/people';
 
 // Middleware guarantees auth + an active login + terms accepted before we get here.
 // Defensive fallback only.
@@ -31,13 +32,6 @@ if (Astro.request.method === 'POST') {
 }
 
 
-function formatDob(dob: string): string {
-  return new Date(dob).toLocaleDateString('en-GB', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  });
-}
 
 const balance = orThrow(await Astro.locals.supabase
   .from('principal_balances')
@@ -215,7 +209,7 @@ if (holdsAdmin) {
               <div class="min-w-0">
                 <p class="font-medium">{member.first_name} {member.surname}</p>
                 <p class="text-sm text-gray-500">
-                  {formatDob(member.date_of_birth)}
+                  {formatDateOfBirth(member.date_of_birth)}
                   {member.gender ? ` · ${member.gender}` : ''}
                 </p>
               </div>

@@ -175,7 +175,11 @@ changes, neither of which needs a migration:
 
 ## P4. There is no way to erase anybody
 
-**Severity: medium. It is the reason for P1, and it blocks C4.**
+**Severity: medium. It is the reason for P1, and it blocks C4. Fixed 4
+December 2026** by migrations `0046` and `0047`: a member is anonymised two
+years after they were last involved, by the Klubfunder sync, or on request
+from their admin page, and an account once all its members are. `CLAUDE.md`,
+*Removing a member's details*.
 
 Every foreign key into `principals` and `members` is `ON DELETE RESTRICT`. The
 ledger, attendance, sessions, guests and the `created_by`/`recorded_by` columns

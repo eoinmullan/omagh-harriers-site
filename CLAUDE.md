@@ -914,6 +914,8 @@ Each step is safe to repeat and safe to miss for a while. Today it:
 - deletes safeguarding forms from lapsed seasons, as the button on
   `/admin/settings` does, with the same `formsToDelete` and
   `delete_safeguarding_forms`
+- anonymises a member two years after they were last involved, and an
+  account once every member on it is (see *Removing a member's details*)
 - reminds, without doing anything, when the training times in
   `training-schedule.ts` run out within two weeks, and when Microsoft
   sign-in's secret is within 60 days of expiring
@@ -954,6 +956,51 @@ deletes a login when its own insert fails must only delete one it created: a
 found login belongs to an earlier attempt, or to an account that already
 exists. That's why the admin page refuses an email that already belongs to a
 account before it touches logins at all.
+
+## Removing a member's details
+
+**Two years after a membership lapses, or sooner on request, a member's
+details are removed** (4 December 2026, round 1 privacy, P4, migrations
+`0046` and `0047`), as the privacy notice promises. Nothing is deleted: the
+ledger, attendance, coaching and the logs point at the rows, and old nights'
+takings have to keep adding up. So the member is anonymised, as a guest is:
+named *Anonymised Member*, the date of birth (nullable only then), gender,
+Athletics NI number, Klubfunder id and trains-free reason cleared, their
+emergency contacts, emergency details, safeguarding form and squads deleted,
+a coach row made inactive, and their own login's email replaced with
+`anonymised-<id>@invalid`. Seasons, nights and ledger lines stay. Rules in
+`lib/membership/retention.ts`, the calls in `remove-details.ts`.
+
+- **Two years from when they were last involved** (`lastInvolvedOn`): the
+  day their last season stopped counting (after the next season's grace
+  period), or the last night they trained, whichever is later, so a lapsed
+  member who still trains is kept. `member_last_involved_on` is the same
+  rule in SQL, and the two must agree
+- **Kept regardless**: anybody in good standing, a coach, somebody who
+  trains free, a login with a role or a flag, and a member added by hand
+  who never held a season, since they were added for a reason the seasons
+  don't know
+- **An account goes once every member on it has**, with every login to it
+  and the sign-ins behind them, but only with nothing on it and no
+  associate's login (`accountsDueForRemoval`, `anonymise_accounts`). One
+  with money on it is listed in the dry run instead, to hand back or write
+  off
+- **The database keeps who the rules keep, whatever it's asked**:
+  `anonymise_members` never touches somebody in good standing, and never
+  somebody involved in the last two years unless `p_on_request`
+- **On request**, the superuser presses **Remove personal details** on a
+  member's page. Somebody still in good standing is refused with a sentence
+  (`whyNotRemoveDetails`). Taking them out of Klubfunder comes first, or the
+  next sync adds them back as somebody new
+- **The sign-ins are the Admin API's**, so `deleteAnonymisedSignIns` deletes
+  every one behind an anonymised login after the database has done its part.
+  It runs on every sync, so one that failed is picked up next time
+- **An anonymised row is left out of every list and search**: the sync's
+  `loadExistingState`, the Members list (`hasDateOfBirth`), and everything
+  that reads only active members. A member's page says when their details
+  were removed and offers no changes
+- **What can't be reached**: anything an admin typed into a ledger note,
+  which is append-only. Notes were never to hold names
 
 ## Membership by season
 

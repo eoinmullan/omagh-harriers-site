@@ -1,21 +1,11 @@
 const SLIDE_MS = 440;
 
-export async function finishSplash({ waitForGleam = false } = {}) {
-  const motion = window.matchMedia('(prefers-reduced-motion: no-preference)');
-  if (!motion.matches || !Element.prototype.animate) return;
+export async function finishSplash() {
+  if (!window.matchMedia('(prefers-reduced-motion: no-preference)').matches || !Element.prototype.animate) return;
 
   const splash = document.querySelector<HTMLElement>('[data-launch-splash]')!;
-  const art = splash.querySelector<HTMLElement>('[data-splash-art]')!;
   const runner = splash.querySelector<HTMLElement>('[data-splash-runner]')!;
   const landing = splash.querySelector<HTMLElement>('[data-runner-landing]')!;
-
-  if (waitForGleam) {
-    const gleam = art.getAnimations({ subtree: true }).find(
-      (animation) => 'animationName' in animation && animation.animationName === 'splash-gleam',
-    );
-    await gleam?.finished.catch(() => {});
-    if (!motion.matches) return;
-  }
 
   const svg = runner.querySelector('svg')!;
   const silhouette = svg.querySelector('g')!.getBBox();

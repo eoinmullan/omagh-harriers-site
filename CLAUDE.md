@@ -644,7 +644,7 @@ one outbox. Migration `0026`.
   registrar or admin, so the list of who can see the details is the list of
   logins with the flag. Any admin gives it on a member's page, to their own
   login (see *Logins*), with a short reason ("Coach,
-  Juniors", "Welfare officer") so that list explains itself
+  Juniors", "Safeguarding officer") so that list explains itself
   (`emergency_contacts_reason`, migration `0027`). Required when it's given,
   cleared when it's taken away, as `trains_free_reason` is. It shows as a red
   **Emergency** badge

@@ -1,7 +1,8 @@
 # Data protection impact assessment: the junior safeguarding form
 
-**Draft for the committee, 30 November 2026.** Follows the ICO's DPIA
-template. Not legal advice. Items marked **TBD** need the committee, and the
+**Draft for the committee, 30 November 2026, revised 4 December 2026.**
+The committee's copy, without the review references, is the Claude doc
+"DPIA: the junior safeguarding form". Follows the ICO's DPIA template. Not legal advice. Items marked **TBD** need the committee, and the
 sign-off at the end is the committee's.
 
 | | |
@@ -10,7 +11,7 @@ sign-off at the end is the committee's.
 | Contact | info@omaghharriers.com |
 | Data protection officer | None appointed. **TBD:** confirm the club isn't required to have one |
 | Prepared by | The club's website developer, from the Phase 8 reviews (`roadmap/reviews/phase-8-*.md`) |
-| Processing starts | When the committee signs this off and the form's work-in-progress flag is removed |
+| Processing starts | When the committee signs this off and the members' area opens to parents |
 
 ---
 
@@ -53,7 +54,8 @@ website. That meets several of the ICO's criteria for a DPIA:
    file, never what it says.
 6. **Deletion.** A form is replaced by the next season's. One whose season
    has ended, grace period included, is deleted with what it gave
-   Emergency contacts, at a yearly step on the admin site.
+   Emergency contacts, by the Klubfunder sync's housekeeping or a button
+   on the admin site.
 
 **Every opening** of a child's emergency details, and **every admin view**
 of a form, is recorded: who, which child, when. Neither record can be edited
@@ -112,13 +114,14 @@ these.
   - the four consents, with first aid optional
   - who sees medical answers
   - the medical consent wording
-- **Welfare officer:** **TBD.** Their view of who should hold Emergency
-  contacts access, and whether they need to read the two access records
-  themselves.
+- **Safeguarding officers** (the club's two, named on the safeguarding
+  policy page): **TBD**, at the committee meeting. Their view of who should
+  hold Emergency contacts access, and whether they need to read the two
+  access records themselves.
 - **Athletics NI / Sport NI safeguarding guidance:** **TBD.** Check the form
   and the retention periods against it.
-- **Parents:** **TBD.** Whether to tell them before the new form opens, and
-  what the privacy notice says (P8-1).
+- **Parents:** told when the members' area opens, with the revised privacy
+  notice, which has a section on the form (P8-1, drafted 4 December 2026).
 
 ## 4. Necessity and proportionality
 
@@ -152,7 +155,8 @@ information.
   and the photos answer never reach their phones.
 - Registrars see only that a form is missing.
 - **The adults' emails** are for contact about a safeguarding matter, where
-  others in the club can be copied in (the vice chair, 1 December 2026).
+  others in the club, such as the safeguarding officers, can be copied in
+  (the vice chair, 1 December 2026).
 
 ### Accuracy
 
@@ -169,10 +173,11 @@ information.
 | A form | Replaced by next season's, or deleted at the yearly step once its season's grace period ends |
 | Emergency contacts and details from a form | Deleted with the form |
 | A coach's phone copy | Refreshed on every online open; deleted after a year without one, or when the login loses access |
-| Records of openings and admin views | **TBD (P8-4):** currently kept indefinitely |
+| Records of openings and admin views | Six years, proposed in the privacy notice (P8-4). Deleting them is built once the committee agrees the period |
 
-The yearly step is a button on the admin site and a step in the club's
-yearly operations list. Nothing runs it automatically.
+Deleting lapsed forms is a step in the Klubfunder sync's housekeeping,
+which somebody runs every so often, and a button on the admin site.
+Nothing runs on a schedule.
 
 ### Rights
 
@@ -215,15 +220,15 @@ Likelihood and severity are before the measures in section 6.
 |---|---|---|---|
 | R1 | Phones need their own lock and encryption (the volunteers' terms ask for this). A lost phone is reported to the committee straight away, and its login's access is removed, which deletes the copy the next time the app opens online. The copy expires after a year unrefreshed. **TBD:** confirm the phone's own encryption is enough for health data, not only contacts (P8-3) | Reduced | Medium → Low |
 | R2 | Sign-in is by email link or code, or Google or Microsoft. Access goes only on a login that's one person's own, never a shared family one. Every opening and view is recorded. Access is removed on one admin's page | Reduced | Low |
-| R3 | Emergency contacts access is a named list, each with a reason, given and removed one person at a time; nobody gets it by role. Every opening and every admin view is recorded. **TBD:** the committee confirms the 3 holders before go-live, and reviews the list each season | Reduced | Low |
+| R3 | Emergency contacts access is a named list, each with a reason, given and removed one person at a time; nobody gets it by role. Every opening and every admin view is recorded. **TBD:** the committee names the holders before go-live, and reviews the list each season | Reduced | Low |
 | R4 | A form is renewed every season. Parents agree to report changes and can edit at any time. Saving the form replaces its contacts and details together, so an old number is never left behind. Old answers are hidden once the questions change. Klubfunder's number is shown as a second number to try | Reduced | Medium |
 | R5 | Works offline from a copy refreshed every minute while open. The registrar app marks each child with no form, and Home asks parents for missing forms. Klubfunder's contact remains as a fallback | Reduced | Medium |
-| R6 | A yearly step in the operations list, with a count on the admin page showing forms waiting to be deleted, so a missed year shows itself. The database refuses to delete a current form (D8-2) | Reduced | Low |
+| R6 | A step in the Klubfunder sync, with a count on the admin page showing forms waiting to be deleted, so a missed step shows itself. The database refuses to delete a current form (D8-2) | Reduced | Low |
 | R7 | Separate consents, none ticked in advance, asked afresh each season, worded as the committee approved | Eliminated in practice | Low |
-| R8 | **TBD (P8-1):** approve and publish the new privacy notice section before go-live (draft in `roadmap/reviews/phase-8-privacy.md`) | Eliminated once done | Low |
-| R9 | EU-hosted processors already in the privacy notice; row-level security in the database; the service key never leaves the server | Accepted | Low |
+| R8 | **TBD (P8-1):** approve and publish the revised privacy notice before go-live (drafted at `/privacy`, 4 December 2026) | Eliminated once done | Low |
+| R9 | Processors named in the privacy notice, with form data held only by the database in Ireland; row-level security in the database; the service key never leaves the server | Accepted | Low |
 | R10 | Pages with answers aren't kept by the browser (S8-1). The volunteers' terms ask for signing out of shared devices | Reduced | Low |
-| R11 | **TBD (P8-4):** set a retention period for the access records, such as six years | Reduced once done | Low |
+| R11 | **TBD (P8-4):** the committee agrees six years, as the revised privacy notice proposes | Reduced once done | Low |
 
 **Residual risks R4 and R5 stay Medium.** They're inherent to relying on
 what parents tell the club and on phones at a track. They're risks of
@@ -238,7 +243,7 @@ starting. None is, once the TBD items are done.
 |---|---|---|
 | Measures approved by | **TBD** | Integrate the actions into the go-live checklist (`roadmap/safeguarding-form.md`) |
 | Residual risks approved by | **TBD** | R4 and R5 accepted at Medium |
-| Welfare officer's view | **TBD** | |
+| Safeguarding officers' view | **TBD** | |
 | Summary of advice | **TBD** | If the committee takes outside advice |
 | Kept under review by | **TBD** | Suggested: every season, when the questions or the access list change, and after any incident involving the data |
 
@@ -248,5 +253,6 @@ starting. None is, once the TBD items are done.
 2. Confirm who holds Emergency contacts access, and that a phone's own
    encryption is enough (R1, R3, P8-3).
 3. Set the retention period for the access records (R11, P8-4).
-4. Get the welfare officer's view, and check against Athletics NI guidance.
+4. Get the safeguarding officers' view, and check against Athletics NI
+   guidance.
 5. Run `clear-safeguarding-test-data.sql`, then remove the WIP flag.

@@ -139,7 +139,7 @@ export function planEmergencyAccess(request: { choice: string; reason: string })
   if (request.choice !== 'yes') return { problem: 'Choose whether they can open Emergency contacts.' };
 
   const reason = request.reason.trim().replace(/\s+/g, ' ');
-  if (!reason) return { problem: 'Say why they can open Emergency contacts, such as Coach, Juniors or Welfare officer.' };
+  if (!reason) return { problem: 'Say why they can open Emergency contacts, such as Coach, Juniors or Safeguarding officer.' };
   if (reason.length > EMERGENCY_REASON_MAX) {
     return { problem: `Keep the reason to ${EMERGENCY_REASON_MAX} characters. It's a label, not a note.` };
   }

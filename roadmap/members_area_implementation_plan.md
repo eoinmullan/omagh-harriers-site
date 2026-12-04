@@ -176,7 +176,7 @@ beta, and Home's button is out of WIP so the committee can try it with card
 - **Terms and privacy notice.** Stripe becomes a processor of payment data, and card payment needs its own terms (see the Ts&Cs work in Phase 8)
 - ~~**Registrar app.**~~ No pending state (3 Dec 2026). The webhook nudges the registrar app, so a card top-up shows on the phones within a second or so of Stripe sending it. And an account may go into the red for a while: a parent who drops two children off and tops up after the session is fine
 
-- [~] Get added to the club's Stripe account (the one Klubfunder uses) as a Developer (done, 1 Dec 2026), and create a restricted key with write access to Checkout Sessions
+- [x] Get added to the club's Stripe account (the one Klubfunder uses) as a Developer (done, 1 Dec 2026), and create a restricted key with write access to Checkout Sessions (4 Dec 2026)
 - [x] Add `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` to Pages: a sandbox's test keys for the beta (3 Dec 2026)
 - [x] Create `src/pages/members/topup.astro` — fixed amount buttons (£10 / £20 / £40, agreed with the chair 1 Dec 2026), creates Stripe Checkout session with `principal_id` and `login_id` in metadata. Refuses an account nobody on is a member of
 - [x] Create `src/pages/members/topup/success.astro` — post-payment confirmation page, showing the amount once the webhook has recorded it
@@ -187,7 +187,7 @@ beta, and Home's button is out of WIP so the committee can try it with card
 - [x] Test: £10 top-up via Stripe Checkout → balance updates (on the live site with the sandbox's keys, 3 Dec 2026)
 - [x] Test: replay the same webhook event → no duplicate transaction (resent from the sandbox's dashboard, answered `Already recorded`, 3 Dec 2026)
 - [x] Remove `data-wip` from Home's Top up by card button, so the committee can try it in the beta (3 Dec 2026)
-- [ ] Go-live: a live restricted key and a live webhook endpoint in the club's account, their values in Pages, and a redeploy
+- [~] Go-live: a live restricted key and a live webhook endpoint in the club's account (both created, 4 Dec 2026), their values in Pages, and a redeploy. The Pages step waits for the terms to cover card payments
 
 ### Admin tools
 - [x] Create `src/pages/admin/credits.astro` — club float plus every household's balance, filterable, each linking to `/admin/credits/[id]` where the cash payment or adjustment is recorded. Two pages rather than one, mirroring `/admin/households`: the household you are recording against is the household you are looking at
@@ -695,9 +695,9 @@ round trip per opening of the app, in the only case that needs it.
 - [x] Use deterministic `idempotency_key` for all writes — `attendance:{member_id}:{session_id}`, `session:{attendance_id}` for the paired debit, `untick:{attendance_id}` for the adjustment that gives a mis-tapped charge back, `attendance:guest:{guest_id}:{session_id}`, and `cash:{member_id}:{client_uuid}`
 - [~] A take-back is keyed off what it reverses — **not as written**. Cash entries are keyed `cash:{principal_id}:{client_uuid}` and `refund:{principal_id}:{client_uuid}`, one uuid per action, because a partial change has no single "original" to key off. A double-tapped undo is stopped a step earlier instead: the second tap finds the figure already where it was asked to be and plans no row at all. The uuid must be preserved across retries of the same action, which the queue does by storing the planned row rather than replanning it
 - [x] Write with `ON CONFLICT DO NOTHING` so retries / offline-then-sync never double-write — untargeted, because a retry can trip either the unique `idempotency_key` or the unique `(member_id, session_id)`. CHECK violations still raise, which is wanted. In `sign_in_member` / `undo_member_sign_in`, migration `0011`
-- [~] Test: queue an attendance write offline → bring app online → exactly one row appears. **Driven against the live database, but with the connection up**: a tick landed as exactly one attendance row and one debit, a tick-then-untick inside the window wrote nothing at all, and an untick after the write had gone produced a real reversal. A genuine signal-loss test still wants doing on a phone
+- [x] Test: queue an attendance write offline → bring app online → exactly one row appears. Driven against the live database with the connection up: a tick landed as exactly one attendance row and one debit, a tick-then-untick inside the window wrote nothing at all, and an untick after the write had gone produced a real reversal. Tested with real signal loss on a phone, 4 Dec 2026
 - [x] Test: trigger sync twice in rapid succession → no duplicate. `useWriteQueue` runs one send at a time, `queue.test.ts` checks a double flush is safe, and every write is `ON CONFLICT DO NOTHING` on its key
-- [~] Test: create a session in the PWA while offline → syncs as one session (deterministic client-generated `id`), attendance rows reference that `id`. **Unit tested only**: `track-session.test.ts` checks the phone's id makes a retry one session, and `queue.test.ts` that the session stays ahead of the attendance that references it. A genuine signal-loss test still wants doing on a phone
+- [x] Test: create a session in the PWA while offline → syncs as one session (deterministic client-generated `id`), attendance rows reference that `id`. `track-session.test.ts` checks the phone's id makes a retry one session, and `queue.test.ts` that the session stays ahead of the attendance that references it. Tested with real signal loss on a phone, 4 Dec 2026
 
 ---
 
@@ -793,7 +793,7 @@ different threat models.
 ### Round 3 — behaviour
 
 - [x] **Performance** ([findings](reviews/round-3-performance.md)) — the queries behind each screen, what the registrar app fetches on open, the reporting area over a few seasons of attendance
-- [ ] **Usability** — against the registrar experience bullets in Phase 5, with somebody who is not the author
+- [x] **Usability** — against the registrar experience bullets in Phase 5, with somebody who is not the author. Done 4 Dec 2026, no findings
 - [x] **Accessibility** ([findings](reviews/round-3-accessibility.md)) — separately from usability. The balance line deliberately uses colour as the carrier ("colour carries the warning, never the wording"), which is right for a glance and a WCAG failure if colour is the only channel. Also the custom `role="checkbox"` rows, focus handling, and the island under a screen reader
 - [x] **Operational resilience** ([findings](reviews/round-3-operational-resilience.md)) — what breaks at seven on a wet Monday. Supabase unreachable mid-session; the `0003` access-token hook that has to be registered by hand in the dashboard and is in no migration; the Microsoft secret that expires on a date held in a constant; a bad content deploy taking the registrar app down now that it shares an origin
 
@@ -1011,15 +1011,15 @@ with test data at phone sizes, against the live database.
 ### Open questions
 
 **The form**
-- What it asks for. Likely candidates: emergency contacts, medical conditions, allergies, medication, GP, consent to first aid/emergency treatment, photography consent. Check Athletics NI's safeguarding requirements and any template they provide
+- ~~What it asks for~~ Settled 30 Nov 2026: the club's 2027 Junior Academy registration form (`questions.ts`, version 2), with the decisions in `safeguarding-form.md`
 - ~~Does Klubfunder already collect any of this?~~ Yes: a parent or guardian name and contact number, and medical conditions and allergies. The number is imported (28 Nov 2026); medical details aren't, until the form's own decisions
-- Who counts as a child: under 18 by date of birth? Do adult members fill in anything (emergency contact only)?
-- Does it expire, e.g. renewed each season or at Klubfunder renewal, so a stale form shows as missing?
-- Are previous versions kept, or only the current one?
+- ~~Who counts as a child~~ Under 18 by date of birth (`isJunior`). Adults fill in nothing; their emergency contact comes from Klubfunder
+- ~~Does it expire~~ Yes, with the membership season (migration `0037`, `formStandingOf`): last season's counts until its grace period ends, then shows as missing
+- ~~Are previous versions kept~~ Only the current one: filling it in again replaces it, and last season's answers fill in the new form
 
 **Access**
-- ~~Exactly who sees what~~ Settled 28 Nov 2026 for emergency contacts: everybody with the flag sees the whole club, adults included, and every opening is logged. Open again for the full safeguarding record
-- ~~Which officers, and is that a role or a flag?~~ Settled 28 Nov 2026 for emergency contacts: one flag, given to whoever the committee chooses. Whether the full safeguarding record needs a second, narrower one is still open
+- ~~Exactly who sees what~~ Settled 28 Nov 2026 for emergency contacts: everybody with the flag sees the whole club, adults included, and every opening is logged. The full safeguarding record (30 Nov 2026): any admin reads it on the member's page, every view recorded (migration `0038`); flag holders see only the contacts and what to know at an incident
+- ~~Which officers, and is that a role or a flag?~~ Settled 28 Nov 2026 for emergency contacts: one flag, given to whoever the committee chooses. The full record needed no second flag: it's read by admins, with every view logged
 - ~~**How roles are modelled.**~~ Decided with Phase 12 (28 Nov 2026): registrar becomes a flag on the login, beside Emergency contacts, and the role keeps member, admin and superuser. What follows is the question as it stood. The emergency contacts flag (28 Nov 2026) is the first privilege held beside the role rather than on it. Today `role` is one ladder: `member` / `registrar` / `admin` / `superuser`. With coaches the ladder stops fitting, since an admin or a member may or may not be a registrar and/or a coach. One option: keep `superuser` / `admin` / `member` as the role, with `is_registrar` and `is_coach` as booleans beside it. That touches the access-token hook (`app_role` plus new claims), every RLS policy that calls `can_run_a_session()`, `roles.ts`, the registrar app's `lib/training/registrar.ts`, the members' area cards and `/admin/households/[id]`. Decide before adding a `coach` role, so it isn't built twice
 - ~~Should viewing a record be logged?~~ Yes, every opening, append-only, settled 28 Nov 2026. Nobody reads it through the site for now; who should, if anyone, is for later
 
@@ -1036,7 +1036,7 @@ with test data at phone sizes, against the live database.
 - ~~Encryption at rest beyond the phone's own lock~~ Not needed: the phone's own encryption is enough (28 Nov 2026)
 
 **Retention**
-- Deleted when a child lapses, or after a period? Probably much shorter than the two years for membership data
+- ~~Deleted when a child lapses, or after a period?~~ When its season lapses: the Klubfunder sync deletes it, or the button on `/admin/settings` (`formsToDelete`, migration `0039`)
 - Does a record from an incident need keeping longer? Incident reports themselves are out of scope for now; confirm
 
 ---
@@ -1071,8 +1071,8 @@ and the dashboard changed to match. `SIGN_IN_CODE_LENGTH` in
 - [x] Registrar app: the signed-out screen asks for the email and then the code **inside the app**, instead of the delete-and-re-add instructions. It sends the email through `POST /signin/send-email`, which runs the same checks as `/signin` (Turnstile, then the member list), and verifies the code through the browser client, so the session lands in the app's own cookies. Nothing navigates, so it never leaves `/registrar/`
 - [x] The app's code screen says only *"Type the 6-digit code from the email here."* The email itself is not changed to explain this: tapping the link from a home-screen app is an iPhone problem, and the email is for everybody
 - [x] **Tapping the link spends the code.** Supabase issues one token per email, and the link and the code are two ways of presenting it, so whichever is used first wins. **Supabase answers a spent code, a wrong one and an expired one with the same error** (`otp_expired`), so they can't have a sentence each. One sentence covers all three: *"That code didn't work, please check it again. If you tapped the link in the email, that invalidates the code, so press Send another below to send another."* The **Send another** button sits under it, on `/signin` as well as in the app, so nobody has to leave the app
-- [x] Guessing: showing the code adds no exposure. Every magic link email already has a code behind it, and Supabase's `/verify` takes it from anyone with the public key, so a limit of our own would stop nothing: a guesser would go round it. The protection is Supabase's: 6 digits, the code's lifetime, and the per-IP token verification rate limit. All three are recorded in `OPERATIONS.md`, with the lifetime and limit still to confirm in the dashboard
-- [ ] Check on an iPhone home-screen app, Android, and desktop: signing in by link and by code, and a code used after it has expired. **Done in the dev server at phone and desktop sizes** with a test login and codes from `generateLink`: a code on `/signin`, a code in the app, a spent code, a malformed one, and a non-member. Not yet on real devices, and the real email hasn't been seen, since the template isn't set
+- [x] Guessing: showing the code adds no exposure. Every magic link email already has a code behind it, and Supabase's `/verify` takes it from anyone with the public key, so a limit of our own would stop nothing: a guesser would go round it. The protection is Supabase's: 6 digits, the code's lifetime, and the per-IP token verification rate limit. All three are recorded in `OPERATIONS.md`, and confirmed in the dashboard on 4 Dec 2026
+- [ ] Check on an iPhone home-screen app, Android, and desktop: signing in by link and by code, and a code used after it has expired. **Done in the dev server at phone and desktop sizes** with a test login and codes from `generateLink`: a code on `/signin`, a code in the app, a spent code, a malformed one, and a non-member. The template has been set since 27 Nov 2026. Not yet on real devices: the committee will help, since the checks need an iPhone
 - [x] Security review of the new path ([findings](reviews/phase-9-security.md)), 27 Nov 2026. The sign-in notes in `CLAUDE.md` are updated
   - [x] S9-1 (high): the live site doesn't check Turnstile; read the secret from the runtime env and fail closed. Fixed 27 Nov 2026
   - [x] S9-2 (medium): verify the code in the browser on `/signin`, so Supabase's per-IP limit counts the guesser. Fixed 27 Nov 2026
@@ -1347,7 +1347,7 @@ never removes one.
 - [x] Associates: on an account whose Klubfunder login is shared and whose name isn't one of its members (a parent's account), the superuser gets **Make Mary Kelly an associate**: one tap, with a confirm, that names the login after the account holder. The confirm says it's only for an email that's theirs alone, since access given to it reaches whoever reads that email. The login dialog's name box is filled with the account's name too. Today the same takes opening the login, choosing "Somebody who isn't a member" and typing the name
 - [x] Admin: the seasons and grace periods moved from a link under Members to a **Settings** tab of their own (1 Dec 2026), grouped under headings so more can join; `/admin/membership` redirects there. The safeguarding form's preview and its yearly deletion are a second group
 - [x] Admin: Members shows each member's standing in place of the stored status, with a "2027 not yet paid" tile; a member's page lists their seasons; the superuser records a season by hand for a member added by hand, in place of the old paid/lapsed control, and adding one records no season unless they choose one. An associate stays what Phase 12 made them: a login with their name on an account, never a member row; the grace period's screen
-- [ ] Check end to end with ZZ data, at phone and desktop sizes, and with a dry run of the sync against the current export before applying it
+- [x] Check end to end with ZZ data, at phone and desktop sizes, and with a dry run of the sync against the current export before applying it. Synced against a fresh export, 4 Dec 2026: nothing to change
 - [x] Migration `0034`: drop `members.status` once nothing reads it
 - [x] `CLAUDE.md`: a section on membership by season. `OPERATIONS.md`: the yearly steps, in order: add the new season to `seasons.ts` and push (the button changes with it), set its grace period, then run the sync
 

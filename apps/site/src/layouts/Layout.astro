@@ -17,9 +17,16 @@ interface Props {
    * top of it, full of links for visitors.
    */
   footer?: 'always' | 'desktop';
+  /** For a page that's reached only by its address, and kept out of search. */
+  noindex?: boolean;
 }
 
-const { title, description = "Omagh Harriers AC - Running Club in Omagh, County Tyrone", footer = 'always' } = Astro.props;
+const {
+  title,
+  description = "Omagh Harriers AC - Running Club in Omagh, County Tyrone",
+  footer = 'always',
+  noindex = false,
+} = Astro.props;
 
 // A signed-in page under /members or /admin is a section of the club app,
 // "Harriers". Only these pages link its manifest, so adding a public page to
@@ -49,6 +56,7 @@ const receivesAppLaunch = Boolean(appSection)
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" />
     <meta name="generator" content={Astro.generator} />
     <title>{title}</title>
+    {noindex && <meta name="robots" content="noindex" />}
     {appSection && (
       <>
         <link rel="manifest" href="/app/manifest-v2.webmanifest" />

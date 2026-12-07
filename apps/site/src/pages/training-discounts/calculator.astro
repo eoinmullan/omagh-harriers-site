@@ -1,46 +1,48 @@
 ---
-import Layout from '../layouts/Layout.astro';
-import PageContainer from '../components/PageContainer.astro';
-import { DEFAULT_SESSION_PRICE_PENCE } from '../lib/credits/ledger';
-import { cashLabel } from '../lib/credits/cash-label';
+import Layout from '../../layouts/Layout.astro';
+import PageContainer from '../../components/PageContainer.astro';
+import { DEFAULT_SESSION_PRICE_PENCE } from '../../lib/credits/ledger';
+import { cashLabel } from '../../lib/credits/cash-label';
 import {
   AFTER_CHOICES,
   BUY_CHOICES,
   comparisonRows,
-  COUNTDOWN_CARDS,
+  COUNTED_FOR_CHOICES,
   DEFAULT_BUY_GET_FREE,
-  DEFAULT_MONTHLY_DISCOUNT,
+  DEFAULT_PERIOD_DISCOUNT,
   describeBuyGetFree,
-  describeMonthlyDiscount,
+  describeMembers,
+  describePeriodDiscount,
   describeSeasonCost,
   FREE_CHOICES,
+  MOST_SESSIONS_A_WEEK_FOR_A_MEMBER,
   PERCENT_OFF_CHOICES,
+  PERIOD_CHOICES,
   SEASON_MONTHS_IN_WEEKS,
   SEASON_WEEKS,
-} from '../lib/credits/discount-schemes';
+} from '../../lib/credits/discount-schemes';
 
 // For the committee, reached only by its address. Nothing links here.
 export const prerender = true;
 
-const rows = comparisonRows(DEFAULT_BUY_GET_FREE, DEFAULT_MONTHLY_DISCOUNT);
+const rows = comparisonRows(DEFAULT_BUY_GET_FREE, DEFAULT_PERIOD_DISCOUNT);
 const buyGetFreeLabel = describeBuyGetFree(DEFAULT_BUY_GET_FREE);
-const monthlyLabel = describeMonthlyDiscount(DEFAULT_MONTHLY_DISCOUNT);
+const periodDiscountLabel = describePeriodDiscount(DEFAULT_PERIOD_DISCOUNT);
 const sessionPrice = cashLabel(DEFAULT_SESSION_PRICE_PENCE);
-const firstCard = COUNTDOWN_CARDS[0];
-const lastCard = COUNTDOWN_CARDS[COUNTDOWN_CARDS.length - 1];
 ---
 
-<Layout title="Training discounts | Omagh Harriers AC" noindex>
+<Layout title="Training discounts calculator | Omagh Harriers AC" noindex>
   <PageContainer>
-    <h1 class="text-2xl sm:text-3xl font-bold leading-tight">Making training cheaper for the households that pay the most</h1>
+    <a href="/training-discounts" class="inline-flex min-h-11 items-center text-gray-700 underline">‹ Training discounts</a>
+    <h1 class="mt-2 text-2xl sm:text-3xl font-bold leading-tight">Training discounts calculator</h1>
     <p class="mt-3 text-gray-700 max-w-3xl">
-      Every session costs {sessionPrice} today, so a household training six times a week pays six times what one
-      training once a week pays. Each column below is a way of cutting that, worked out for a whole season.
-      Change the figures to compare.
+      What a household pays over a season under each scheme, with a session at {sessionPrice}. Change the
+      figures to compare. <a href="/training-discounts" class="underline">Training discounts</a> explains each
+      scheme and what it's good for.
     </p>
 
     <form id="schemes" class="mt-6 grid gap-4 sm:grid-cols-2 max-w-3xl" autocomplete="off">
-      <fieldset class="rounded-lg border border-gray-200 p-4">
+      <fieldset class="scheme-buy-get-free rounded-lg border p-4">
         <legend class="px-1 font-semibold">Buy and get free</legend>
         <div class="flex flex-wrap items-center gap-2">
           <label for="buy">Buy</label>
@@ -54,17 +56,24 @@ const lastCard = COUNTDOWN_CARDS[COUNTDOWN_CARDS.length - 1];
           <span>free</span>
         </div>
       </fieldset>
-      <fieldset class="rounded-lg border border-gray-200 p-4">
-        <legend class="px-1 font-semibold">Monthly discount</legend>
+      <fieldset class="scheme-period-discount rounded-lg border p-4">
+        <legend class="px-1 font-semibold">Discount after so many</legend>
         <div class="flex flex-wrap items-center gap-2">
-          <label for="after">After</label>
-          <select id="after" name="after" class="scheme-choice">
-            {AFTER_CHOICES.map((count) => <option value={count} selected={count === DEFAULT_MONTHLY_DISCOUNT.after}>{count}</option>)}
+          <span>After</span>
+          <select name="after" class="scheme-choice" aria-label="Sessions at full price">
+            {AFTER_CHOICES.map((count) => <option value={count} selected={count === DEFAULT_PERIOD_DISCOUNT.after}>{count}</option>)}
           </select>
-          <label for="percent-off">a month,</label>
-          <select id="percent-off" name="percentOff" class="scheme-choice">
+          <span>a</span>
+          <select name="period" class="scheme-choice" aria-label="Counted each">
+            {PERIOD_CHOICES.map((period) => <option value={period} selected={period === DEFAULT_PERIOD_DISCOUNT.period}>{period}</option>)}
+          </select>
+          <span>per</span>
+          <select name="per" class="scheme-choice" aria-label="Counted for each">
+            {COUNTED_FOR_CHOICES.map((per) => <option value={per} selected={per === DEFAULT_PERIOD_DISCOUNT.per}>{per}</option>)}
+          </select>
+          <select name="percentOff" class="scheme-choice" aria-label="Discount">
             {PERCENT_OFF_CHOICES.map((percent) => (
-              <option value={percent} selected={percent === DEFAULT_MONTHLY_DISCOUNT.percentOff}>{percent}%</option>
+              <option value={percent} selected={percent === DEFAULT_PERIOD_DISCOUNT.percentOff}>{percent}%</option>
             ))}
           </select>
           <span>off</span>
@@ -80,18 +89,21 @@ const lastCard = COUNTDOWN_CARDS[COUNTDOWN_CARDS.length - 1];
           <th scope="col">Sessions a season</th>
           <th scope="col">Today</th>
           <th scope="col" data-label-for="buyGetFree">{buyGetFreeLabel}</th>
-          <th scope="col" data-label-for="monthly">{monthlyLabel}</th>
+          <th scope="col" data-label-for="periodDiscount">{periodDiscountLabel}</th>
           <th scope="col">Countdown</th>
         </tr>
       </thead>
       <tbody>
         {rows.map((row) => (
           <tr data-sessions-a-week={row.sessionsAWeek}>
-            <th scope="row">{row.sessionsAWeek} a week</th>
+            <th scope="row">
+              {row.sessionsAWeek} a week
+              <span class="members">{describeMembers(row.eachMembersSessionsAWeek)}</span>
+            </th>
             <td data-label="Sessions a season">{row.sessionsASeason}</td>
             <td data-label="Today">{cashLabel(row.today.pence)}</td>
             <td data-label={buyGetFreeLabel} data-cell="buyGetFree">{describeSeasonCost(row.buyGetFree)}</td>
-            <td data-label={monthlyLabel} data-cell="monthly">{describeSeasonCost(row.monthly)}</td>
+            <td data-label={periodDiscountLabel} data-cell="periodDiscount">{describeSeasonCost(row.periodDiscount)}</td>
             <td data-label="Countdown">{describeSeasonCost(row.countdown)}</td>
           </tr>
         ))}
@@ -109,57 +121,47 @@ const lastCard = COUNTDOWN_CARDS[COUNTDOWN_CARDS.length - 1];
         <li>
           A season is {SEASON_WEEKS} training weeks: {SEASON_MONTHS_IN_WEEKS.length} months of four weeks.
         </li>
+        <li>
+          No squad trains more than {MOST_SESSIONS_A_WEEK_FOR_A_MEMBER} times a week, so a household is counted as
+          members training {MOST_SESSIONS_A_WEEK_FOR_A_MEMBER} times each, the last once if it's odd: 3 a week is one
+          member twice and one once. That only matters to a discount counted per member.
+        </li>
         <li>A session costs {sessionPrice}, and nobody misses a week.</li>
-      </ul>
-    </section>
-
-    <section class="mt-10 max-w-3xl">
-      <h2 class="text-xl font-bold">The schemes</h2>
-      <dl class="mt-3 space-y-4 text-gray-700">
-        <div>
-          <dt class="font-semibold text-gray-900">Buy and get free</dt>
-          <dd>
-            A loyalty card. Pay for so many sessions and the next ones are free. Every household saves the same
-            share, however much it trains, so it's a lower price for everybody rather than help for those who pay
-            most.
-          </dd>
-        </div>
-        <div>
-          <dt class="font-semibold text-gray-900">Monthly discount</dt>
-          <dd>
-            A household's first sessions each calendar month are full price, and the rest of that month are
-            cheaper. At 100% off it's a cap: no household pays more than a set amount a month. Missing a week never
-            costs anybody, it only means less discount on less spending.
-          </dd>
-        </div>
-        <div>
-          <dt class="font-semibold text-gray-900">Countdown</dt>
-          <dd>
-            A loyalty card that gets shorter. Fill the first card's {firstCard} stamps and the next session is free;
-            each card after that is one stamp shorter, down to {lastCard}. Everybody starts again at {firstCard} in
-            January.
-          </dd>
-        </div>
-      </dl>
-    </section>
-
-    <section class="mt-10 max-w-3xl">
-      <h2 class="text-xl font-bold">Worth knowing</h2>
-      <ul class="mt-3 list-disc pl-5 space-y-2 text-gray-700">
         <li>
-          The monthly discount and the countdown count each account on its own. Two children on two parents'
-          accounts get less than the same two on one account. Buy and get free doesn't mind.
-        </li>
-        <li>
-          What each scheme costs the club depends on how many households train a lot, which only real attendance
-          can tell us.
+          Buy and get free carries a part-filled card into the next season, so every household saves the same share.
         </li>
       </ul>
     </section>
+
   </PageContainer>
 </Layout>
 
 <style>
+  .scheme-buy-get-free,
+  .comparison [data-label-for='buyGetFree'],
+  .comparison [data-cell='buyGetFree'] {
+    --scheme-tint: #eef6fd;
+    --scheme-edge: #c7e0f6;
+  }
+
+  .scheme-period-discount,
+  .comparison [data-label-for='periodDiscount'],
+  .comparison [data-cell='periodDiscount'] {
+    --scheme-tint: #eef8f1;
+    --scheme-edge: #c4e6cf;
+  }
+
+  .scheme-buy-get-free,
+  .scheme-period-discount {
+    background-color: var(--scheme-tint);
+    border-color: var(--scheme-edge);
+  }
+
+  .comparison [data-label-for],
+  .comparison [data-cell] {
+    background-color: var(--scheme-tint);
+  }
+
   .scheme-choice {
     min-height: 44px;
     padding: 0.5rem;
@@ -182,6 +184,13 @@ const lastCard = COUNTDOWN_CARDS[COUNTDOWN_CARDS.length - 1];
     color: rgb(75 85 99);
     white-space: normal;
     vertical-align: bottom;
+  }
+
+  .comparison .members {
+    display: block;
+    font-size: 0.875rem;
+    font-weight: 400;
+    color: rgb(75 85 99);
   }
 
   .comparison td,
@@ -224,6 +233,12 @@ const lastCard = COUNTDOWN_CARDS[COUNTDOWN_CARDS.length - 1];
       gap: 1rem;
     }
 
+    .comparison td[data-cell] {
+      margin: 0 -0.5rem;
+      padding: 0.25rem 0.5rem;
+      border-radius: 0.25rem;
+    }
+
     .comparison td::before {
       content: attr(data-label);
       color: rgb(75 85 99);
@@ -237,12 +252,12 @@ const lastCard = COUNTDOWN_CARDS[COUNTDOWN_CARDS.length - 1];
   import {
     comparisonRows,
     describeBuyGetFree,
-    describeMonthlyDiscount,
+    describePeriodDiscount,
     describeSeasonCost,
     readBuyGetFree,
-    readMonthlyDiscount,
+    readPeriodDiscount,
     type ComparisonRow,
-  } from '../lib/credits/discount-schemes';
+  } from '../../lib/credits/discount-schemes';
 
   const form = document.querySelector<HTMLFormElement>('#schemes');
 
@@ -250,7 +265,7 @@ const lastCard = COUNTDOWN_CARDS[COUNTDOWN_CARDS.length - 1];
     return form?.querySelector<HTMLSelectElement>(`[name="${name}"]`)?.value ?? '';
   }
 
-  function relabel(cell: 'buyGetFree' | 'monthly', label: string) {
+  function relabel(cell: 'buyGetFree' | 'periodDiscount', label: string) {
     document.querySelectorAll(`[data-label-for="${cell}"]`).forEach((heading) => (heading.textContent = label));
     document.querySelectorAll<HTMLElement>(`[data-cell="${cell}"]`).forEach((td) => (td.dataset.label = label));
   }
@@ -258,17 +273,17 @@ const lastCard = COUNTDOWN_CARDS[COUNTDOWN_CARDS.length - 1];
   function fill(row: ComparisonRow) {
     const tr = document.querySelector(`[data-sessions-a-week="${row.sessionsAWeek}"]`);
     const buyGetFreeCell = tr?.querySelector('[data-cell="buyGetFree"]');
-    const monthlyCell = tr?.querySelector('[data-cell="monthly"]');
+    const periodDiscountCell = tr?.querySelector('[data-cell="periodDiscount"]');
     if (buyGetFreeCell) buyGetFreeCell.textContent = describeSeasonCost(row.buyGetFree);
-    if (monthlyCell) monthlyCell.textContent = describeSeasonCost(row.monthly);
+    if (periodDiscountCell) periodDiscountCell.textContent = describeSeasonCost(row.periodDiscount);
   }
 
   function recompare() {
     const buyGetFree = readBuyGetFree(valueOf('buy'), valueOf('free'));
-    const monthly = readMonthlyDiscount(valueOf('after'), valueOf('percentOff'));
+    const periodDiscount = readPeriodDiscount(valueOf('after'), valueOf('period'), valueOf('per'), valueOf('percentOff'));
     relabel('buyGetFree', describeBuyGetFree(buyGetFree));
-    relabel('monthly', describeMonthlyDiscount(monthly));
-    comparisonRows(buyGetFree, monthly).forEach(fill);
+    relabel('periodDiscount', describePeriodDiscount(periodDiscount));
+    comparisonRows(buyGetFree, periodDiscount).forEach(fill);
   }
 
   form?.addEventListener('input', recompare);

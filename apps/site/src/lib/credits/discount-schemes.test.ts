@@ -4,17 +4,21 @@ import {
   BUY_CHOICES,
   comparisonRows,
   DEFAULT_BUY_GET_FREE,
-  DEFAULT_MONTHLY_DISCOUNT,
+  COUNTED_FOR_CHOICES,
+  DEFAULT_PERIOD_DISCOUNT,
+  eachMembersSessionsAWeek,
   FREE_CHOICES,
   PERCENT_OFF_CHOICES,
+  PERIOD_CHOICES,
   describeBuyGetFree,
-  describeMonthlyDiscount,
+  describeMembers,
+  describePeriodDiscount,
   describeSeasonCost,
   readBuyGetFree,
-  readMonthlyDiscount,
+  readPeriodDiscount,
   SEASON_WEEKS,
-  seasonCostUnderMonthlyDiscount,
-  sessionsPaidForUnderBuyGetFree,
+  seasonCostUnderBuyGetFree,
+  seasonCostUnderPeriodDiscount,
   sessionsPaidForUnderCountdown,
 } from './discount-schemes';
 
@@ -24,22 +28,17 @@ describe('the season', () => {
   });
 });
 
-describe('sessionsPaidForUnderBuyGetFree', () => {
-  it('gives the sixth free after five paid for', () => {
-    expect(sessionsPaidForUnderBuyGetFree(6, { buy: 5, free: 1 })).toBe(5);
-    expect(sessionsPaidForUnderBuyGetFree(45, { buy: 5, free: 1 })).toBe(38);
+describe('seasonCostUnderBuyGetFree', () => {
+  it('takes the free share off every session', () => {
+    expect(seasonCostUnderBuyGetFree(240, { buy: 5, free: 1 })).toBe(40_000);
   });
 
-  it('charges for a part-filled card', () => {
-    expect(sessionsPaidForUnderBuyGetFree(4, { buy: 5, free: 1 })).toBe(4);
-  });
-
-  it('gives several free at once', () => {
-    expect(sessionsPaidForUnderBuyGetFree(12, { buy: 4, free: 2 })).toBe(8);
+  it('saves the same share when the last card is part filled', () => {
+    expect(seasonCostUnderBuyGetFree(40, { buy: 5, free: 1 })).toBe(6_667);
   });
 
   it('charges for everything when nothing is free', () => {
-    expect(sessionsPaidForUnderBuyGetFree(45, { buy: 5, free: 0 })).toBe(45);
+    expect(seasonCostUnderBuyGetFree(45, { buy: 5, free: 0 })).toBe(9_000);
   });
 });
 
@@ -64,40 +63,64 @@ describe('sessionsPaidForUnderCountdown', () => {
   });
 });
 
-describe('seasonCostUnderMonthlyDiscount', () => {
+describe('eachMembersSessionsAWeek', () => {
+  it('counts a household as members training twice a week, the last once if odd', () => {
+    expect(eachMembersSessionsAWeek(1)).toEqual([1]);
+    expect(eachMembersSessionsAWeek(3)).toEqual([2, 1]);
+    expect(eachMembersSessionsAWeek(6)).toEqual([2, 2, 2]);
+  });
+});
+
+describe('seasonCostUnderPeriodDiscount', () => {
+  const monthlyForTheHousehold = { after: 8, period: 'month', per: 'household' } as const;
+  const weeklyForEachMember = { after: 1, period: 'week', per: 'member' } as const;
+
   it('charges nothing past the threshold when the discount is everything', () => {
-    expect(seasonCostUnderMonthlyDiscount(6, { after: 8, percentOff: 100 })).toBe(16_000);
+    expect(seasonCostUnderPeriodDiscount(6, { ...monthlyForTheHousehold, percentOff: 100 })).toBe(16_000);
   });
 
   it('charges half for every session past the threshold at half price', () => {
-    expect(seasonCostUnderMonthlyDiscount(6, { after: 8, percentOff: 50 })).toBe(32_000);
+    expect(seasonCostUnderPeriodDiscount(6, { ...monthlyForTheHousehold, percentOff: 50 })).toBe(32_000);
   });
 
   it('charges in full up to the threshold', () => {
-    expect(seasonCostUnderMonthlyDiscount(2, { after: 8, percentOff: 100 })).toBe(16_000);
+    expect(seasonCostUnderPeriodDiscount(2, { ...monthlyForTheHousehold, percentOff: 100 })).toBe(16_000);
   });
 
   it('leaves a household under the threshold at full price', () => {
-    expect(seasonCostUnderMonthlyDiscount(1, { after: 8, percentOff: 100 })).toBe(8_000);
+    expect(seasonCostUnderPeriodDiscount(1, { ...monthlyForTheHousehold, percentOff: 100 })).toBe(8_000);
+  });
+
+  it('counts the threshold each week', () => {
+    expect(seasonCostUnderPeriodDiscount(3, { after: 1, period: 'week', per: 'household', percentOff: 50 })).toBe(
+      16_000,
+    );
+  });
+
+  it('counts the threshold for each member on their own', () => {
+    expect(seasonCostUnderPeriodDiscount(2, { ...weeklyForEachMember, percentOff: 50 })).toBe(12_000);
+    expect(seasonCostUnderPeriodDiscount(3, { ...weeklyForEachMember, percentOff: 50 })).toBe(20_000);
+    expect(seasonCostUnderPeriodDiscount(6, { ...weeklyForEachMember, percentOff: 50 })).toBe(36_000);
   });
 });
 
 describe('comparisonRows', () => {
   it('has a row for each number of sessions a week', () => {
-    const rows = comparisonRows({ buy: 5, free: 1 }, { after: 8, percentOff: 100 });
+    const rows = comparisonRows({ buy: 5, free: 1 }, DEFAULT_PERIOD_DISCOUNT);
 
     expect(rows.map((row) => row.sessionsAWeek)).toEqual([1, 2, 3, 4, 6]);
   });
 
   it('gives each scheme its cost and what it saves on today', () => {
-    const rows = comparisonRows({ buy: 5, free: 1 }, { after: 8, percentOff: 100 });
+    const rows = comparisonRows({ buy: 5, free: 1 }, DEFAULT_PERIOD_DISCOUNT);
 
     expect(rows[4]).toEqual({
       sessionsAWeek: 6,
+      eachMembersSessionsAWeek: [2, 2, 2],
       sessionsASeason: 240,
       today: { pence: 48_000, savingPercent: 0 },
       buyGetFree: { pence: 40_000, savingPercent: 17 },
-      monthly: { pence: 16_000, savingPercent: 67 },
+      periodDiscount: { pence: 16_000, savingPercent: 67 },
       countdown: { pence: 37_400, savingPercent: 22 },
     });
   });
@@ -106,7 +129,7 @@ describe('comparisonRows', () => {
     const rows = comparisonRows(undefined, undefined);
 
     expect(rows[0].buyGetFree).toBeUndefined();
-    expect(rows[0].monthly).toBeUndefined();
+    expect(rows[0].periodDiscount).toBeUndefined();
   });
 });
 
@@ -114,8 +137,10 @@ describe('the choices offered', () => {
   it('include the defaults', () => {
     expect(BUY_CHOICES).toContain(DEFAULT_BUY_GET_FREE.buy);
     expect(FREE_CHOICES).toContain(DEFAULT_BUY_GET_FREE.free);
-    expect(AFTER_CHOICES).toContain(DEFAULT_MONTHLY_DISCOUNT.after);
-    expect(PERCENT_OFF_CHOICES).toContain(DEFAULT_MONTHLY_DISCOUNT.percentOff);
+    expect(AFTER_CHOICES).toContain(DEFAULT_PERIOD_DISCOUNT.after);
+    expect(PERIOD_CHOICES).toContain(DEFAULT_PERIOD_DISCOUNT.period);
+    expect(COUNTED_FOR_CHOICES).toContain(DEFAULT_PERIOD_DISCOUNT.per);
+    expect(PERCENT_OFF_CHOICES).toContain(DEFAULT_PERIOD_DISCOUNT.percentOff);
   });
 
   it('run in whole numbers between their ends', () => {
@@ -137,17 +162,27 @@ describe('readBuyGetFree', () => {
   });
 });
 
-describe('readMonthlyDiscount', () => {
-  it('reads whole numbers', () => {
-    expect(readMonthlyDiscount('8', '50')).toEqual({ after: 8, percentOff: 50 });
+describe('readPeriodDiscount', () => {
+  it('reads the figures and the choices', () => {
+    expect(readPeriodDiscount('1', 'week', 'member', '50')).toEqual({
+      after: 1,
+      period: 'week',
+      per: 'member',
+      percentOff: 50,
+    });
   });
 
   it('refuses more than everything off', () => {
-    expect(readMonthlyDiscount('8', '101')).toBeUndefined();
+    expect(readPeriodDiscount('8', 'month', 'household', '101')).toBeUndefined();
   });
 
   it('refuses a blank', () => {
-    expect(readMonthlyDiscount('', '50')).toBeUndefined();
+    expect(readPeriodDiscount('', 'month', 'household', '50')).toBeUndefined();
+  });
+
+  it('refuses a period or a count it does not know', () => {
+    expect(readPeriodDiscount('8', 'year', 'household', '50')).toBeUndefined();
+    expect(readPeriodDiscount('8', 'month', 'squad', '50')).toBeUndefined();
   });
 });
 
@@ -162,7 +197,14 @@ describe('describing', () => {
 
   it('names the schemes from their figures', () => {
     expect(describeBuyGetFree({ buy: 5, free: 1 })).toBe('Buy 5, get 1 free');
-    expect(describeMonthlyDiscount({ after: 8, percentOff: 100 })).toBe('After 8 a month, free');
-    expect(describeMonthlyDiscount({ after: 8, percentOff: 50 })).toBe('After 8 a month, 50% off');
+    expect(describePeriodDiscount(DEFAULT_PERIOD_DISCOUNT)).toBe('After 8 a month per household, free');
+    expect(describePeriodDiscount({ after: 1, period: 'week', per: 'member', percentOff: 50 })).toBe(
+      'After 1 a week per member, 50% off',
+    );
+  });
+
+  it('says how many members a household is counted as', () => {
+    expect(describeMembers([2])).toBe('1 member');
+    expect(describeMembers([2, 1])).toBe('2 members, 2 + 1');
   });
 });

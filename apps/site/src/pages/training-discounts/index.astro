@@ -1,0 +1,347 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import PageContainer from '../../components/PageContainer.astro';
+import { DEFAULT_SESSION_PRICE_PENCE } from '../../lib/credits/ledger';
+import { cashLabel } from '../../lib/credits/cash-label';
+import {
+  comparisonRows,
+  COUNTDOWN_CARDS,
+  SEASON_WEEKS,
+  type BuyGetFree,
+  type ComparisonRow,
+  type PeriodDiscount,
+  type SeasonCost,
+} from '../../lib/credits/discount-schemes';
+
+// For the committee, reached only by its address. Nothing links here.
+export const prerender = true;
+
+const loyaltyCard: BuyGetFree = { buy: 5, free: 1 };
+const monthlyCap: PeriodDiscount = { after: 8, period: 'month', per: 'household', percentOff: 100 };
+const secondSessionHalfPrice: PeriodDiscount = { after: 1, period: 'week', per: 'member', percentOff: 50 };
+
+const rows = comparisonRows(loyaltyCard, monthlyCap);
+const perMemberRows = comparisonRows(undefined, secondSessionHalfPrice);
+
+function saving(from: ComparisonRow[], sessionsAWeek: number, cost: (row: ComparisonRow) => SeasonCost | undefined) {
+  const row = from.find((candidate) => candidate.sessionsAWeek === sessionsAWeek);
+  return `${(row && cost(row))?.savingPercent ?? 0}%`;
+}
+
+const price = DEFAULT_SESSION_PRICE_PENCE;
+const sessionPrice = cashLabel(price);
+const bigFamilyWeek = cashLabel(6 * price);
+const loyaltySessionPrice = cashLabel(Math.round((price * loyaltyCard.buy) / (loyaltyCard.buy + loyaltyCard.free)));
+const capPerMonth = cashLabel(monthlyCap.after * price);
+const halfPrice = cashLabel(price / 2);
+const topUpPaid = cashLabel(price * loyaltyCard.buy);
+const topUpCredited = cashLabel(price * (loyaltyCard.buy + loyaltyCard.free));
+const firstCard = COUNTDOWN_CARDS[0];
+const lastCard = COUNTDOWN_CARDS[COUNTDOWN_CARDS.length - 1];
+
+const sideBySide = [
+  {
+    name: 'Buy 5, get 1 free',
+    once: saving(rows, 1, (row) => row.buyGetFree),
+    six: saving(rows, 6, (row) => row.buyGetFree),
+  },
+  {
+    name: 'Free after 8 a month per household',
+    once: saving(rows, 1, (row) => row.periodDiscount),
+    six: saving(rows, 6, (row) => row.periodDiscount),
+  },
+  {
+    name: 'Second session of the week half price',
+    once: saving(perMemberRows, 1, (row) => row.periodDiscount),
+    six: saving(perMemberRows, 6, (row) => row.periodDiscount),
+  },
+  {
+    name: 'Countdown',
+    once: saving(rows, 1, (row) => row.countdown),
+    six: saving(rows, 6, (row) => row.countdown),
+  },
+];
+---
+
+<Layout title="Training discounts | Omagh Harriers AC" noindex>
+  <PageContainer>
+    <article class="max-w-3xl text-gray-700">
+      <h1 class="text-2xl sm:text-3xl font-bold leading-tight text-gray-900">
+        Could we make training cheaper for the households that pay the most?
+      </h1>
+      <p class="mt-4">
+        A session costs {sessionPrice}, so a household's bill grows with every session its members train. A parent
+        with three children training twice a week pays {bigFamilyWeek} a week, and an adult who comes once pays
+        {sessionPrice}. We'd like to explore whether the club could ease bills like the first without singling out big
+        families. This page sets out some ideas, with what each does well and where each falls short. They're a
+        starting point rather than a shortlist, and there will be others worth adding.
+      </p>
+      <p class="mt-6">
+        <a
+          href="/training-discounts/calculator"
+          class="inline-flex min-h-11 items-center rounded-lg bg-amber px-5 py-2 font-bold text-black hover:bg-yellow-400"
+        >Go to the calculator</a>
+      </p>
+
+      <h2>What we'd hope a scheme could do</h2>
+      <ul class="list-disc pl-5 space-y-2">
+        <li>
+          Everyone in good standing gets it, with nothing to buy up front and nothing to sign up for. If you can buy
+          credit, you qualify.
+        </li>
+        <li>It follows a rule anyone can check, so nobody decides case by case.</li>
+        <li>
+          It looks at what a household spends rather than how many children it has. Two children training once a
+          week cost the same as one child training twice, so the two households would come out the same.
+        </li>
+        <li>It copes with holidays, injuries, exams, and nights the club cancels.</li>
+      </ul>
+      <p class="mt-3">None of the ideas below manages all four, so any choice means giving a little on one or two.</p>
+
+      <h2>Three questions behind any scheme</h2>
+      <h3>Flat or tilted?</h3>
+      <p>
+        A flat scheme takes the same share off every bill. The family saves more pounds because it spends more, but
+        the price per session drops by the same share for everybody, which makes it a price cut. A tilted scheme
+        takes a bigger share off bigger bills, which is closer to what we'd like to explore.
+      </p>
+      <h3>Per household or per member?</h3>
+      <p>
+        You can add up a household's sessions across everyone it pays for, or count each member on their own.
+        Counting the household tracks what it spends. Counting each member rewards how often each person trains
+        rather than what the household spends.
+      </p>
+      <h3>Over a week, a month or a season?</h3>
+      <p>
+        A count that starts again each week or month forgives a bad patch: a missed fortnight costs you some discount
+        on sessions you didn't pay for anyway. A season-long count gives most to whoever trains all year, and nothing
+        extra to the child injured in the autumn. Calendar weeks and months also beat a rolling window, which puts a
+        step in the price where one extra session tips a household over.
+      </p>
+
+      <h2>Possible schemes</h2>
+      <h3>Buy and get free</h3>
+      <p>
+        A loyalty card: pay for {loyaltyCard.buy} sessions and the next is free. Every household saves a sixth of
+        its bill.
+      </p>
+      <p class="mt-3">
+        We favour free sessions over bonus credit (top up {topUpPaid}, get {topUpCredited}) because bonus credit
+        makes refunds awkward.
+      </p>
+      <p class="verdict">Pros</p>
+      <ul class="list-disc pl-5 space-y-1">
+        <li>Familiar, and easy to explain.</li>
+        <li>The members' area could show each member's card filling up with stamps, so each child has their own.</li>
+      </ul>
+      <p class="verdict">Cons</p>
+      <ul class="list-disc pl-5 space-y-1">
+        <li>
+          It's flat: {loyaltySessionPrice} a session for everyone, so it does nothing extra for the households that pay
+          the most.
+        </li>
+        <li>The club gives up a sixth of what every household pays, not only the largest bills.</li>
+      </ul>
+
+      <h3>A monthly cap per household</h3>
+      <p>
+        A household pays full price for its first {monthlyCap.after} sessions in a calendar month, and the rest of that
+        month are free, so nobody pays more than {capPerMonth} a month. At half price instead of free, each session
+        past the cap costs {halfPrice}.
+      </p>
+      <p class="verdict">Pros</p>
+      <ul class="list-disc pl-5 space-y-1">
+        <li>
+          It tilts furthest towards the largest bills. Once or twice a week saves nothing, three times a week saves
+          {saving(rows, 3, (row) => row.periodDiscount)}, and six times saves
+          {saving(rows, 6, (row) => row.periodDiscount)}.
+        </li>
+        <li>
+          It works like a monthly pass with nothing to buy up front: a household stops paying once it reaches the cap.
+        </li>
+        <li>A missed week means less discount and never a higher bill.</li>
+      </ul>
+      <p class="verdict">Cons</p>
+      <ul class="list-disc pl-5 space-y-1">
+        <li>It gives up more of the club's takings than any other idea here.</li>
+      </ul>
+
+      <h3>Second session of the week half price</h3>
+      <p>
+        Each member's first session in a week costs {sessionPrice}, and any more that week cost {halfPrice}. No squad
+        trains more than twice a week, so that's the whole rule.
+      </p>
+      <p class="verdict">Pros</p>
+      <ul class="list-disc pl-5 space-y-1">
+        <li>Easy to explain, and short enough for a WhatsApp message.</li>
+        <li>It rewards regular training, and the sign-in app could take it on with little work.</li>
+      </ul>
+      <p class="verdict">Cons</p>
+      <ul class="list-disc pl-5 space-y-1">
+        <li>
+          It counts how often each member trains, not what the household spends. Three children training once a week
+          save nothing, though they pay twice as much as one child training twice.
+        </li>
+        <li>No household saves more than {saving(perMemberRows, 6, (row) => row.periodDiscount)}.</li>
+      </ul>
+      <p class="mt-3">A variation gives it to juniors only.</p>
+
+      <h3>One more idea: the countdown</h3>
+      <p>
+        A loyalty card that gets shorter. Fill {firstCard} stamps and the next session is free, then the next card
+        needs one fewer, down to {lastCard}. Everyone starts again each season.
+      </p>
+      <p class="verdict">Pros</p>
+      <ul class="list-disc pl-5 space-y-1">
+        <li>
+          It keeps the loyalty card but leans towards heavier spenders:
+          {saving(rows, 1, (row) => row.countdown)} off for once a week, {saving(rows, 6, (row) => row.countdown)} for
+          six.
+        </li>
+      </ul>
+      <p class="verdict">Cons</p>
+      <ul class="list-disc pl-5 space-y-1">
+        <li>The lean is gentle, and the rule takes some explaining.</li>
+      </ul>
+
+      <h2>Side by side</h2>
+      <table class="side-by-side mt-3 w-full text-left">
+        <caption class="sr-only">What each scheme saves a household over a season, against today's price</caption>
+        <thead>
+          <tr>
+            <th scope="col">Scheme</th>
+            <th scope="col">Once a week saves</th>
+            <th scope="col">Six a week saves</th>
+          </tr>
+        </thead>
+        <tbody>
+          {sideBySide.map((scheme) => (
+            <tr>
+              <th scope="row">{scheme.name}</th>
+              <td data-label="Once a week saves">{scheme.once}</td>
+              <td data-label="Six a week saves">{scheme.six}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <h2>Which might suit what</h2>
+      <ul class="list-disc pl-5 space-y-2">
+        <li>For a cheaper session for everyone, buy and get free.</li>
+        <li>
+          For the most help with the largest bills, the monthly cap, if the club's takings can bear it.
+        </li>
+        <li>For a simple rule that rewards turning up, the second session at half price.</li>
+        <li>For a loyalty card that leans towards the families who train most, the countdown.</li>
+      </ul>
+
+      <h2>What the figures leave out</h2>
+      <p>
+        The figures assume a season of {SEASON_WEEKS} weeks, months of four weeks, and a household that never misses
+        one. Every pound a household saves is a pound the club doesn't take in, and what that adds up to depends on how
+        many households train a lot. A season of sign-ins from the registrar app would tell us.
+      </p>
+
+      <h2>Variations</h2>
+      <p>
+        Each idea here comes in other shapes: more or fewer sessions before the discount, half price rather than free,
+        a week rather than a month, each member rather than the household. The calculator lets you try them.
+      </p>
+      <p class="mt-6">
+        <a
+          href="/training-discounts/calculator"
+          class="inline-flex min-h-11 items-center rounded-lg bg-amber px-5 py-2 font-bold text-black hover:bg-yellow-400"
+        >Go to the calculator</a>
+      </p>
+    </article>
+  </PageContainer>
+</Layout>
+
+<style>
+  h2 {
+    margin-top: 2.5rem;
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: rgb(17 24 39);
+  }
+
+  h3 {
+    margin-top: 1.5rem;
+    margin-bottom: 0.5rem;
+    font-weight: 600;
+    color: rgb(17 24 39);
+  }
+
+  h2 + ul,
+  h2 + p {
+    margin-top: 0.75rem;
+  }
+
+  .verdict {
+    margin-top: 0.75rem;
+    margin-bottom: 0.25rem;
+    font-weight: 600;
+    color: rgb(17 24 39);
+  }
+
+  .side-by-side th,
+  .side-by-side td {
+    padding: 0.75rem;
+    border-bottom: 1px solid rgb(229 231 235);
+  }
+
+  .side-by-side thead th {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: rgb(75 85 99);
+    vertical-align: bottom;
+  }
+
+  .side-by-side tbody th {
+    font-weight: 600;
+    color: rgb(17 24 39);
+  }
+
+  .side-by-side td,
+  .side-by-side thead th:not(:first-child) {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  @media (max-width: 639px) {
+    .side-by-side thead {
+      display: none;
+    }
+
+    .side-by-side,
+    .side-by-side tbody,
+    .side-by-side tr,
+    .side-by-side th,
+    .side-by-side td {
+      display: block;
+    }
+
+    .side-by-side tr {
+      padding: 0.75rem 0;
+      border-bottom: 1px solid rgb(229 231 235);
+    }
+
+    .side-by-side th,
+    .side-by-side td {
+      padding: 0.25rem 0;
+      border: 0;
+    }
+
+    .side-by-side td {
+      display: flex;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .side-by-side td::before {
+      content: attr(data-label);
+      color: rgb(75 85 99);
+    }
+  }
+</style>

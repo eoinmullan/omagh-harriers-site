@@ -82,6 +82,9 @@ export type MemberRow = {
   id: string;
   principal_id: string;
   klubfunder_member_id: string | null;
+  // Migration 0048: the same person's other Klubfunder ids, from registering
+  // again rather than renewing.
+  extra_klubfunder_member_ids: string[];
   first_name: string;
   surname: string;
   // Migration 0046: empty only once the member is anonymised.
@@ -106,6 +109,7 @@ export type MemberInsert = {
   id?: string;
   principal_id: string;
   klubfunder_member_id?: string | null;
+  extra_klubfunder_member_ids?: string[];
   first_name: string;
   surname: string;
   date_of_birth: string;
@@ -125,6 +129,7 @@ export type MemberUpdate = {
   id?: string;
   principal_id?: string;
   klubfunder_member_id?: string | null;
+  extra_klubfunder_member_ids?: string[];
   first_name?: string;
   surname?: string;
   date_of_birth?: string;

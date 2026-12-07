@@ -25,6 +25,7 @@ function member(overrides: Partial<MemberRow> = {}): MemberRow {
     id: 'm-hannah',
     principal_id: 'p-1',
     klubfunder_member_id: '90001',
+    extra_klubfunder_member_ids: [],
     first_name: 'Hannah',
     surname: 'McCullagh',
     date_of_birth: '2013-12-07',
@@ -78,6 +79,18 @@ describe('planMemberships', () => {
     const plan = planMemberships([row()], [member({ source: 'manual' })], new Map(), 2027);
 
     expect(plan.record).toEqual([]);
+  });
+
+  it('records the season once for one person under two ids, from whichever row is paid', () => {
+    const plan = planMemberships(
+      [row({ status: 'lapsed' }), row({ klubfunderMemberId: '90002', rowNumber: 3 })],
+      [member()],
+      new Map(),
+      2027,
+    );
+
+    expect(plan.record).toEqual([{ memberId: 'm-hannah', label: 'Hannah McCullagh', firstSeason: true }]);
+    expect(plan.notYetPaid).toBe(0);
   });
 
   it('waits for a member the main plan has yet to add', () => {

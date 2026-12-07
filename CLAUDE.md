@@ -955,6 +955,25 @@ back to first name + surname + date of birth for one sync, which attaches the id
 after that the name is free to change. An export with no `MemberId` column still
 works and says so in the warnings, on the old fragile terms.
 
+**One person can have more than one Klubfunder id** (7 December 2026,
+migration `0048`). Somebody who registers again instead of renewing gets a
+new `MemberId`, Klubfunder can't merge the two, and both stay in every
+export. Klubfunder is left as it is; the sync merges them here:
+
+- **The same email, name and date of birth is one person**, since twins
+  don't share a first name. `onePerPerson` turns their rows into one, with
+  the newest id's details, paid if either row is, and the sync records the
+  other id in `members.extra_klubfunder_member_ids`, shown in the dry run as
+  *the same person as Klubfunder …*. Either id finds the member after that
+  (`memberFinder`), so memberships and contacts read one row per person too
+- **Anything less certain is a warning, never a merge**: the same name and
+  date of birth under another email, or already two members, and a member
+  added to an account where somebody shares their birthday (a typed-wrong
+  name, or twins, said once when they're added). Folding two members who
+  already exist is done by hand, as `0048` did for Imelda Hackett, and only
+  while one has no sign-ins or charges: attendance and the ledger refuse the
+  delete
+
 The script always uses `source='klubfunder'` for the rows it creates and **never touches** rows tagged `source='manual'` (admin-added principals/members are immune from lapsing).
 
 That includes adding a member to a hand-added account or moving one there.

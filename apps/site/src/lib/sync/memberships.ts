@@ -1,7 +1,7 @@
 import type { MemberRow } from '../supabase/types';
 import type { SupabaseAdminClient } from '../supabase/admin';
 import { everyRow } from '../supabase/every-row';
-import { memberFinder, type KlubfunderRow } from './klubfunder';
+import { memberFinder, onePerPerson, type KlubfunderRow } from './klubfunder';
 
 // Klubfunder's Status says whether somebody has paid for the season it's
 // selling now, which is the season on sale in lib/membership/seasons.ts.
@@ -41,7 +41,9 @@ export function planMemberships(
   const planned = new Set<string>();
   const notYetPaid = new Set<string>();
 
-  for (const row of rows) {
+  // One person under two Klubfunder ids is one member, paid if either row
+  // is, with the newer id's contact.
+  for (const row of onePerPerson(rows, members)) {
     const member = find(row);
     if (!member || member.source !== 'klubfunder' || planned.has(member.id)) continue;
     const seasons = held.get(member.id) ?? [];

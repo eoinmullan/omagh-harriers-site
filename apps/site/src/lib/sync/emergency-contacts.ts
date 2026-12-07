@@ -1,6 +1,6 @@
 import type { EmergencyContactInsert, MemberRow } from '../supabase/types';
 import type { SupabaseAdminClient } from '../supabase/admin';
-import { memberFinder, type KlubfunderRow } from './klubfunder';
+import { memberFinder, onePerPerson, type KlubfunderRow } from './klubfunder';
 
 // Each member's emergency contact from Klubfunder: the export's parent or
 // guardian name and number (Phase 8). A contact from the safeguarding form
@@ -36,7 +36,9 @@ export function planEmergencyContacts(
   const storedByMember = new Map(stored.map((contact) => [contact.member_id, contact]));
   const plan: EmergencyContactPlan = { set: [], clear: [] };
 
-  for (const row of rows) {
+  // One person under two Klubfunder ids is one member, paid if either row
+  // is, with the newer id's contact.
+  for (const row of onePerPerson(rows, members)) {
     const member = find(row);
     if (!member) continue;
     const current = storedByMember.get(member.id);

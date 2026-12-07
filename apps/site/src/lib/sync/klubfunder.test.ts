@@ -90,6 +90,7 @@ function member(overrides: Partial<MemberRow> = {}): MemberRow {
     id: 'm-1',
     principal_id: 'p-1',
     klubfunder_member_id: null,
+    extra_klubfunder_member_ids: [],
     first_name: 'Hannah',
     surname: 'McCullagh',
     date_of_birth: '2013-12-07',
@@ -471,6 +472,171 @@ describe('computePlan', () => {
 
     expect(plan.members.add).toHaveLength(1);
     expect(plan.members.lapse.map((a) => a.id)).toEqual(['m-other']);
+  });
+
+  describe('one person under two Klubfunder ids', () => {
+    const imelda = { firstName: 'Imelda', surname: 'Hackett', dateOfBirth: '1982-08-25', parentOrGuardianFullName: null };
+    const imeldaOnFile = { first_name: 'Imelda', surname: 'Hackett', date_of_birth: '1982-08-25' };
+    const hacketts = principal({ display_name: 'Imelda Hackett' });
+
+    it('links a new id under the same email, name and date of birth to the member on file', () => {
+      const existing = state({
+        principals: [hacketts],
+        members: [member({ ...imeldaOnFile, klubfunder_member_id: '55036' })],
+      });
+
+      const plan = computePlan(
+        [
+          row({ ...imelda, klubfunderMemberId: '55036', status: 'lapsed' }),
+          row({ ...imelda, klubfunderMemberId: '56306', rowNumber: 3 }),
+        ],
+        existing,
+      );
+
+      expect(plan.members.add).toEqual([]);
+      expect(plan.members.update).toEqual([
+        { id: 'm-1', label: 'Imelda Hackett', changes: { extraKlubfunderMemberIds: ['56306'] } },
+      ]);
+      expect(plan.warnings).toEqual([]);
+    });
+
+    it('adds one member for two new ids under the same email, name and date of birth, known by the newer', () => {
+      const plan = computePlan(
+        [
+          row({ ...imelda, klubfunderMemberId: '56306' }),
+          row({ ...imelda, klubfunderMemberId: '55036', rowNumber: 3 }),
+        ],
+        state({ principals: [], members: [] }),
+      );
+
+      expect(plan.members.add).toHaveLength(1);
+      expect(plan.members.add[0]).toMatchObject({ klubfunderMemberId: '56306', extraKlubfunderMemberIds: ['55036'] });
+      expect(plan.warnings).toEqual([]);
+    });
+
+    it("takes the newer id's details when the two rows disagree", () => {
+      const existing = state({
+        principals: [hacketts],
+        members: [member({ ...imeldaOnFile, klubfunder_member_id: '55036', extra_klubfunder_member_ids: ['56306'] })],
+      });
+
+      const plan = computePlan(
+        [
+          row({ ...imelda, klubfunderMemberId: '56306', athleticAssociationNumber: 'ANI-1', rowNumber: 3 }),
+          row({ ...imelda, klubfunderMemberId: '55036' }),
+        ],
+        existing,
+      );
+
+      expect(plan.members.update).toEqual([
+        { id: 'm-1', label: 'Imelda Hackett', changes: { athleticAssociationNumber: 'ANI-1' } },
+      ]);
+    });
+
+    it('finds the member by either id once they are linked', () => {
+      const existing = state({
+        principals: [hacketts],
+        members: [member({ ...imeldaOnFile, klubfunder_member_id: '55036', extra_klubfunder_member_ids: ['56306'] })],
+      });
+
+      const plan = computePlan([row({ ...imelda, klubfunderMemberId: '56306' })], existing);
+
+      expect(planIsEmpty(plan)).toBe(true);
+    });
+
+    it('warns, and adds, when the same name and date of birth arrive under another email', () => {
+      const existing = state({
+        principals: [hacketts],
+        members: [member({ ...imeldaOnFile, klubfunder_member_id: '55036' })],
+      });
+
+      const plan = computePlan(
+        [
+          row({ ...imelda, klubfunderMemberId: '55036' }),
+          row({ ...imelda, klubfunderMemberId: '56306', email: 'imelda@example.com', rowNumber: 3 }),
+        ],
+        existing,
+      );
+
+      expect(plan.members.add).toHaveLength(1);
+      expect(plan.warnings).toEqual([
+        'Imelda Hackett, born 1982-08-25, is under 2 Klubfunder ids (55036, 56306): probably one person entered twice. ' +
+          'The sync merges a second id only when it comes under the same email as the first.',
+      ]);
+    });
+
+    it('warns about one person already on file twice', () => {
+      const existing = state({
+        principals: [hacketts],
+        members: [
+          member({ ...imeldaOnFile, id: 'm-1', klubfunder_member_id: '55036' }),
+          member({ ...imeldaOnFile, id: 'm-2', klubfunder_member_id: '56306' }),
+        ],
+      });
+
+      const plan = computePlan(
+        [row({ ...imelda, klubfunderMemberId: '55036' }), row({ ...imelda, klubfunderMemberId: '56306', rowNumber: 3 })],
+        existing,
+      );
+
+      expect(plan.warnings).toEqual([expect.stringContaining('Imelda Hackett, born 1982-08-25, is under 2 Klubfunder ids')]);
+    });
+  });
+
+  describe('a new member sharing a birthday with somebody on their account', () => {
+    it('warns when the account already has somebody born that day', () => {
+      const existing = state({
+        principals: [principal()],
+        members: [member({ first_name: 'Imelda', surname: 'Hackett', date_of_birth: '1982-08-25', klubfunder_member_id: '55036' })],
+      });
+
+      const plan = computePlan(
+        [
+          row({ firstName: 'Imelda', surname: 'Hackett', dateOfBirth: '1982-08-25', klubfunderMemberId: '55036' }),
+          row({ firstName: 'Imleda', surname: 'Hackett', dateOfBirth: '1982-08-25', klubfunderMemberId: '56306', rowNumber: 3 }),
+        ],
+        existing,
+      );
+
+      expect(plan.members.add).toHaveLength(1);
+      expect(plan.warnings).toEqual([
+        'Imleda Hackett and Imelda Hackett on rmccullagh@hotmail.com share a birthday (1982-08-25): twins, or one person entered twice?',
+      ]);
+    });
+
+    it('warns once about two new members on one account born the same day', () => {
+      const plan = computePlan(
+        [
+          row({ firstName: 'Seán', surname: 'Kelly', dateOfBirth: '2015-03-01', klubfunderMemberId: '1' }),
+          row({ firstName: 'Sían', surname: 'Kelly', dateOfBirth: '2015-03-01', klubfunderMemberId: '2', rowNumber: 3 }),
+        ],
+        state({ principals: [], members: [] }),
+      );
+
+      expect(plan.warnings).toEqual([
+        'Sían Kelly and Seán Kelly on rmccullagh@hotmail.com share a birthday (2015-03-01): twins, or one person entered twice?',
+      ]);
+    });
+
+    it('says nothing once they are on file', () => {
+      const existing = state({
+        principals: [principal()],
+        members: [
+          member({ id: 'm-1', first_name: 'Seán', surname: 'Kelly', date_of_birth: '2015-03-01', klubfunder_member_id: '1' }),
+          member({ id: 'm-2', first_name: 'Sían', surname: 'Kelly', date_of_birth: '2015-03-01', klubfunder_member_id: '2' }),
+        ],
+      });
+
+      const plan = computePlan(
+        [
+          row({ firstName: 'Seán', surname: 'Kelly', dateOfBirth: '2015-03-01', klubfunderMemberId: '1' }),
+          row({ firstName: 'Sían', surname: 'Kelly', dateOfBirth: '2015-03-01', klubfunderMemberId: '2', rowNumber: 3 }),
+        ],
+        existing,
+      );
+
+      expect(plan.warnings).toEqual([]);
+    });
   });
 
   it('lapses a member whose Klubfunder id is absent from the CSV', () => {

@@ -25,6 +25,7 @@ function member(overrides: Partial<MemberRow> = {}): MemberRow {
     id: 'm-1',
     principal_id: 'p-1',
     klubfunder_member_id: '90001',
+    extra_klubfunder_member_ids: [],
     first_name: 'Hannah',
     surname: 'McCullagh',
     date_of_birth: '2013-12-07',
@@ -95,6 +96,16 @@ describe('planEmergencyContacts', () => {
     const plan = planEmergencyContacts([row()], [member({ klubfunder_member_id: null })], []);
 
     expect(plan.set.map((contact) => contact.member_id)).toEqual(['m-1']);
+  });
+
+  it("takes the newer id's contact for one person under two ids", () => {
+    const plan = planEmergencyContacts(
+      [row({ klubfunderMemberId: '90002', parentOrGuardianPhone: '07700 900222', rowNumber: 3 }), row()],
+      [member()],
+      [],
+    );
+
+    expect(plan.set).toEqual([{ member_id: 'm-1', contact_name: 'Roisin McCullagh', contact_phone: '07700 900222' }]);
   });
 
   it('skips a row that matches no member', () => {

@@ -86,11 +86,14 @@ export interface MemberChanges {
   gender?: string | null;
   athleticAssociationNumber?: string | null;
   klubfunderMemberId?: string;
+  /** The same person's other Klubfunder ids, linked to them (0048). */
+  extraKlubfunderMemberIds?: string[];
 }
 
 export interface MemberAddAction {
   label: string;
   klubfunderMemberId: string | null;
+  extraKlubfunderMemberIds: string[];
   principalEmail: string;
   firstName: string;
   surname: string;
@@ -332,19 +335,20 @@ function memberNaturalKeyFromRow(m: {
   return memberNaturalKey(m.first_name, m.surname, m.date_of_birth ?? '');
 }
 
-// An id match is definitive. Falling back to the natural key is only safe for a
-// member who has no id yet — one that already carries a different id is someone
-// else who happens to share a name and date of birth.
+// An id match is definitive, and any of a member's ids will do (0048).
+// Falling back to the natural key is only safe for a member who has no id
+// yet — one that already carries a different id may be somebody else who
+// shares a name and date of birth. onePerPerson decides when it isn't.
 function matchExistingMember(
   row: KlubfunderRow,
   naturalKey: string,
   byKlubfunderId: Map<string, MemberRow>,
   byNaturalKey: Map<string, MemberRow>,
 ): MemberRow | undefined {
-  const matchedById = row.klubfunderMemberId
-    ? byKlubfunderId.get(row.klubfunderMemberId)
-    : undefined;
-  if (matchedById) return matchedById;
+  for (const id of klubfunderIdsOf(row)) {
+    const matchedById = byKlubfunderId.get(id);
+    if (matchedById) return matchedById;
+  }
 
   const matchedByKey = byNaturalKey.get(naturalKey);
   return matchedByKey && !matchedByKey.klubfunder_member_id
@@ -352,12 +356,25 @@ function matchExistingMember(
     : undefined;
 }
 
+function klubfunderIdsOf(row: KlubfunderRow): string[] {
+  const others = 'otherKlubfunderMemberIds' in row ? (row as PersonInExport).otherKlubfunderMemberIds : [];
+  return row.klubfunderMemberId ? [row.klubfunderMemberId, ...others] : others;
+}
+
+function klubfunderIdsOfMember(member: MemberRow): string[] {
+  return [member.klubfunder_member_id, ...member.extra_klubfunder_member_ids].filter((id): id is string => !!id);
+}
+
+function byKlubfunderIdNumber(a: string, b: string): number {
+  return a.localeCompare(b, 'en', { numeric: true });
+}
+
 /** The member a row of the export is, by the same rule the plan matches on. */
 export function memberFinder(members: MemberRow[]): (row: KlubfunderRow) => MemberRow | undefined {
   const byKlubfunderId = new Map<string, MemberRow>();
   const byNaturalKey = new Map<string, MemberRow>();
   for (const member of members) {
-    if (member.klubfunder_member_id) byKlubfunderId.set(member.klubfunder_member_id, member);
+    for (const id of klubfunderIdsOfMember(member)) byKlubfunderId.set(id, member);
     byNaturalKey.set(memberNaturalKeyFromRow(member), member);
   }
   return (row) =>
@@ -369,23 +386,156 @@ export function memberFinder(members: MemberRow[]): (row: KlubfunderRow) => Memb
     );
 }
 
-function memberChanges(existing: MemberRow, row: KlubfunderRow): MemberChanges {
+/** One person's rows of the export, as one: see onePerPerson. */
+export interface PersonInExport extends KlubfunderRow {
+  /** Their other Klubfunder ids in the export, older than klubfunderMemberId. */
+  otherKlubfunderMemberIds: string[];
+}
+
+/**
+ * Somebody who registers again in Klubfunder instead of renewing gets a new
+ * MemberId, and both stay in every export. Rows under the same email, name
+ * and date of birth are one person: on one account, twins don't share a
+ * first name. They become one row, with the newest id's details, paid if
+ * either is. Rows that already belong to two different members aren't
+ * merged, since folding members is more than the sync should do, and nor is
+ * a row with no id. A repeated id is left for computePlan to call a
+ * duplicate.
+ */
+export function onePerPerson(rows: KlubfunderRow[], members: MemberRow[]): PersonInExport[] {
+  const find = memberFinder(members);
+  const personKey = (row: KlubfunderRow) =>
+    `${row.email}|${memberNaturalKey(row.firstName, row.surname, row.dateOfBirth)}`;
+
+  const membersOnFile = new Map<string, Set<string>>();
+  for (const row of rows) {
+    const member = find(row);
+    if (!member) continue;
+    membersOnFile.set(personKey(row), (membersOnFile.get(personKey(row)) ?? new Set()).add(member.id));
+  }
+  const groupOf = (row: KlubfunderRow) => {
+    const onFile = membersOnFile.get(personKey(row));
+    const member = find(row)?.id ?? (onFile?.size === 1 ? [...onFile][0] : undefined);
+    return member ? `member:${member}` : `person:${personKey(row)}`;
+  };
+
+  const groups = new Map<string, KlubfunderRow[]>();
+  for (const row of rows) {
+    if (!row.klubfunderMemberId) continue;
+    groups.set(groupOf(row), [...(groups.get(groupOf(row)) ?? []), row]);
+  }
+
+  const people: PersonInExport[] = [];
+  const done = new Set<string>();
+  for (const row of rows) {
+    if (!row.klubfunderMemberId) {
+      people.push({ ...row, otherKlubfunderMemberIds: [] });
+      continue;
+    }
+    const group = groupOf(row);
+    if (done.has(group)) continue;
+    done.add(group);
+    people.push(...asOnePerson(groups.get(group)!));
+  }
+  return people;
+}
+
+function asOnePerson(rows: KlubfunderRow[]): PersonInExport[] {
+  const firstOfEachId = new Map<string, KlubfunderRow>();
+  const repeats: KlubfunderRow[] = [];
+  for (const row of rows) {
+    if (firstOfEachId.has(row.klubfunderMemberId!)) repeats.push(row);
+    else firstOfEachId.set(row.klubfunderMemberId!, row);
+  }
+  const ids = [...firstOfEachId.keys()].sort(byKlubfunderIdNumber);
+  const newest = firstOfEachId.get(ids.at(-1)!)!;
+  const status = [...firstOfEachId.values()].some((row) => row.status === 'paid') ? 'paid' : newest.status;
+  return [
+    { ...newest, status, otherKlubfunderMemberIds: ids.slice(0, -1) },
+    ...repeats.map((row) => ({ ...row, otherKlubfunderMemberIds: [] })),
+  ];
+}
+
+// The same name and date of birth under ids onePerPerson couldn't merge:
+// under another email, or already two members. Probably one person, but the
+// sync can't be sure, so it says so. A member who is no longer active is left
+// out, so the warning stops once one of them has gone from the export.
+function oneNameAndBirthdayUnderTwoIds(people: PersonInExport[], members: MemberRow[]): string[] {
+  const find = memberFinder(members);
+  const byNameAndBirthday = new Map<string, { label: string; dateOfBirth: string; who: Map<string, string[]> }>();
+  const note = (firstName: string, surname: string, dateOfBirth: string, who: string, ids: string[]) => {
+    const key = memberNaturalKey(firstName, surname, dateOfBirth);
+    const entry = byNameAndBirthday.get(key) ?? { label: `${firstName} ${surname}`, dateOfBirth, who: new Map() };
+    entry.who.set(who, [...new Set([...(entry.who.get(who) ?? []), ...ids])]);
+    byNameAndBirthday.set(key, entry);
+  };
+
+  for (const person of people) {
+    if (!person.klubfunderMemberId) continue;
+    const member = find(person);
+    const who = member ? `member:${member.id}` : `new:${person.klubfunderMemberId}`;
+    note(person.firstName, person.surname, person.dateOfBirth, who, klubfunderIdsOf(person));
+  }
+  for (const member of members) {
+    if (!member.is_active || !member.date_of_birth || !member.klubfunder_member_id) continue;
+    note(member.first_name, member.surname, member.date_of_birth, `member:${member.id}`, klubfunderIdsOfMember(member));
+  }
+
+  return [...byNameAndBirthday.values()]
+    .filter(({ who }) => who.size > 1)
+    .map(({ label, dateOfBirth, who }) => {
+      const ids = [...new Set([...who.values()].flat())].sort(byKlubfunderIdNumber);
+      return (
+        `${label}, born ${dateOfBirth}, is under ${ids.length} Klubfunder ids (${ids.join(', ')}): probably one person entered twice. ` +
+        'The sync merges a second id only when it comes under the same email as the first.'
+      );
+    });
+}
+
+// A member being added who shares a birthday with somebody on the same
+// account: twins, or one person entered twice with a name typed differently.
+// Said only when they're added, so twins are mentioned once.
+function sharedBirthdaysOnAnAccount(
+  added: readonly MemberAddAction[],
+  membersOfAccount: (email: string) => MemberRow[],
+): string[] {
+  const warnings: string[] = [];
+  added.forEach((member, index) => {
+    const alongside = [
+      ...membersOfAccount(member.principalEmail)
+        .filter((other) => other.is_active)
+        .map((other) => ({ label: `${other.first_name} ${other.surname}`, dateOfBirth: other.date_of_birth })),
+      ...added.slice(0, index).filter((other) => other.principalEmail === member.principalEmail),
+    ];
+    const twin = alongside.find((other) => other.dateOfBirth === member.dateOfBirth);
+    if (twin) {
+      warnings.push(
+        `${member.label} and ${twin.label} on ${member.principalEmail} share a birthday (${member.dateOfBirth}): ` +
+          'twins, or one person entered twice?',
+      );
+    }
+  });
+  return warnings;
+}
+
+function memberChanges(existing: MemberRow, person: PersonInExport): MemberChanges {
   const changes: MemberChanges = {};
-  if (existing.first_name !== row.firstName) changes.firstName = row.firstName;
-  if (existing.surname !== row.surname) changes.surname = row.surname;
-  if (existing.date_of_birth !== row.dateOfBirth) {
-    changes.dateOfBirth = row.dateOfBirth;
+  if (existing.first_name !== person.firstName) changes.firstName = person.firstName;
+  if (existing.surname !== person.surname) changes.surname = person.surname;
+  if (existing.date_of_birth !== person.dateOfBirth) {
+    changes.dateOfBirth = person.dateOfBirth;
   }
-  if (existing.gender !== row.gender) changes.gender = row.gender;
-  if (existing.athletic_association_number !== row.athleticAssociationNumber) {
-    changes.athleticAssociationNumber = row.athleticAssociationNumber;
+  if (existing.gender !== person.gender) changes.gender = person.gender;
+  if (existing.athletic_association_number !== person.athleticAssociationNumber) {
+    changes.athleticAssociationNumber = person.athleticAssociationNumber;
   }
-  if (
-    row.klubfunderMemberId &&
-    existing.klubfunder_member_id !== row.klubfunderMemberId
-  ) {
-    changes.klubfunderMemberId = row.klubfunderMemberId;
-  }
+
+  const mainId = existing.klubfunder_member_id ?? person.klubfunderMemberId;
+  if (mainId && existing.klubfunder_member_id !== mainId) changes.klubfunderMemberId = mainId;
+  const extraIds = [...new Set([...existing.extra_klubfunder_member_ids, ...klubfunderIdsOf(person)])]
+    .filter((id) => id !== mainId)
+    .sort(byKlubfunderIdNumber);
+  if (extraIds.join() !== existing.extra_klubfunder_member_ids.join()) changes.extraKlubfunderMemberIds = extraIds;
   return changes;
 }
 
@@ -400,6 +550,9 @@ function memberUpdateFromChanges(changes: MemberChanges): MemberUpdate {
   }
   if ('klubfunderMemberId' in changes) {
     updates.klubfunder_member_id = changes.klubfunderMemberId;
+  }
+  if ('extraKlubfunderMemberIds' in changes) {
+    updates.extra_klubfunder_member_ids = changes.extraKlubfunderMemberIds;
   }
   return updates;
 }
@@ -511,21 +664,17 @@ export function computePlan(
 
   // The Klubfunder id is the identity. The natural key only has to carry
   // members who were registered before the export included an id.
-  const membersByKlubfunderId = new Map<string, MemberRow>();
-  const membersByKey = new Map<string, MemberRow>();
-  for (const m of existing.members) {
-    if (m.klubfunder_member_id) {
-      membersByKlubfunderId.set(m.klubfunder_member_id, m);
-    }
-    membersByKey.set(memberNaturalKeyFromRow(m), m);
-  }
+  const people = onePerPerson(rows, existing.members);
+  const findMember = memberFinder(existing.members);
+
+  warnings.push(...oneNameAndBirthdayUnderTwoIds(people, existing.members));
 
   // === Member actions ===
   const matchedMemberIds = new Set<string>();
   const seenKlubfunderIds = new Set<string>();
   const seenKeys = new Set<string>();
 
-  for (const row of rows) {
+  for (const row of people) {
     const label = `${row.firstName} ${row.surname}`;
     const key = memberNaturalKey(row.firstName, row.surname, row.dateOfBirth);
 
@@ -538,10 +687,10 @@ export function computePlan(
       );
       continue;
     }
-    if (row.klubfunderMemberId) seenKlubfunderIds.add(row.klubfunderMemberId);
+    for (const id of klubfunderIdsOf(row)) seenKlubfunderIds.add(id);
     seenKeys.add(key);
 
-    const existingM = matchExistingMember(row, key, membersByKlubfunderId, membersByKey);
+    const existingM = findMember(row);
 
     // An email that belongs to an account added by hand. The sync never
     // touches those, so it can't add a member to one or move one there, and
@@ -560,6 +709,7 @@ export function computePlan(
       plan.members.add.push({
         label,
         klubfunderMemberId: row.klubfunderMemberId,
+        extraKlubfunderMemberIds: row.otherKlubfunderMemberIds,
         principalEmail: row.email,
         firstName: row.firstName,
         surname: row.surname,
@@ -603,6 +753,13 @@ export function computePlan(
     }
   }
 
+  warnings.push(
+    ...sharedBirthdaysOnAnAccount(plan.members.add, (email) => {
+      const account = principalsByEmail.get(email);
+      return account ? existing.members.filter((m) => m.principal_id === account.id) : [];
+    }),
+  );
+
   // Members to lapse: klubfunder-sourced, currently active, unmatched by the CSV.
   for (const m of existing.members) {
     if (m.source !== 'klubfunder') continue;
@@ -642,8 +799,10 @@ export function computePlan(
 // =============================================================================
 
 function describeChanges(changes: MemberChanges): string {
-  const bits = Object.entries(changes).map(
-    ([field, value]) => `${field}=${JSON.stringify(value)}`,
+  const bits = Object.entries(changes).map(([field, value]) =>
+    field === 'extraKlubfunderMemberIds'
+      ? `the same person as Klubfunder ${(value as string[]).join(', ')}`
+      : `${field}=${JSON.stringify(value)}`,
   );
   return bits.length > 0 ? ` (${bits.join(', ')})` : '';
 }
@@ -677,8 +836,11 @@ export function describePlan(plan: SyncPlan): string {
   lines.push(`Members:`);
   lines.push(`  Add        (${members.add.length})`);
   for (const a of members.add) {
+    const alsoKnownAs = a.extraKlubfunderMemberIds.length > 0
+      ? ` (the same person as Klubfunder ${a.extraKlubfunderMemberIds.join(', ')})`
+      : '';
     lines.push(
-      `    + ${a.firstName} ${a.surname} (DOB ${a.dateOfBirth}) → ${a.principalEmail}`,
+      `    + ${a.firstName} ${a.surname} (DOB ${a.dateOfBirth}) → ${a.principalEmail}${alsoKnownAs}`,
     );
   }
   lines.push(`  Move       (${members.move.length})`);
@@ -932,6 +1094,7 @@ export async function applyPlan(
       const { error: insertErr } = await supabase.from('members').insert({
         principal_id: principalId,
         klubfunder_member_id: action.klubfunderMemberId,
+        extra_klubfunder_member_ids: action.extraKlubfunderMemberIds,
         first_name: action.firstName,
         surname: action.surname,
         date_of_birth: action.dateOfBirth,

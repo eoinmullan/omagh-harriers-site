@@ -589,6 +589,7 @@ export type Database = {
           athletic_association_number: string | null
           created_at: string
           date_of_birth: string | null
+          extra_klubfunder_member_ids: string[]
           first_name: string
           gender: string | null
           id: string
@@ -609,6 +610,7 @@ export type Database = {
           athletic_association_number?: string | null
           created_at?: string
           date_of_birth?: string | null
+          extra_klubfunder_member_ids?: string[]
           first_name: string
           gender?: string | null
           id?: string
@@ -628,6 +630,7 @@ export type Database = {
           athletic_association_number?: string | null
           created_at?: string
           date_of_birth?: string | null
+          extra_klubfunder_member_ids?: string[]
           first_name?: string
           gender?: string | null
           id?: string

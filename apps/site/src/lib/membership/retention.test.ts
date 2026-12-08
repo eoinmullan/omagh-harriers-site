@@ -3,6 +3,7 @@ import {
   accountsDueForRemoval,
   lastInvolvedOn,
   membersDueForRemoval,
+  membersStillListedInKlubfunder,
   whyNotRemoveDetails,
   type AccountToWeigh,
   type MemberToWeigh,
@@ -14,7 +15,9 @@ const noGrace: GracePeriods = new Map();
 function member(overrides: Partial<MemberToWeigh> = {}): MemberToWeigh {
   return {
     id: 'm-1',
+    name: 'Jack Kelly',
     source: 'klubfunder',
+    listedInKlubfunder: false,
     seasons: [2026],
     addedOn: '2026-11-01',
     lastTrainedOn: undefined,
@@ -78,6 +81,12 @@ describe('membersDueForRemoval', () => {
 
   it('keeps a lapsed member who has trained in the last two years', () => {
     const due = membersDueForRemoval([member({ seasons: [2026], lastTrainedOn: '2027-05-01' })], '2029-01-01', noGrace);
+
+    expect(due).toEqual([]);
+  });
+
+  it('keeps a member Klubfunder still lists, since the next sync would add them back', () => {
+    const due = membersDueForRemoval([member({ seasons: [2026], listedInKlubfunder: true })], '2029-01-01', noGrace);
 
     expect(due).toEqual([]);
   });
@@ -151,5 +160,23 @@ describe('whyNotRemoveDetails', () => {
     const why = whyNotRemoveDetails('Jack', { kind: 'lapsed', lastSeason: 2026 });
 
     expect(why).toBeNull();
+  });
+});
+
+describe('membersStillListedInKlubfunder', () => {
+  it('names a member who would be removed but for Klubfunder listing them', () => {
+    const listed = membersStillListedInKlubfunder(
+      [member({ seasons: [2026], listedInKlubfunder: true }), member({ id: 'm-2', seasons: [2026] })],
+      '2029-01-01',
+      noGrace,
+    );
+
+    expect(listed).toEqual([{ id: 'm-1', name: 'Jack Kelly' }]);
+  });
+
+  it('says nothing of a listed member who isn’t due', () => {
+    const listed = membersStillListedInKlubfunder([member({ seasons: [2026], listedInKlubfunder: true })], '2028-12-31', noGrace);
+
+    expect(listed).toEqual([]);
   });
 });

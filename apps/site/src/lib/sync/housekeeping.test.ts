@@ -76,7 +76,9 @@ describe('planHousekeeping', () => {
 describe('planHousekeeping, members and accounts', () => {
   const lapsed = {
     id: 'm-gone',
+    name: 'Pat Doyle',
     source: 'klubfunder' as const,
+    listedInKlubfunder: false,
     seasons: [2023],
     addedOn: '2023-01-10',
     lastTrainedOn: '2023-09-01',
@@ -102,6 +104,13 @@ describe('planHousekeeping, members and accounts', () => {
     expect(plan.accountsOwed).toEqual([{ id: 'p-owed', name: 'The Doyles', balancePence: 600 }]);
   });
 
+  it('keeps a member Klubfunder still lists, and names them', () => {
+    const plan = planHousekeeping(facts({ members: [{ ...lapsed, listedInKlubfunder: true }] }));
+
+    expect(plan.membersToAnonymise).toEqual([]);
+    expect(plan.membersStillListed).toEqual([{ id: 'm-gone', name: 'Pat Doyle' }]);
+  });
+
   it('isn’t empty while somebody is due', () => {
     const plan = planHousekeeping(facts({ members: [lapsed] }));
 
@@ -125,6 +134,7 @@ describe('describeHousekeeping', () => {
       membersToAnonymise: ['m'],
       accountsToAnonymise: ['p'],
       accountsOwed: [{ id: 'p-2', name: 'The Kellys', balancePence: -400 }],
+      membersStillListed: [{ id: 'm-2', name: 'Pat Doyle' }],
       reminders: ['Do the thing.'],
     };
 
@@ -138,6 +148,9 @@ describe('describeHousekeeping', () => {
         '',
         'Kept for the money on them (hand it back or write it off, and the next sync removes them):',
         '  ! The Kellys: −£4.00',
+        '',
+        'Kept because Klubfunder still lists them (once it doesn’t, the next sync removes their details):',
+        '  ! Pat Doyle',
         '',
         'Reminders:',
         '  ! Do the thing.',

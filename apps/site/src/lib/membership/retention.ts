@@ -52,7 +52,10 @@ function yearsBefore(day: string, years: number): string {
 
 export interface MemberToWeigh extends Involvement {
   id: string;
+  name: string;
   source: 'klubfunder' | 'manual';
+  /** In the last export the sync applied: from Klubfunder and still active. */
+  listedInKlubfunder: boolean;
   /** Still marked as a coach. */
   coaches: boolean;
   trainsFree: boolean;
@@ -65,16 +68,37 @@ export interface MemberToWeigh extends Involvement {
  * involved, unless they're still part of the club in some other way, as a
  * coach, a volunteer with access, or somebody the committee lets train free.
  * A member added by hand who never held a season isn't measured at all: they
- * were added for a reason the club knows and the seasons don't.
+ * were added for a reason the club knows and the seasons don't. Nor is
+ * anybody Klubfunder still lists, since the next sync would add them back as
+ * somebody new (membersStillListedInKlubfunder). The same rule as
+ * anonymise_members in SQL (0049), and the two must agree.
  */
 export function membersDueForRemoval(members: readonly MemberToWeigh[], today: string, grace: GracePeriods): string[] {
-  const cutOff = yearsBefore(today, KEPT_YEARS_AFTER_LAPSING);
   return members
-    .filter((member) => !isInGoodStanding(standingOf(member.seasons, today, grace)))
-    .filter((member) => !member.coaches && !member.trainsFree && !member.holdsAccess)
-    .filter((member) => member.source === 'klubfunder' || member.seasons.length > 0)
-    .filter((member) => lastInvolvedOn(member, grace) <= cutOff)
+    .filter((member) => wouldBeRemoved(member, today, grace) && !member.listedInKlubfunder)
     .map((member) => member.id);
+}
+
+/** Members who'd be removed by now but for Klubfunder still listing them. */
+export function membersStillListedInKlubfunder(
+  members: readonly MemberToWeigh[],
+  today: string,
+  grace: GracePeriods,
+): { id: string; name: string }[] {
+  return members
+    .filter((member) => wouldBeRemoved(member, today, grace) && member.listedInKlubfunder)
+    .map(({ id, name }) => ({ id, name }));
+}
+
+function wouldBeRemoved(member: MemberToWeigh, today: string, grace: GracePeriods): boolean {
+  return (
+    !isInGoodStanding(standingOf(member.seasons, today, grace)) &&
+    !member.coaches &&
+    !member.trainsFree &&
+    !member.holdsAccess &&
+    (member.source === 'klubfunder' || member.seasons.length > 0) &&
+    lastInvolvedOn(member, grace) <= yearsBefore(today, KEPT_YEARS_AFTER_LAPSING)
+  );
 }
 
 export interface AccountToWeigh {

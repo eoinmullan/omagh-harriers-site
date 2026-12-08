@@ -11,6 +11,7 @@ import {
   accountsDueForRemoval,
   KEPT_YEARS_AFTER_LAPSING,
   membersDueForRemoval,
+  membersStillListedInKlubfunder,
   type AccountToWeigh,
   type MemberToWeigh,
 } from '../membership/retention';
@@ -66,6 +67,8 @@ export interface HousekeepingPlan {
   accountsToAnonymise: string[];
   /** Accounts whose members' details are all removed, kept for the money on them. */
   accountsOwed: { id: string; name: string; balancePence: number }[];
+  /** Members who'd be removed but for Klubfunder still listing them. */
+  membersStillListed: { id: string; name: string }[];
   /** What somebody has to do by hand. */
   reminders: string[];
 }
@@ -90,6 +93,7 @@ export function planHousekeeping(facts: HousekeepingFacts): HousekeepingPlan {
     membersToAnonymise,
     accountsToAnonymise: accounts.due,
     accountsOwed: accounts.owed,
+    membersStillListed: membersStillListedInKlubfunder(facts.members, facts.today, facts.grace),
     reminders: [...scheduleReminder(facts.scheduleEnds, facts.today), ...microsoftReminder(facts.now)],
   };
 }
@@ -154,6 +158,13 @@ export function describeHousekeeping(plan: HousekeepingPlan, done = false): stri
       ...plan.accountsOwed.map((account) => `  ! ${account.name}: ${formatBalance(account.balancePence)}`),
     );
   }
+  if (plan.membersStillListed.length > 0) {
+    lines.push(
+      '',
+      'Kept because Klubfunder still lists them (once it doesn’t, the next sync removes their details):',
+      ...plan.membersStillListed.map((member) => `  ! ${member.name}`),
+    );
+  }
   if (plan.reminders.length > 0) lines.push('', 'Reminders:', ...plan.reminders.map((reminder) => `  ! ${reminder}`));
   return lines.join('\n');
 }
@@ -189,7 +200,11 @@ async function loadPeopleToWeigh(
 ): Promise<Pick<HousekeepingFacts, 'members' | 'anonymisedMembers' | 'accounts'>> {
   const [members, memberships, lastTrained, coaches, logins, principals, balances] = await Promise.all([
     everyRow((from, to) =>
-      supabase.from('members').select('id, principal_id, source, created_at, trains_free, anonymised_at').order('id').range(from, to),
+      supabase
+        .from('members')
+        .select('id, principal_id, first_name, surname, source, is_active, created_at, trains_free, anonymised_at')
+        .order('id')
+        .range(from, to),
     ),
     everyRow((from, to) => supabase.from('memberships').select('member_id, season').order('member_id').order('season').range(from, to)),
     everyRow((from, to) => supabase.from('members_last_trained').select('member_id, last_trained').order('member_id').range(from, to)),
@@ -227,7 +242,9 @@ async function loadPeopleToWeigh(
       .filter((member) => member.anonymised_at === null)
       .map((member) => ({
         id: member.id,
+        name: `${member.first_name} ${member.surname}`,
         source: member.source,
+        listedInKlubfunder: member.source === 'klubfunder' && member.is_active,
         seasons: seasons.get(member.id) ?? [],
         addedOn: clubDayKey(member.created_at),
         lastTrainedOn: trainedOn.get(member.id),

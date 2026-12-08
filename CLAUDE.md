@@ -1013,6 +1013,17 @@ a coach row made inactive, and their own login's email replaced with
 `anonymised-<id>@invalid`. Seasons, nights and ledger lines stay. Rules in
 `lib/membership/retention.ts`, the calls in `remove-details.ts`.
 
+- **The account's own login stays with the account** (8 December 2026,
+  migration `0049`). It's the login under the account's id, and the sync
+  links it to the member the account is named after, so anonymising a
+  parent used to take their children's only sign-in, and the next sync then
+  added the email as a new account. It's unlinked instead, its role and
+  flags cleared, and goes when the account does. A login that's one
+  person's own, added on somebody else's account, goes with them. The
+  parent's email and name stay as the account's contact while it has
+  members: to remove those too, the account's email changes in Klubfunder
+  first
+
 - **Two years from when they were last involved** (`lastInvolvedOn`): the
   day their last season stopped counting (after the next season's grace
   period), or the last night they trained, whichever is later, so a lapsed
@@ -1022,6 +1033,11 @@ a coach row made inactive, and their own login's email replaced with
   trains free, a login with a role or a flag, and a member added by hand
   who never held a season, since they were added for a reason the seasons
   don't know
+- **Kept while Klubfunder still lists them** (`0049`): a Klubfunder member
+  the last export still had, since the next sync would add them back as
+  somebody new. The dry run names them under *Kept because Klubfunder still
+  lists them*. When Klubfunder drops lapsed members isn't known: the export
+  before 2027 went on sale held 312 Paid and 1 Lapsed
 - **An account goes once every member on it has**, with every login to it
   and the sign-ins behind them, but only with nothing on it and no
   associate's login (`accountsDueForRemoval`, `anonymise_accounts`). One
@@ -1029,7 +1045,8 @@ a coach row made inactive, and their own login's email replaced with
   off
 - **The database keeps who the rules keep, whatever it's asked**:
   `anonymise_members` never touches somebody in good standing, and never
-  somebody involved in the last two years unless `p_on_request`
+  somebody involved in the last two years or still listed by Klubfunder
+  unless `p_on_request`
 - **On request**, the superuser presses **Remove personal details** on a
   member's page. Somebody still in good standing is refused with a sentence
   (`whyNotRemoveDetails`). Taking them out of Klubfunder comes first, or the

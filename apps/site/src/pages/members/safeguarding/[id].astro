@@ -27,12 +27,11 @@ import {
 } from '../../../lib/safeguarding/forms';
 import { QUESTIONS_VERSION } from '../../../lib/safeguarding/questions';
 import {
-  PARENT_DETAILS_CHOICE,
   answersToStore,
-  choiceOnFile,
-  detailsOnFile,
   followers,
+  parentDetailsView,
   savedLine,
+  typedForView,
   withParentDetailsChoice,
   type SiblingForm,
 } from '../../../lib/safeguarding/siblings';
@@ -98,10 +97,10 @@ const [onFile, siblingRows] = await Promise.all([
 const siblings: SiblingForm[] = (siblingRows ?? [])
   .filter((row) => needsAForm(row.members, today))
   .map((row) => ({ memberId: row.member_id, firstName: row.members.first_name, answers: row.answers as Answers }));
-const shareable = detailsOnFile(siblings);
-const sections = withParentDetailsChoice(sectionsFor({ name: member.first_name, season: onSale }), member.first_name, shareable);
-const questions = sections.flatMap((section) => section.questions);
 const answersOnFile = onFile?.questions_version === QUESTIONS_VERSION ? (onFile.answers as Answers) : null;
+const parentDetails = parentDetailsView(answersOnFile, siblings);
+const sections = withParentDetailsChoice(sectionsFor({ name: member.first_name, season: onSale }), member.first_name, parentDetails);
+const questions = sections.flatMap((section) => section.questions);
 
 const posted = Astro.request.method === 'POST';
 const mode = formMode(onFile, onSale, posted || Astro.url.searchParams.has('change'));
@@ -119,7 +118,7 @@ if (posted) {
     problems = plan.problems;
     typed = Object.fromEntries(questions.map((question) => [question.key, field(question.key)]));
   } else {
-    const answers = answersToStore(plan.answers, shareable);
+    const answers = answersToStore(plan.answers, parentDetails, answersOnFile);
     if (mode === 'change' && isUnchanged(answers, onFile?.answers)) {
       return redirectAfterPost(Astro, `Nothing had changed, so ${member.first_name}'s form is as it was.`, ownPage);
     }
@@ -146,8 +145,7 @@ if (posted) {
 }
 
 const success = mode === 'view' ? takeFlash(Astro.cookies) : null;
-const choice = choiceOnFile(answersOnFile, shareable);
-const shown = typed ?? { ...typedFrom(onFile, onSale), ...(choice ? { [PARENT_DETAILS_CHOICE]: choice } : {}) };
+const shown = typed ?? { ...typedFrom(onFile, onSale), ...typedForView(parentDetails) };
 ---
 
 <Layout title={`${member.first_name}'s safeguarding form — Omagh Harriers AC`}>

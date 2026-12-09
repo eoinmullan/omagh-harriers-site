@@ -95,6 +95,18 @@ const tile =
     </fieldset>
   )}
 
+  {question.kind === 'tick' && (
+    <fieldset aria-describedby={describedBy}>
+      <legend class="field-label">{question.label}</legend>
+      {question.hint && <p id={hintId} class="text-sm text-gray-500 mb-2">{question.hint}</p>}
+      <p id={errorId} class="question-error">{problem}</p>
+      <label class:list={[tile, 'items-start py-3']}>
+        <input id={inputId} type="checkbox" name={question.key} value="yes" checked={typed === 'yes'} class="mt-1 size-5 shrink-0" />
+        <span>{question.statement}</span>
+      </label>
+    </fieldset>
+  )}
+
   {question.kind === 'agreement' && (
     <fieldset aria-describedby={describedBy}>
       <legend class="field-label">

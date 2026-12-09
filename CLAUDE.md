@@ -799,16 +799,20 @@ in that file's go-live list.
   without warnings rather than failing it
 - **Brothers and sisters can share parent or guardian details** (9
   December 2026, `lib/safeguarding/siblings.ts`, migration `0050`). With a
-  sibling's form on the account, the form shows each set of details on file
-  and asks, with nothing chosen, for the same as Páidí's or different
-  details, which reveal the boxes (a `pick` question and a `choiceOf`
-  trigger). A default was turned down for the reason a consent isn't
-  pre-ticked. The chosen details are copied into the form, so contacts are
-  stored per child as before, and `parent_details_shared` says whether it
-  shares. When the details change on a form, the siblings' forms that share
-  them change too (`followers`), in one transaction
-  (`save_safeguarding_form_and_followers`), keeping their season. A form
-  that chose different details stands alone
+  sibling's form on the account, the section is drawn one of three ways
+  (`parentDetailsView`). A new form asks, with nothing chosen, for the same
+  details as Páidí's or different ones (a `pick` question; a `choiceOf`
+  trigger reveals the boxes); a default was turned down for the reason a
+  consent isn't pre-ticked. A form whose details are shared shows the
+  boxes, naming the forms a change also changes, with **Change these for
+  Páidí only** (a `tick`). A form with details of its own has "Keep Páidí's
+  own details" chosen, beside the sibling's. Forms share when their details
+  match and either chose to (`parent_details_shared`); details merely typed
+  twice don't, as the parent never said so (turned down 9 December 2026).
+  The details are copied into each form, so contacts are stored per child
+  as before. A change to shared details changes them on the forms sharing
+  them (`followers`), in one transaction
+  (`save_safeguarding_form_and_followers`), keeping their season
 - **The form names its emergency contacts** (`EMERGENCY_CONTACTS` in
   `questions.ts`, at most two), which Emergency contacts shows first. See *Emergency
   contacts*

@@ -47,7 +47,9 @@ export type Question =
   /** A box that must be ticked to send the form. The label names it; the statement is what's agreed to. */
   | (AnyQuestion & { kind: 'agreement'; statement: string })
   /** One of a few answers, each drawn as a tile with its own wording, none chosen to begin with. */
-  | (AnyQuestion & { kind: 'pick'; options: readonly PickOption[] });
+  | (AnyQuestion & { kind: 'pick'; options: readonly PickOption[] })
+  /** A box that may be left unticked. The statement is what ticking it says. */
+  | (AnyQuestion & { kind: 'tick'; statement: string });
 
 export interface PickOption {
   value: string;

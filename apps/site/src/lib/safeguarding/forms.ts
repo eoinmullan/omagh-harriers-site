@@ -242,6 +242,8 @@ function answerTo(question: Question, typed: string): { value: Answer | undefine
     return typed === 'yes' ? { value: true } : { problem: 'Tick the box to agree.' };
   }
 
+  if (question.kind === 'tick') return { value: typed === 'yes' ? true : undefined };
+
   if (question.kind === 'pick') {
     return question.options.some((option) => option.value === typed) ? { value: typed } : { problem: 'Choose one.' };
   }
@@ -341,6 +343,7 @@ export function answeredSections(sections: readonly Section[], answers: Answers)
 
 function shownAnswer(question: Question, answer: Answer): string {
   if (question.kind === 'agreement') return answer === true ? `Agreed: ${question.statement}` : 'Not agreed';
+  if (question.kind === 'tick') return answer === true ? question.statement : 'No';
   if (question.kind === 'pick') return question.options.find((option) => option.value === answer)?.label ?? String(answer);
   if (typeof answer === 'boolean') return answer ? 'Yes' : 'No';
   return answer;

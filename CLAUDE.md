@@ -813,6 +813,17 @@ in that file's go-live list.
   as before. A change to shared details changes them on the forms sharing
   them (`followers`), in one transaction
   (`save_safeguarding_form_and_followers`), keeping their season
+- **A first form offers the account holder as the first adult** (9
+  December 2026, `lib/safeguarding/account-holder.ts`). Klubfunder's parent
+  or guardian is who the account is named after for 169 of 175 juniors, so
+  with no contacts yet and no sibling's details to share, the form asks
+  *Who's the first adult?*: them, named with Klubfunder's number and the
+  account's email, or Someone else, with nothing chosen. Choosing them asks
+  only the relationship and stores their details as the first adult's
+  answers, so they're ordinary form contacts after that. It names them
+  rather than saying "you", since a second parent may have their own login.
+  The choice sits under the First adult heading, and each adult is drawn
+  as a panel of its own
 - **The form names its emergency contacts** (`EMERGENCY_CONTACTS` in
   `questions.ts`, at most two), which Emergency contacts shows first. See *Emergency
   contacts*

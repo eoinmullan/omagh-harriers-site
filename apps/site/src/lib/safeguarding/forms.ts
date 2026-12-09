@@ -200,7 +200,8 @@ export function problemOnLeaving(question: Question, typed: string): Problem | n
 }
 
 /** A question's label where it's read on its own, away from its group: "First adult's name". */
-export function fullLabel(question: Pick<Question, 'label' | 'group'>): string {
+export function fullLabel(question: Pick<Question, 'label' | 'group' | 'labelAway'>): string {
+  if (question.labelAway) return question.labelAway;
   if (!question.group) return question.label;
   return `${question.group}'s ${question.label.charAt(0).toLowerCase()}${question.label.slice(1)}`;
 }

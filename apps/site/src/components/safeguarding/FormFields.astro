@@ -101,11 +101,13 @@ const hideFollowUps = [revealRules(questions, formId), ...groups.map((run) => gr
       </div>
       {runsOf(section.questions).map((run) =>
         run.group ? (
-          <fieldset id={`group-${run.questions[0]!.key}`} class="space-y-5">
-            <legend class="text-base font-semibold mb-3">{run.group}</legend>
-            {run.questions.map((question) => (
-              <QuestionField question={question} typed={typed[question.key]} problem={problemFor.get(question.key)} askedEachYear={renewing && isAskedEachSeason(question)} />
-            ))}
+          <fieldset id={`group-${run.questions[0]!.key}`} class="rounded-lg border border-gray-300 p-4 sm:p-5">
+            <legend class="float-left w-full text-lg font-semibold mb-4">{run.group}</legend>
+            <div class="clear-both space-y-5">
+              {run.questions.map((question) => (
+                <QuestionField question={question} typed={typed[question.key]} problem={problemFor.get(question.key)} askedEachYear={renewing && isAskedEachSeason(question)} />
+              ))}
+            </div>
           </fieldset>
         ) : (
           run.questions.map((question) => (

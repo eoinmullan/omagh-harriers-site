@@ -25,6 +25,8 @@ interface AnyQuestion {
    * admin reading the answers) the label says the group: "First adult's name".
    */
   group?: string;
+  /** The label away from its group, where "First adult's" and the label don't read as one: "Who's the first adult?". */
+  labelAway?: string;
   /** Asked only when one of these is met. Each names a question asked earlier. */
   shownAfter?: readonly Trigger[];
   /**

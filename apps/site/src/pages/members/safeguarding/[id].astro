@@ -35,6 +35,12 @@ import {
   withParentDetailsChoice,
   type SiblingForm,
 } from '../../../lib/safeguarding/siblings';
+import {
+  accountHolderToOffer,
+  offersAccountHolder,
+  withAccountHolderChoice,
+  withAccountHolderDetails,
+} from '../../../lib/safeguarding/account-holder';
 import { seasonOnSale } from '../../../lib/membership/seasons';
 
 // One child's safeguarding form, for their household (Phase 8). Saving
@@ -49,7 +55,9 @@ import { seasonOnSale } from '../../../lib/membership/seasons';
 //
 // A brother's or sister's form on the account offers its parent or guardian
 // details, and the forms that chose to share them follow a change, saved in
-// the same transaction (lib/safeguarding/siblings.ts).
+// the same transaction (lib/safeguarding/siblings.ts). A first form with no
+// sibling's details to share asks whether the account holder is the first
+// adult (lib/safeguarding/account-holder.ts).
 
 const { login, household } = whoIsSignedIn(Astro.locals);
 const adminClient = createSupabaseAdminClientFromLocals(Astro.locals);
@@ -76,7 +84,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
 const onSale = seasonOnSale();
 const ownPage = `/members/safeguarding/${member.id}`;
 
-const [onFile, siblingRows] = await Promise.all([
+const [onFile, siblingRows, klubfunderContact, accountLogin] = await Promise.all([
   adminClient
     .from('safeguarding_forms')
     .select('answers, questions_version, season, updated_at')
@@ -92,6 +100,15 @@ const [onFile, siblingRows] = await Promise.all([
     .neq('member_id', member.id)
     .order('updated_at', { ascending: false })
     .then(orThrow),
+  adminClient
+    .from('emergency_contacts')
+    .select('contact_name, contact_phone')
+    .eq('member_id', member.id)
+    .eq('source', 'klubfunder')
+    .maybeSingle()
+    .then(orThrow),
+  // The account's own login, under the account's id, has Klubfunder's email for it.
+  adminClient.from('logins').select('email').eq('id', household.id).eq('is_active', true).maybeSingle().then(orThrow),
 ]);
 
 const siblings: SiblingForm[] = (siblingRows ?? [])
@@ -99,7 +116,12 @@ const siblings: SiblingForm[] = (siblingRows ?? [])
   .map((row) => ({ memberId: row.member_id, firstName: row.members.first_name, answers: row.answers as Answers }));
 const answersOnFile = onFile?.questions_version === QUESTIONS_VERSION ? (onFile.answers as Answers) : null;
 const parentDetails = parentDetailsView(answersOnFile, siblings);
-const sections = withParentDetailsChoice(sectionsFor({ name: member.first_name, season: onSale }), member.first_name, parentDetails);
+const holder = accountHolderToOffer({ name: household.display_name, email: accountLogin?.email ?? null }, klubfunderContact);
+const offeredHolder = offersAccountHolder(holder, answersOnFile, parentDetails) ? holder : null;
+const formSections = sectionsFor({ name: member.first_name, season: onSale });
+const sections = offeredHolder
+  ? withAccountHolderChoice(formSections, offeredHolder)
+  : withParentDetailsChoice(formSections, member.first_name, parentDetails);
 const questions = sections.flatMap((section) => section.questions);
 
 const posted = Astro.request.method === 'POST';
@@ -118,7 +140,9 @@ if (posted) {
     problems = plan.problems;
     typed = Object.fromEntries(questions.map((question) => [question.key, field(question.key)]));
   } else {
-    const answers = answersToStore(plan.answers, parentDetails, answersOnFile);
+    const answers = offeredHolder
+      ? withAccountHolderDetails(plan.answers, offeredHolder)
+      : answersToStore(plan.answers, parentDetails, answersOnFile);
     if (mode === 'change' && isUnchanged(answers, onFile?.answers)) {
       return redirectAfterPost(Astro, `Nothing had changed, so ${member.first_name}'s form is as it was.`, ownPage);
     }

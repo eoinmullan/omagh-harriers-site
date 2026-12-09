@@ -31,6 +31,8 @@ export interface ContactPerson {
   surname: string;
   /** Who to call, the safeguarding form's contact first. Empty when nobody is on file. */
   contacts: Contact[];
+  /** An adult's own mobile, from Klubfunder (0050). Not somebody to call for them. */
+  ownMobile?: string;
   /** Absent when the form says nothing to know, and from copies saved before 0038. */
   details?: PersonDetails;
 }
@@ -119,15 +121,24 @@ export interface StoredContact {
 }
 
 /**
- * Whether a stored contact is shown. Klubfunder's and a guest's always are.
- * The form's is only while it answers today's questions, as the form itself
- * only counts then, so a placeholder answer never reaches a coach's phone.
+ * Whether a stored contact is shown as somebody to call. Klubfunder's and a
+ * guest's always are. The form's is only while it answers today's questions,
+ * as the form itself only counts then, so a placeholder answer never reaches
+ * a coach's phone. An adult's own mobile never is: it isn't a contact.
  */
 export function isShownContact(contact: Pick<StoredContact, 'source' | 'questions_version'>): boolean {
+  if (contact.source === 'own') return false;
   return contact.source !== 'form' || contact.questions_version === QUESTIONS_VERSION;
 }
 
-const SOURCE_ORDER: Record<EmergencyContactSource, number> = { form: 0, klubfunder: 1, guest: 2 };
+/** An adult's own mobile, from Klubfunder, if they gave one. */
+export function ownMobile(stored: readonly Pick<StoredContact, 'source' | 'contact_phone'>[]): string | undefined {
+  return stored.find((contact) => contact.source === 'own')?.contact_phone;
+}
+
+type ContactSource = Exclude<EmergencyContactSource, 'own'>;
+
+const SOURCE_ORDER: Record<ContactSource, number> = { form: 0, klubfunder: 1, guest: 2 };
 
 /**
  * One member's contacts in the order to try them: the safeguarding form's
@@ -139,7 +150,7 @@ const SOURCE_ORDER: Record<EmergencyContactSource, number> = { form: 0, klubfund
 export function whoToCall(stored: readonly StoredContact[]): Contact[] {
   const shown = stored
     .filter(isShownContact)
-    .sort((a, b) => SOURCE_ORDER[a.source] - SOURCE_ORDER[b.source] || a.position - b.position);
+    .sort((a, b) => SOURCE_ORDER[a.source as ContactSource] - SOURCE_ORDER[b.source as ContactSource] || a.position - b.position);
   const contacts: Contact[] = [];
   for (const contact of shown) {
     if (contacts.some((already) => sameNumber(already.phone, contact.contact_phone))) continue;
@@ -152,15 +163,20 @@ export function whoToCall(stored: readonly StoredContact[]): Contact[] {
   return contacts;
 }
 
-const SOURCE_NAMES: Record<EmergencyContactSource, string> = {
+const SOURCE_NAMES: Record<ContactSource, string> = {
   form: 'the safeguarding form',
   klubfunder: 'Klubfunder',
   guest: 'when they were a guest',
 };
 
+/** Whether an adult gave their own mobile to Klubfunder, for an admin, who doesn't see the number. */
+export function hasOwnMobile(stored: readonly Pick<StoredContact, 'source'>[]): boolean {
+  return stored.some((contact) => contact.source === 'own');
+}
+
 /** Where a member's contacts came from, for an admin, who doesn't see the numbers. Null when none is shown. */
 export function describeContactSources(stored: readonly Pick<StoredContact, 'source' | 'questions_version'>[]): string | null {
-  const sources = [...new Set(stored.filter(isShownContact).map((contact) => contact.source))].sort(
+  const sources = [...new Set(stored.filter(isShownContact).map((contact) => contact.source as ContactSource))].sort(
     (a, b) => SOURCE_ORDER[a] - SOURCE_ORDER[b],
   );
   if (sources.length === 0) return null;
@@ -236,11 +252,13 @@ export function assembleCopy(rows: CopyRows): EmergencyCopy {
     .filter((member) => member.is_active)
     .map((member): ContactPerson => {
       const details = detailsByMember.get(member.id);
+      const own = ownMobile(contactsByMember.get(member.id) ?? []);
       return {
         memberId: member.id,
         firstName: member.first_name,
         surname: member.surname,
         contacts: whoToCall(contactsByMember.get(member.id) ?? []),
+        ...(own ? { ownMobile: own } : {}),
         ...(details
           ? { details: { medical: details.medical, medication: details.medication, support: details.support, firstAidRefused: details.first_aid_refused } }
           : {}),

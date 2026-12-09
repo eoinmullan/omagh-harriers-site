@@ -11,8 +11,8 @@
 // The child's name, date of birth, age and gender aren't asked: the form
 // shows them from the member's Klubfunder record.
 
-/** Shows a question once an earlier one is answered Yes, or answered at all. */
-export type Trigger = { yesTo: string } | { anyAnswerTo: string };
+/** Shows a question once an earlier one is answered Yes, answered at all, or given one answer in particular. */
+export type Trigger = { yesTo: string } | { anyAnswerTo: string } | { choiceOf: string; is: string };
 
 interface AnyQuestion {
   /** The answer's name in the stored answers. Never reuse one for a different question. */
@@ -45,7 +45,16 @@ export type Question =
     })
   | (AnyQuestion & { kind: 'choice'; options: readonly string[] })
   /** A box that must be ticked to send the form. The label names it; the statement is what's agreed to. */
-  | (AnyQuestion & { kind: 'agreement'; statement: string });
+  | (AnyQuestion & { kind: 'agreement'; statement: string })
+  /** One of a few answers, each drawn as a tile with its own wording, none chosen to begin with. */
+  | (AnyQuestion & { kind: 'pick'; options: readonly PickOption[] });
+
+export interface PickOption {
+  value: string;
+  label: string;
+  /** Said under the label, line by line. */
+  detail?: string;
+}
 
 export type QuestionKind = Question['kind'];
 
@@ -129,6 +138,9 @@ function adultQuestions(n: 1 | 2): Question[] {
     { key: `adult_${n}_email`, group, kind: 'email', label: 'Email address', ...own('email') },
   ];
 }
+
+/** The answers a child's brothers and sisters may share: both adults' details (lib/safeguarding/siblings.ts). */
+export const PARENT_DETAILS_KEYS: readonly string[] = [...adultQuestions(1), ...adultQuestions(2)].map((question) => question.key);
 
 export const SECTIONS: readonly Section[] = [
   {
@@ -226,5 +238,6 @@ export function isOptional(question: Question): boolean {
 }
 
 export function triggerKey(trigger: Trigger): string {
-  return 'yesTo' in trigger ? trigger.yesTo : trigger.anyAnswerTo;
+  if ('yesTo' in trigger) return trigger.yesTo;
+  return 'anyAnswerTo' in trigger ? trigger.anyAnswerTo : trigger.choiceOf;
 }

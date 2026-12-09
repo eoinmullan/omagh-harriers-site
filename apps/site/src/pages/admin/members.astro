@@ -22,6 +22,7 @@ import Pill from '../../components/admin/Pill.astro';
 import { holdsOf } from '../../lib/auth/roles';
 import { STATUS, WHO, associateTags, guestTags, isNewThisSeason, memberTags, roleMenu } from '../../lib/admin/member-filters';
 import { isShownContact } from '../../lib/emergency/copy';
+import type { EmergencyContactSource } from '../../lib/supabase/types';
 import { peopleWhoAreNotMembers } from '../../lib/auth/not-members';
 import { childrenWithNoForm } from '../../lib/safeguarding/forms';
 import { seasonsNow } from '../../lib/safeguarding/seasons-now';
@@ -268,7 +269,7 @@ const withNoForm = new Set(
 );
 // A contact counts as Emergency contacts would show it (isShownContact).
 const withAContact = new Set(
-  memberContacts.filter((contact) => isShownContact({ source: contact.source as 'form' | 'klubfunder' | 'guest', questions_version: contact.questions_version })).map((contact) => contact.member_id),
+  memberContacts.filter((contact) => isShownContact({ source: contact.source as EmergencyContactSource, questions_version: contact.questions_version })).map((contact) => contact.member_id),
 );
 const guestsWithAContact = new Set(guestContacts.map((contact) => contact.guest_id));
 const seasonsOf = new Map<string, number[]>();

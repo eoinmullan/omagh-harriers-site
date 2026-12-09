@@ -16,6 +16,7 @@ import {
   emergencyDetailsFrom,
   formMode,
   isUnchanged,
+  needsAForm,
   planSafeguardingForm,
   sectionsFor,
   sentLine,
@@ -25,6 +26,16 @@ import {
   type Problem,
 } from '../../../lib/safeguarding/forms';
 import { QUESTIONS_VERSION } from '../../../lib/safeguarding/questions';
+import {
+  PARENT_DETAILS_CHOICE,
+  answersToStore,
+  choiceOnFile,
+  detailsOnFile,
+  followers,
+  savedLine,
+  withParentDetailsChoice,
+  type SiblingForm,
+} from '../../../lib/safeguarding/siblings';
 import { seasonOnSale } from '../../../lib/membership/seasons';
 
 // One child's safeguarding form, for their household (Phase 8). Saving
@@ -36,6 +47,10 @@ import { seasonOnSale } from '../../../lib/membership/seasons';
 // a Change on each section that opens the form at that section (`?change`).
 // Last season's opens filled in, for renewing. Saving a change that changes
 // nothing writes nothing, so the date it was sent stays true.
+//
+// A brother's or sister's form on the account offers its parent or guardian
+// details, and the forms that chose to share them follow a change, saved in
+// the same transaction (lib/safeguarding/siblings.ts).
 
 const { login, household } = whoIsSignedIn(Astro.locals);
 const adminClient = createSupabaseAdminClientFromLocals(Astro.locals);
@@ -60,15 +75,33 @@ if (refusal || !member) return Astro.redirect('/members/safeguarding');
 Astro.response.headers.set('Cache-Control', 'no-store');
 
 const onSale = seasonOnSale();
-const sections = sectionsFor({ name: member.first_name, season: onSale });
-const questions = sections.flatMap((section) => section.questions);
 const ownPage = `/members/safeguarding/${member.id}`;
 
-const onFile = orThrow(await adminClient
-  .from('safeguarding_forms')
-  .select('answers, questions_version, season, updated_at')
-  .eq('member_id', member.id)
-  .maybeSingle());
+const [onFile, siblingRows] = await Promise.all([
+  adminClient
+    .from('safeguarding_forms')
+    .select('answers, questions_version, season, updated_at')
+    .eq('member_id', member.id)
+    .maybeSingle()
+    .then(orThrow),
+  adminClient
+    .from('safeguarding_forms')
+    .select('member_id, answers, updated_at, members!inner(first_name, principal_id, is_active, date_of_birth)')
+    .eq('members.principal_id', household.id)
+    .eq('members.is_active', true)
+    .eq('questions_version', QUESTIONS_VERSION)
+    .neq('member_id', member.id)
+    .order('updated_at', { ascending: false })
+    .then(orThrow),
+]);
+
+const siblings: SiblingForm[] = (siblingRows ?? [])
+  .filter((row) => needsAForm(row.members, today))
+  .map((row) => ({ memberId: row.member_id, firstName: row.members.first_name, answers: row.answers as Answers }));
+const shareable = detailsOnFile(siblings);
+const sections = withParentDetailsChoice(sectionsFor({ name: member.first_name, season: onSale }), member.first_name, shareable);
+const questions = sections.flatMap((section) => section.questions);
+const answersOnFile = onFile?.questions_version === QUESTIONS_VERSION ? (onFile.answers as Answers) : null;
 
 const posted = Astro.request.method === 'POST';
 const mode = formMode(onFile, onSale, posted || Astro.url.searchParams.has('change'));
@@ -85,30 +118,36 @@ if (posted) {
   if ('problems' in plan) {
     problems = plan.problems;
     typed = Object.fromEntries(questions.map((question) => [question.key, field(question.key)]));
-  } else if (mode === 'change' && isUnchanged(plan.answers, onFile?.answers)) {
-    return redirectAfterPost(Astro, `Nothing had changed, so ${member.first_name}'s form is as it was.`, ownPage);
   } else {
-    // The form, its emergency contacts and what to know at an incident are saved together (0038).
-    const { error: e } = await adminClient.rpc('save_safeguarding_form', {
+    const answers = answersToStore(plan.answers, shareable);
+    if (mode === 'change' && isUnchanged(answers, onFile?.answers)) {
+      return redirectAfterPost(Astro, `Nothing had changed, so ${member.first_name}'s form is as it was.`, ownPage);
+    }
+    const followed = followers(answersOnFile, answers, siblings);
+    // The form, its emergency contacts, what to know at an incident, and the
+    // siblings' forms that follow its details are saved together (0038, 0050).
+    const { error: e } = await adminClient.rpc('save_safeguarding_form_and_followers', {
       p_member_id: member.id,
-      p_answers: plan.answers,
+      p_answers: answers,
       p_questions_version: QUESTIONS_VERSION,
       p_season: onSale,
       p_submitted_by: login.id,
-      p_contacts: emergencyContactsFrom(plan.answers),
-      p_details: emergencyDetailsFrom(plan.answers),
+      p_contacts: emergencyContactsFrom(answers),
+      p_details: emergencyDetailsFrom(answers),
+      p_followers: followed.map((follower) => ({ member_id: follower.memberId, answers: follower.answers, contacts: follower.contacts })),
     });
     if (e) {
       error = "The form couldn't be saved just now. Please try again.";
       typed = Object.fromEntries(questions.map((question) => [question.key, field(question.key)]));
     } else {
-      return redirectAfterPost(Astro, `${member.first_name}'s form is saved. Thank you.`, ownPage);
+      return redirectAfterPost(Astro, savedLine(member.first_name, followed), ownPage);
     }
   }
 }
 
 const success = mode === 'view' ? takeFlash(Astro.cookies) : null;
-const shown = typed ?? typedFrom(onFile, onSale);
+const choice = choiceOnFile(answersOnFile, shareable);
+const shown = typed ?? { ...typedFrom(onFile, onSale), ...(choice ? { [PARENT_DETAILS_CHOICE]: choice } : {}) };
 ---
 
 <Layout title={`${member.first_name}'s safeguarding form — Omagh Harriers AC`}>

@@ -394,8 +394,9 @@ export type AttendanceUpdate = Record<string, never>;
 // Klubfunder sync writes its own, and saving a safeguarding form writes the
 // form's, with the version of the questions it answered. Migration 0040: a
 // guest's contact comes with them when they're linked to a member, until
-// Klubfunder gives one.
-export type EmergencyContactSource = 'klubfunder' | 'form' | 'guest';
+// Klubfunder gives one. Migration 0050: an adult's Klubfunder number with no
+// parent or guardian named is their own mobile, not somebody to call for them.
+export type EmergencyContactSource = 'klubfunder' | 'form' | 'guest' | 'own';
 
 export type EmergencyContactRow = {
   member_id: string;
@@ -964,6 +965,26 @@ export type Database = {
           p_contacts: { name: string | null; relationship: string | null; phone: string }[];
           // Migration 0038: what to know at an incident, or null for nothing.
           p_details: { medical: string | null; medication: string | null; support: string | null; firstAidRefused: boolean } | null;
+        };
+        Returns: undefined;
+      };
+      // Migration 0050. A form as save_safeguarding_form saves it, and the
+      // siblings' forms that follow its parent or guardian details: their
+      // answers and contacts replaced, their season kept. One transaction.
+      save_safeguarding_form_and_followers: {
+        Args: {
+          p_member_id: string;
+          p_answers: Record<string, string | boolean>;
+          p_questions_version: number;
+          p_season: number;
+          p_submitted_by: string;
+          p_contacts: { name: string | null; relationship: string | null; phone: string }[];
+          p_details: { medical: string | null; medication: string | null; support: string | null; firstAidRefused: boolean } | null;
+          p_followers: {
+            member_id: string;
+            answers: Record<string, string | boolean>;
+            contacts: { name: string | null; relationship: string | null; phone: string }[];
+          }[];
         };
         Returns: undefined;
       };

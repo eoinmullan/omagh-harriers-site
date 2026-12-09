@@ -369,8 +369,31 @@ function PersonScreen({
           ))}
         </div>
       )}
+      {person?.ownMobile && <OwnMobileCard phone={person.ownMobile} firstName={runner.firstName} />}
       {details && <MedicalDetails details={details} />}
     </Screen>
+  );
+}
+
+/** An adult's own number from Klubfunder: for finding them, not for calling somebody on their behalf. */
+function OwnMobileCard({ phone, firstName }: { phone: string; firstName: string }) {
+  const href = telHref(phone);
+  return (
+    <section aria-label={`${firstName}'s own mobile`} className="flex flex-col gap-4 border-t border-neutral-800 pt-6">
+      <div>
+        <p className="text-sm font-semibold tracking-wider text-neutral-400 uppercase">Their own mobile</p>
+        <p className="mt-1 text-xl text-neutral-300 tabular-nums">{phone}</p>
+        <p className="mt-1 text-base text-neutral-400">From Klubfunder. {firstName}'s own number, not somebody to call for them.</p>
+      </div>
+      {href && (
+        <a
+          href={href}
+          className="flex min-h-16 w-full items-center justify-center rounded-xl border border-neutral-600 px-5 text-xl font-bold text-white active:bg-neutral-900"
+        >
+          Call {phone}
+        </a>
+      )}
+    </section>
   );
 }
 

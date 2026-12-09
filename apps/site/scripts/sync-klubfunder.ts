@@ -113,6 +113,7 @@ async function main() {
   const userCwd = process.env.INIT_CWD ?? process.cwd();
   const absCsvPath = resolve(userCwd, csvPath);
   const csv = readFileSync(absCsvPath, 'utf8');
+  const today = todayInOmagh(new Date());
 
   const supabase = createSupabaseAdminClient(url, secretKey);
 
@@ -140,7 +141,7 @@ async function main() {
   // Members the plan adds have no id yet, so a dry run counts contacts only
   // for members already in the database. The real run plans them again
   // after applying.
-  const contactsBefore = planEmergencyContacts(rows, existing.members, await loadStoredContacts(supabase));
+  const contactsBefore = planEmergencyContacts(rows, existing.members, await loadStoredContacts(supabase), today);
   console.log('');
   console.log(describeEmergencyContactPlan(contactsBefore));
   if (!planIsEmpty(plan)) console.log('  (plus contacts for any members added above, set once they exist)');
@@ -192,7 +193,7 @@ async function main() {
   }
 
   const stateNow = await loadExistingState(supabase);
-  const contacts = planEmergencyContacts(rows, stateNow.members, await loadStoredContacts(supabase));
+  const contacts = planEmergencyContacts(rows, stateNow.members, await loadStoredContacts(supabase), today);
   const contactErrors = await applyEmergencyContactPlan(contacts, supabase);
   console.log('');
   console.log(describeAppliedEmergencyContacts(contacts));

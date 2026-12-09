@@ -5,6 +5,8 @@ import {
   describeContactSources,
   describeCopyAge,
   findPeople,
+  hasOwnMobile,
+  ownMobile,
   sessionsToday,
   telHref,
   upgradeCopy,
@@ -238,6 +240,40 @@ describe('whoToCall', () => {
     expect(whoToCall([klubfunder(), fromTheForm({ questions_version: QUESTIONS_VERSION - 1 })])).toEqual([
       { name: 'Roisin McCullagh', phone: '07700 900123' },
     ]);
+  });
+});
+
+describe("an adult's own mobile", () => {
+  const own = klubfunder({ source: 'own', contact_name: null, contact_phone: '07700 900321' });
+
+  it('is not somebody to call for them', () => {
+    expect(whoToCall([own])).toEqual([]);
+  });
+
+  it('is not counted as a contact on file', () => {
+    expect(describeContactSources([own])).toBeNull();
+    expect(hasOwnMobile([own])).toBe(true);
+    expect(hasOwnMobile([klubfunder()])).toBe(false);
+  });
+
+  it('is found apart from their contacts', () => {
+    expect(ownMobile([fromTheForm(), own])).toBe('07700 900321');
+    expect(ownMobile([fromTheForm()])).toBeUndefined();
+  });
+
+  it('is in the copy beside their contacts', () => {
+    const copy = assembleCopy({
+      loginId: 'p-1',
+      members: [{ id: 'm-1', first_name: 'Pat', surname: 'Doyle', is_active: true }],
+      contacts: [{ ...own, member_id: 'm-1' }],
+      details: [],
+      sessions: [],
+      attendance: [],
+      guestContacts: [],
+      sessionCoaches: [],
+    });
+
+    expect(copy.people).toEqual([{ memberId: 'm-1', firstName: 'Pat', surname: 'Doyle', contacts: [], ownMobile: '07700 900321' }]);
   });
 });
 

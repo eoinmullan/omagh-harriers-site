@@ -1075,6 +1075,19 @@ export type Database = {
         }
         Returns: undefined
       }
+      save_safeguarding_form_and_followers: {
+        Args: {
+          p_answers: Json
+          p_contacts: Json
+          p_details: Json
+          p_followers: Json
+          p_member_id: string
+          p_questions_version: number
+          p_season: number
+          p_submitted_by: string
+        }
+        Returns: undefined
+      }
       season_still_counts: { Args: { p_season: number }; Returns: boolean }
       sign_in_guest: {
         Args: {

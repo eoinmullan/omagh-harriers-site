@@ -1,6 +1,6 @@
 ---
 import QuestionField from './Question.astro';
-import { fullLabel, isAskedEachSeason, revealRules, type Problem } from '../../lib/safeguarding/forms';
+import { fullLabel, groupRevealRule, isAskedEachSeason, revealRules, type Problem } from '../../lib/safeguarding/forms';
 import type { Question, Section } from '../../lib/safeguarding/questions';
 
 // The safeguarding form's sections and questions, as a parent fills them in
@@ -30,7 +30,6 @@ interface Props {
 const { sections, typed, problems = [], renewing = false, warnOnLeave = false } = Astro.props;
 const formId = 'safeguarding-form';
 const questions = sections.flatMap((section) => section.questions);
-const hideFollowUps = revealRules(questions, formId);
 const problemFor = new Map(problems.map((problem) => [problem.key, problem.message]));
 const labelOf = new Map(questions.map((question) => [question.key, fullLabel(question)]));
 // For the script. `<` is escaped so nothing in a label can close the tag.
@@ -50,6 +49,11 @@ function runsOf(sectionQuestions: readonly Question[]): Run[] {
   }
   return runs;
 }
+
+const groups = sections.flatMap((section) => runsOf(section.questions)).filter((run) => run.group);
+const hideFollowUps = [revealRules(questions, formId), ...groups.map((run) => groupRevealRule(run.questions, questions, formId))]
+  .filter(Boolean)
+  .join('\n');
 ---
 
 {hideFollowUps && <style is:inline set:html={hideFollowUps} />}
@@ -97,7 +101,7 @@ function runsOf(sectionQuestions: readonly Question[]): Run[] {
       </div>
       {runsOf(section.questions).map((run) =>
         run.group ? (
-          <fieldset class="space-y-5">
+          <fieldset id={`group-${run.questions[0]!.key}`} class="space-y-5">
             <legend class="text-base font-semibold mb-3">{run.group}</legend>
             {run.questions.map((question) => (
               <QuestionField question={question} typed={typed[question.key]} problem={problemFor.get(question.key)} askedEachYear={renewing && isAskedEachSeason(question)} />

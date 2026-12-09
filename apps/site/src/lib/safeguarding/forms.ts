@@ -213,9 +213,11 @@ export function isAskedEachSeason(question: Question): boolean {
 /** A question with no triggers is always asked; one with triggers once any is met by the answers so far. */
 function isAsked(question: Question, answersSoFar: Answers): boolean {
   if (!question.shownAfter) return true;
-  return question.shownAfter.some((trigger) =>
-    'yesTo' in trigger ? answersSoFar[trigger.yesTo] === true : answersSoFar[trigger.anyAnswerTo] !== undefined,
-  );
+  return question.shownAfter.some((trigger) => {
+    if ('yesTo' in trigger) return answersSoFar[trigger.yesTo] === true;
+    if ('choiceOf' in trigger) return answersSoFar[trigger.choiceOf] === trigger.is;
+    return answersSoFar[trigger.anyAnswerTo] !== undefined;
+  });
 }
 
 /** Free text keeps its line breaks; a one-line answer loses stray spaces. */
@@ -238,6 +240,10 @@ function answerTo(question: Question, typed: string): { value: Answer | undefine
 
   if (question.kind === 'agreement') {
     return typed === 'yes' ? { value: true } : { problem: 'Tick the box to agree.' };
+  }
+
+  if (question.kind === 'pick') {
+    return question.options.some((option) => option.value === typed) ? { value: typed } : { problem: 'Choose one.' };
   }
 
   if (typed === '' && question.optional) return { value: undefined };
@@ -335,6 +341,7 @@ export function answeredSections(sections: readonly Section[], answers: Answers)
 
 function shownAnswer(question: Question, answer: Answer): string {
   if (question.kind === 'agreement') return answer === true ? `Agreed: ${question.statement}` : 'Not agreed';
+  if (question.kind === 'pick') return question.options.find((option) => option.value === answer)?.label ?? String(answer);
   if (typeof answer === 'boolean') return answer ? 'Yes' : 'No';
   return answer;
 }
@@ -379,8 +386,24 @@ export function revealRules(questions: readonly Question[], formId: string): str
     .join('\n');
 }
 
+/**
+ * The CSS that hides a group's heading with its questions, when every
+ * question in it waits for the same triggers. Each group is drawn in an
+ * element with the id `group-<first question's key>`.
+ */
+export function groupRevealRule(group: readonly Question[], allQuestions: readonly Question[], formId: string): string {
+  const [first] = group;
+  if (!first?.shownAfter) return '';
+  const triggers = JSON.stringify(first.shownAfter);
+  if (!group.every((question) => JSON.stringify(question.shownAfter) === triggers)) return '';
+  const byKey = new Map(allQuestions.map((question) => [question.key, question]));
+  const met = first.shownAfter.map((trigger) => triggerMetSelector(trigger, byKey)).join(', ');
+  return `#${formId}:not(:has(${met})) #group-${first.key} { display: none; }`;
+}
+
 function triggerMetSelector(trigger: Trigger, byKey: ReadonlyMap<string, Question>): string {
   if ('yesTo' in trigger) return `input[name="${trigger.yesTo}"][value="yes"]:checked`;
+  if ('choiceOf' in trigger) return `input[name="${trigger.choiceOf}"][value="${trigger.is}"]:checked`;
   const key = trigger.anyAnswerTo;
   const kind = byKey.get(key)?.kind;
   if (kind === 'choice') return `select[name="${key}"] option[value=""]:not(:checked)`;

@@ -663,6 +663,14 @@ one outbox. Migration `0026`.
   export's parent or guardian name and number
   (`lib/sync/emergency-contacts.ts`). A member missing from the export keeps
   theirs; retention is Phase 8's question. Medical details are not imported
+- **Klubfunder asks for a mobile, not an emergency contact** (9 December
+  2026, migration `0050`). An adult who names no parent or guardian has
+  given their own number, which the sync stores as source `own`
+  (`sourceOfKlubfunderNumber`), moving it between the two as that changes.
+  It's never counted or shown as a contact (`isShownContact`), so Home,
+  the No emergency contact filter and a member's admin page say there's
+  none. The app shows it apart, under the contacts, as **Their own mobile**
+  (`ownMobile`). It doesn't replace a contact given at the gate
 - **The form's contacts are shown first**, in the form's order, then
   Klubfunder's unless it repeats a number (`whoToCall` in
   `lib/emergency/copy.ts`): the form is what the account told the club most
@@ -789,6 +797,18 @@ in that file's go-live list.
   adult who needs none. Under 18 is worked out in SQL there and in
   `isJunior`, and the two must agree. A failed answer leaves the night
   without warnings rather than failing it
+- **Brothers and sisters can share parent or guardian details** (9
+  December 2026, `lib/safeguarding/siblings.ts`, migration `0050`). With a
+  sibling's form on the account, the form shows each set of details on file
+  and asks, with nothing chosen, for the same as Páidí's or different
+  details, which reveal the boxes (a `pick` question and a `choiceOf`
+  trigger). A default was turned down for the reason a consent isn't
+  pre-ticked. The chosen details are copied into the form, so contacts are
+  stored per child as before, and `parent_details_shared` says whether it
+  shares. When the details change on a form, the siblings' forms that share
+  them change too (`followers`), in one transaction
+  (`save_safeguarding_form_and_followers`), keeping their season. A form
+  that chose different details stands alone
 - **The form names its emergency contacts** (`EMERGENCY_CONTACTS` in
   `questions.ts`, at most two), which Emergency contacts shows first. See *Emergency
   contacts*

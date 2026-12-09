@@ -17,7 +17,7 @@ import { formStandingOf, needsAForm } from '../../../lib/safeguarding/forms';
 import { seasonsNow } from '../../../lib/safeguarding/seasons-now';
 import { QUESTIONS_VERSION } from '../../../lib/safeguarding/questions';
 import { seasonOnSale } from '../../../lib/membership/seasons';
-import { describeContactSources } from '../../../lib/emergency/copy';
+import { describeContactSources, hasOwnMobile } from '../../../lib/emergency/copy';
 import RecordHeader from '../../../components/admin/RecordHeader.astro';
 import Figure from '../../../components/admin/Figure.astro';
 import Flash from '../../../components/admin/Flash.astro';
@@ -368,6 +368,7 @@ const history = recentAttendance(
       </SummaryRow>
       <SummaryRow label="Emergency contact">
         {describeContactSources(storedContacts ?? []) ?? <span class="text-gray-400">None on file</span>}
+        {hasOwnMobile(storedContacts ?? []) && <span class="text-gray-500"> · their own mobile from Klubfunder</span>}
       </SummaryRow>
       {(needsAForm(member, today) || safeguardingForm) && (
         <SummaryRow label="Safeguarding form">

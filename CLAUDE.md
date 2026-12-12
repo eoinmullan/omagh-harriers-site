@@ -322,17 +322,16 @@ neutrals for everything else.
   kept back from leaving for "the website", but since the club app made Home
   and Admin sections of the same app it only made back do nothing
 - **The header's figures are all about tonight**: Usuals, tonight's guests,
-  signed in, paid. Everyone shows a search glyph rather than the size of the
-  club
-- **Who's coaching is a line under the session's time** (Phase 15,
-  migration `0041`), on every view: a dashed *+ Add coach*, or the name, and
-  *+1* for more (`describeCoaches`). The pill is smaller than its 44px button,
-  so the header grows by less than a row. It opens a sheet (`CoachSheet.tsx`)
-  that behaves as the cash sheet does, listing tonight's coaches, then who
-  has coached this squad in the last eight weeks, then every other coach by
-  surname, since the club has ten at most, with a search to narrow it
-  (`coachesToOffer` in `lib/training/coaches.ts`). The search isn't
-  focused on opening, since the usual tap is a name already there. Each tick
+  signed in, paid, coaches. Everyone shows a search glyph rather than the
+  size of the club. The six are one size, two rows of three
+- **Coaches is a sixth view, ticked in as runners are** (Phase 15,
+  migration `0041`; 12 December 2026). Its figure sits beside Signed in and
+  Paid, "0 coaches", "1 coach", and tapping it lists every coach by surname
+  (`coachList` in `lib/training/coaches.ts`), in one list with no headings
+  or search, since the club has ten at most. A tick doesn't move anybody. A
+  coach's row is 60px, as it has one line to a runner's two. It was a pill under the
+  session's time opening a sheet, then a button opening the sheet; the
+  same paradigm as the runners needs no explaining. Each tick
   queues at once (`coach_add`, `coach_remove`), keyed on the session and the
   coach rather than an id minted on the phone: two phones adding the same
   coach is one fact. A tick and its untick inside the two seconds cancel.

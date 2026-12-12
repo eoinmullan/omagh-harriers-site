@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { isRegistrarSnapshot, newSessionParts, SNAPSHOT_KEPT_MS, staleSnapshots } from './snapshot';
 
-const lastNight = { inGroup: ['m-aoife'], attendedBefore: ['m-cian'], recentCoaches: ['c-mary'] };
+const lastNight = { inGroup: ['m-aoife'], attendedBefore: ['m-cian'] };
 
 describe('newSessionParts', () => {
   it('starts with nobody here, no money taken and no coach', () => {
@@ -17,16 +17,14 @@ describe('newSessionParts', () => {
       cash: [],
       cashElsewhereToday: [],
       coachesTonight: [],
-      recentCoaches: ['c-mary'],
     });
   });
 
-  it("keeps the Usuals and recent coaches only for the same squad", () => {
+  it('keeps the Usuals only for the same squad', () => {
     const parts = newSessionParts(lastNight, false);
 
     expect(parts.inGroup).toEqual([]);
     expect(parts.attendedBefore).toEqual([]);
-    expect(parts.recentCoaches).toEqual([]);
   });
 });
 

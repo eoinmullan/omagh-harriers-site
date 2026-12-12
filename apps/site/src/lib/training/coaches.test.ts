@@ -3,13 +3,12 @@ import {
   coachFrom,
   coachesNamed,
   coachesToChoose,
-  coachesToOffer,
+  coachList,
+  coachesLabel,
   describeCoachChanges,
-  describeCoaches,
   everyCoachOnce,
   listCoaches,
   planCoach,
-  recentCoaches,
   sessionCoachChanges,
   toggleCoachTonight,
   tonightsCoachesFrom,
@@ -39,48 +38,15 @@ describe('coachFrom', () => {
   });
 });
 
-describe('recentCoaches', () => {
-  it('lists each coach once, most recent first', () => {
-    const recent = recentCoaches([
-      { coachId: 'c-mary', startsAt: '2026-11-03T18:45:00Z' },
-      { coachId: 'c-sean', startsAt: '2026-11-17T18:45:00Z' },
-      { coachId: 'c-mary', startsAt: '2026-11-24T18:45:00Z' },
-      { coachId: 'c-pat', startsAt: '2026-11-10T18:45:00Z' },
-    ]);
-
-    expect(recent).toEqual(['c-mary', 'c-sean', 'c-pat']);
+describe('coachList', () => {
+  it('lists every coach by surname', () => {
+    expect(coachList([sean, mary, pat])).toEqual([pat, mary, sean]);
   });
 });
 
-describe('coachesToOffer', () => {
-  it("offers the squad's recent coaches first, then every other coach by surname, leaving out tonight's", () => {
-    const offer = coachesToOffer({ coaches, tonight: new Set(['c-sean']), recent: ['c-sean', 'c-mary'], term: '' });
-
-    expect(offer).toEqual({ tonight: [sean], recent: [mary], others: [pat] });
-  });
-
-  it('offers every coach by surname when the squad has no recent coaches', () => {
-    const offer = coachesToOffer({ coaches, tonight: new Set(), recent: [], term: '' });
-
-    expect(offer).toEqual({ tonight: [], recent: [], others: [pat, mary, sean] });
-  });
-
-  it('searches every coach, keeping tonight’s in view', () => {
-    const offer = coachesToOffer({ coaches, tonight: new Set(['c-mary']), recent: ['c-sean'], term: 'oneill' });
-
-    expect(offer).toEqual({ tonight: [mary], recent: [], others: [sean] });
-  });
-
-  it('lists tonight’s coaches by surname', () => {
-    const offer = coachesToOffer({ coaches, tonight: new Set(['c-mary', 'c-pat']), recent: [], term: '' });
-
-    expect(offer.tonight).toEqual([pat, mary]);
-  });
-
-  it('ignores a recent coach who no longer coaches', () => {
-    const offer = coachesToOffer({ coaches: [mary], tonight: new Set(), recent: ['c-gone', 'c-mary'], term: '' });
-
-    expect(offer.recent).toEqual([mary]);
+describe('coachesLabel', () => {
+  it('reads as a count, as Signed in does', () => {
+    expect([0, 1, 2].map(coachesLabel)).toEqual(['Coaches', 'Coach', 'Coaches']);
   });
 });
 
@@ -94,20 +60,6 @@ describe('coachesToChoose', () => {
     ];
 
     expect(coachesToChoose(rows).map((coach) => coach.id)).toEqual(['c-3', 'c-1']);
-  });
-});
-
-describe('describeCoaches', () => {
-  it('says nothing when nobody is recorded', () => {
-    expect(describeCoaches([])).toBeUndefined();
-  });
-
-  it('names one coach', () => {
-    expect(describeCoaches([mary])).toBe('Mary Kelly');
-  });
-
-  it('names the first by surname and counts the rest', () => {
-    expect(describeCoaches([sean, mary, pat])).toBe('Pat Doyle +2');
   });
 });
 

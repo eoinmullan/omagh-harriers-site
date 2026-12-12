@@ -1,12 +1,9 @@
-import { matchesName, splitName, type SearchableName } from './names';
+import { splitName, type SearchableName } from './names';
 
 // Coaches (migration 0041): members and associates marked as coaching, and
 // who coached each session. The coaches sort among themselves who takes
 // which night, so a session's coaches are recorded on the night, mostly by
 // the registrar, and nothing is set in advance.
-
-/** How far back a coach counts as one of a squad's recent coaches: the Usuals' window. */
-export const RECENT_COACH_DAYS = 8 * 7;
 
 export interface Coach extends SearchableName {
   id: string;
@@ -97,61 +94,19 @@ export function toggleCoachTonight(
 }
 
 /**
- * A squad's recent coaches, most recent first, each once: who the sheet
- * offers before anybody searches.
+ * The Coaches list in the registrar app, ticked as runners are, by surname.
+ * The club has ten at most, so it's one short list: a tick doesn't move
+ * anybody, and nothing needs a heading.
  */
-export function recentCoaches(rows: readonly { coachId: string; startsAt: string }[]): string[] {
-  const latest = new Map<string, string>();
-  for (const row of rows) {
-    const seen = latest.get(row.coachId);
-    if (!seen || row.startsAt > seen) latest.set(row.coachId, row.startsAt);
-  }
-  return [...latest.entries()].sort((a, b) => b[1].localeCompare(a[1])).map(([id]) => id);
+export function coachList(coaches: readonly Coach[]): Coach[] {
+  return [...coaches].sort(bySurname);
 }
 
-export interface CoachesToOffer {
-  /** Ticked for this session, by surname. */
-  tonight: Coach[];
-  /** The squad's recent coaches not ticked, most recent first. Left out while searching. */
-  recent: Coach[];
-  /** Every other coach by surname, or, while searching, every coach the search matches. */
-  others: Coach[];
+/** The Coaches figure's label, as Signed in's is: "0 coaches", "1 coach". */
+export function coachesLabel(count: number): string {
+  return count === 1 ? 'Coach' : 'Coaches';
 }
 
-/**
- * What the coach sheet lists. Tonight's coaches always stay in view, so one
- * can be unticked mid-search. Without a search, the squad's recent coaches
- * come first and every other coach follows: the club has a handful, so the
- * whole list stays short. A search narrows it to the coaches it matches.
- */
-export function coachesToOffer(options: {
-  coaches: readonly Coach[];
-  tonight: ReadonlySet<string>;
-  recent: readonly string[];
-  term: string;
-}): CoachesToOffer {
-  const byId = new Map(options.coaches.map((coach) => [coach.id, coach]));
-  const tonight = [...options.tonight].flatMap((id) => byId.get(id) ?? []).sort(bySurname);
-  const untickedBySurname = options.coaches.filter((coach) => !options.tonight.has(coach.id)).sort(bySurname);
-
-  if (options.term.trim()) {
-    return { tonight, recent: [], others: untickedBySurname.filter((coach) => matchesName(coach, options.term)) };
-  }
-
-  const recent = options.recent.flatMap((id) => (options.tonight.has(id) ? [] : (byId.get(id) ?? [])));
-  const recentIds = new Set(recent.map((coach) => coach.id));
-  return { tonight, recent, others: untickedBySurname.filter((coach) => !recentIds.has(coach.id)) };
-}
-
-/**
- * The header's coach line: the one name, or the first and how many more,
- * since the line has one row's width. Undefined when nobody is recorded.
- */
-export function describeCoaches(coaches: readonly SearchableName[]): string | undefined {
-  const [first, ...rest] = [...coaches].sort(bySurname);
-  if (!first) return undefined;
-  return rest.length === 0 ? fullName(first) : `${fullName(first)} +${rest.length}`;
-}
 
 /** Every name, for a screen reader and for the admin screens. */
 export function listCoaches(coaches: readonly SearchableName[]): string {

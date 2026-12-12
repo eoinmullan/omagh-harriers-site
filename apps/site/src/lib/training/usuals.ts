@@ -93,17 +93,18 @@ export function usualsFor(sources: {
 }
 
 /**
- * The five ways to look at the night, of which exactly one is showing. They
+ * The six ways to look at the night, of which exactly one is showing. They
  * used to be two sets of controls that combined, a list (Usuals, All, Guests)
  * and a filter over it (here, money collected), and a registrar could not say
- * what the combination on screen meant. One choice of five can't be misread.
+ * what the combination on screen meant. One choice of six can't be misread.
+ * Coaches is a list of its own, ticked as runners are.
  */
-export type NightView = 'usuals' | 'everyone' | 'here' | 'paid' | 'guests';
+export type NightView = 'usuals' | 'everyone' | 'here' | 'paid' | 'guests' | 'coaches';
 
 /**
  * The member rows to draw for a view, which is every decision about the list
- * in one place so the screen makes none of them. Guests are a list of their
- * own, so their view draws no member rows.
+ * in one place so the screen makes none of them. Guests and coaches are
+ * lists of their own, so their views draw no member rows.
  *
  * `here` and `paid` answer for the whole night, not the Usuals: somebody
  * found in Everyone and ticked counts in the headcount, so they must be on the
@@ -135,6 +136,7 @@ export function rosterToShow(options: {
     // night added up to £115.
     paid: (member) => paid.has(member.id),
     guests: () => false,
+    coaches: () => false,
   };
 
   return options.members.filter((member) => !member.lapsed && belongs[options.view](member)).sort(bySurname);

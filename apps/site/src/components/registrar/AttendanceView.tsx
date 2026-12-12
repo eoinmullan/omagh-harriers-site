@@ -44,17 +44,15 @@ import {
   COACH_NAMES,
   coachesNamed,
   coachesToChoose,
-  describeCoaches,
+  coachList,
+  coachesLabel,
   everyCoachOnce,
-  listCoaches,
-  recentCoaches,
-  RECENT_COACH_DAYS,
   toggleCoachTonight,
   tonightsCoachesFrom,
   type Coach,
 } from '../../lib/training/coaches';
 import { AddGuestSheet } from './AddGuest';
-import { CoachSheet } from './CoachSheet';
+import { CoachRow } from './CoachRow';
 import { CashSheet } from './CashSheet';
 import { GuestRow } from './GuestRow';
 import { LapsedMemberRow } from './LapsedMemberRow';
@@ -108,7 +106,6 @@ interface Loaded extends NightState {
   /** The session's coaches, by coach id. */
   coachesTonight?: string[];
   /** Who has coached this squad lately, most recent first. */
-  recentCoaches?: string[];
 }
 
 type State =
@@ -248,9 +245,6 @@ export function AttendanceView({
   const [addingGuest, setAddingGuest] = useState(false);
   const closeAddGuest = useHistoryLayer('registrarSheet', addingGuest, () => setAddingGuest(false));
   const [guestProblem, setGuestProblem] = useState<string | null>(null);
-  // The coach sheet shares the same history key: one sheet at a time.
-  const [choosingCoaches, setChoosingCoaches] = useState(false);
-  const closeCoaches = useHistoryLayer('registrarSheet', choosingCoaches, () => setChoosingCoaches(false));
   const [showingSnapshotFrom, setShowingSnapshotFrom] = useState<number | null>(null);
 
   const [problem, setProblem] = useState<string | null>(null);
@@ -307,7 +301,6 @@ export function AttendanceView({
         recentMemberRows,
         coachRows,
         tonightCoachRows,
-        recentCoachRows,
         elsewhereRows,
       ] =
         await within(
@@ -362,16 +355,10 @@ export function AttendanceView({
               (rows) => ({ data: rows, error: null }),
               (error: Error) => ({ data: undefined, error }),
             ),
-            // Coaches (0041): every one, tonight's, and who has coached this
-            // squad in the Usuals' window. A failure leaves the night without
-            // them rather than failing it.
+            // Coaches (0041): every one, and tonight's. A failure leaves the
+            // night without them rather than failing it.
             supabase.from('coaches').select(COACH_NAMES).eq('is_active', true),
             supabase.from('session_coaches').select(`coach_id, coach:coach_id(${COACH_NAMES})`).eq('session_id', session.id),
-            supabase
-              .from('session_coaches')
-              .select('coach_id, session:session_id!inner(starts_at, group_id)')
-              .eq('session.group_id', session.groupId)
-              .gte('session.starts_at', new Date(Date.now() - RECENT_COACH_DAYS * DAY_MS).toISOString()),
             // A failure leaves siblings' rows without the note rather than
             // failing the night.
             cashElsewhereToday(supabase, { id: session.id, startsAt: session.startsAt }),
@@ -461,13 +448,6 @@ export function AttendanceView({
         data: {
           coaches: coachRows.error ? undefined : everyCoachOnce(coachesToChoose(coachRows.data ?? []), tonightsCoaches?.named ?? []),
           coachesTonight: tonightsCoaches?.ids,
-          recentCoaches: recentCoachRows.error
-            ? undefined
-            : recentCoaches(
-                (recentCoachRows.data ?? []).flatMap((row) =>
-                  row.session ? [{ coachId: row.coach_id, startsAt: row.session.starts_at }] : [],
-                ),
-              ),
           cash: cashRowsFrom(cashRows.data ?? []),
           cashElsewhereToday: elsewhereRows.error ? undefined : cashElsewhereFrom(elsewhereRows.data ?? []),
           actorId: actor,
@@ -627,7 +607,7 @@ export function AttendanceView({
       const conditions = {
         online: outbox.online,
         pending: outbox.pending,
-        busy: cashFor !== undefined || addingGuest || choosingCoaches,
+        busy: cashFor !== undefined || addingGuest,
         visible: typeof document === 'undefined' || document.visibilityState === 'visible',
       };
       if (!safeToRefresh(conditions)) return;
@@ -653,7 +633,6 @@ export function AttendanceView({
     outbox.pending,
     cashFor,
     addingGuest,
-    choosingCoaches,
     catchUpOnTheOtherPhone,
     nudges,
   ]);
@@ -1012,17 +991,14 @@ export function AttendanceView({
               </p>
               <SyncStatus status={syncStatus({ pending: outbox.pending, online: outbox.online })} />
             </div>
-            {/* Who's coaching (0041), on every view, out of the runners' way.
-                The button is a full tap target; the pill inside is smaller,
-                so the header grows by less than a row. */}
-            <CoachLine coaches={coachingTonight} onOpen={() => setChoosingCoaches(true)} />
           </div>
         </div>
 
-        {/* One choice of five. The night's two figures are views like the
-            rest: tapping the headcount lists who is signed in, tapping the money
-            lists the runners who paid. Nothing combines, so what is on
-            screen is always exactly what the highlighted button says. */}
+        {/* One choice of six. The night's figures are views like the rest:
+            tapping the headcount lists who is signed in, tapping the money
+            lists the runners who paid, tapping the coaches lists the coaches
+            to tick in. Nothing combines, so what is on screen is always
+            exactly what the highlighted button says. */}
         <div role="radiogroup" aria-label="Show" className="grid grid-cols-6 gap-1 p-2">
           {(
             [
@@ -1050,9 +1026,8 @@ export function AttendanceView({
           <ViewChoice
             label="Signed in"
             figure={String(headcount)}
-            large
             chosen={view === 'here'}
-            className="col-span-3"
+            className="col-span-2"
             onChoose={() => {
               setView('here');
               setTerm('');
@@ -1061,12 +1036,21 @@ export function AttendanceView({
           <ViewChoice
             label="Paid"
             figure={cashLabel(collected)}
-            large
             accent
             chosen={view === 'paid'}
-            className="col-span-3"
+            className="col-span-2"
             onChoose={() => {
               setView('paid');
+              setTerm('');
+            }}
+          />
+          <ViewChoice
+            label={coachesLabel(coachingTonight.length)}
+            figure={String(coachingTonight.length)}
+            chosen={view === 'coaches'}
+            className="col-span-2"
+            onChoose={() => {
+              setView('coaches');
               setTerm('');
             }}
           />
@@ -1124,7 +1108,13 @@ export function AttendanceView({
           </div>
         )}
 
-        {view === 'guests' ? (
+        {view === 'coaches' ? (
+          <CoachesList
+            coaches={data!.coaches ?? []}
+            tonight={new Set(data!.coachesTonight ?? [])}
+            onToggle={toggleCoach}
+          />
+        ) : view === 'guests' ? (
           <div className="pb-6">
             {/* Tonight, then lapsed members, then previous guests (Phase 13). */}
             {guestTab.tonight.length > 0 && (
@@ -1296,16 +1286,6 @@ export function AttendanceView({
           </div>
         )}
 
-        {choosingCoaches && (
-          <CoachSheet
-            coaches={data!.coaches ?? []}
-            tonight={new Set(data!.coachesTonight ?? [])}
-            recent={data!.recentCoaches ?? []}
-            onToggle={toggleCoach}
-            onClose={closeCoaches}
-          />
-        )}
-
         {addingGuest && (
           <AddGuestSheet
             guests={data!.guests}
@@ -1359,31 +1339,33 @@ function removeOne(payments: (number | null)[], pence: number | null): (number |
   return at === -1 ? payments : [...payments.slice(0, at), ...payments.slice(at + 1)];
 }
 
-/** The session's coaches, under its time, opening the coach sheet. */
-function CoachLine({ coaches, onOpen }: { coaches: readonly Coach[]; onOpen: () => void }) {
-  const shown = describeCoaches(coaches);
+/**
+ * Who's coaching the session (0041), ticked in as runners are, by surname.
+ * The club has ten at most, so there's no search and no headings.
+ */
+function CoachesList({
+  coaches,
+  tonight,
+  onToggle,
+}: {
+  coaches: readonly Coach[];
+  tonight: ReadonlySet<string>;
+  onToggle: (coach: Coach) => void;
+}) {
+  if (coaches.length === 0) {
+    return (
+      <div className="py-6">
+        <Note>No coaches on file. An admin marks somebody as a coach on their page on the website.</Note>
+      </div>
+    );
+  }
+
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      aria-label={shown ? `${coaches.length === 1 ? 'Coach' : 'Coaches'}: ${listCoaches(coaches)}. Change` : 'Add a coach'}
-      className="group -my-1.5 flex min-h-11 max-w-full items-center"
-    >
-      <span
-        className={`inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-full border px-3 text-sm group-active:bg-neutral-800 ${
-          shown ? 'border-neutral-700 text-neutral-200' : 'border-dashed border-neutral-600 text-neutral-400'
-        }`}
-      >
-        {shown ? (
-          <>
-            <span className="shrink-0 text-neutral-400">{coaches.length === 1 ? 'Coach' : 'Coaches'}</span>
-            <span className="truncate">{shown}</span>
-          </>
-        ) : (
-          '+ Add coach'
-        )}
-      </span>
-    </button>
+    <ul className="-mx-4 pb-6">
+      {coachList(coaches).map((coach) => (
+        <CoachRow key={coach.id} coach={coach} isCoaching={tonight.has(coach.id)} onToggle={() => onToggle(coach)} />
+      ))}
+    </ul>
   );
 }
 
@@ -1392,7 +1374,6 @@ function ViewChoice({
   label,
   figure,
   chosen,
-  large,
   accent,
   className,
   onChoose,
@@ -1400,7 +1381,6 @@ function ViewChoice({
   label: string;
   figure: ReactNode;
   chosen: boolean;
-  large?: boolean;
   accent?: boolean;
   className: string;
   onChoose: () => void;
@@ -1411,12 +1391,12 @@ function ViewChoice({
       role="radio"
       aria-checked={chosen}
       onClick={onChoose}
-      className={`${className} rounded-lg px-1 ${large ? 'py-2' : 'py-2.5'} ${
+      className={`${className} rounded-lg px-1 py-2 ${
         chosen ? 'bg-neutral-100 text-black' : 'bg-neutral-900 text-neutral-300'
       }`}
     >
       <span
-        className={`block font-bold ${large ? 'text-2xl' : 'text-base'} ${
+        className={`flex h-7 items-center justify-center text-xl font-bold ${
           !chosen && accent ? 'text-amber' : !chosen ? 'text-white' : ''
         }`}
       >
@@ -1441,7 +1421,7 @@ function SearchIcon() {
       strokeWidth="2.5"
       strokeLinecap="round"
       aria-hidden="true"
-      className="mx-auto my-[3px]"
+      className="mx-auto"
     >
       <circle cx="11" cy="11" r="7" />
       <path d="M20 20l-4-4" />

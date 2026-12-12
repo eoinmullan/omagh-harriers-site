@@ -8,8 +8,9 @@ import { appendDigit, describeCashChange, dropDigit, QUICK_AMOUNTS_PENCE } from 
 // The sheet names the runner whose cash cell was tapped, because the money is
 // recorded as handed over with them (migration 0051): "Aoife gave me £10" is
 // what the registrar remembers. It still goes into the account's pot, so the
-// account is named underneath when it isn't the runner's own, and anything a
-// sibling added today is said too, so a second payment is made knowingly.
+// account is named underneath when it isn't the runner's own. One line under
+// the figure says what has been added to the account today, as it stands
+// (sheetCashLine), so a second payment is made knowingly.
 //
 // There is no confirm step beyond the one button. The figure on screen is what
 // will be recorded, and getting it wrong is fixed by opening this again — the
@@ -18,7 +19,7 @@ import { appendDigit, describeCashChange, dropDigit, QUICK_AMOUNTS_PENCE } from 
 export function CashSheet({
   runnerName,
   accountName,
-  siblingNote,
+  addedToday,
   currentPence,
   onSave,
   onClose,
@@ -26,7 +27,8 @@ export function CashSheet({
   runnerName: string;
   /** The account the money goes into, when it isn't named after the runner. */
   accountName?: string;
-  siblingNote?: string;
+  /** What has been added to the account today, from sheetCashLine. */
+  addedToday: string;
   /** What this runner has handed over tonight. */
   currentPence: number;
   onSave: (targetPence: number) => void;
@@ -96,15 +98,12 @@ export function CashSheet({
       <div className="rounded-t-2xl border-t border-neutral-800 bg-black px-5 pt-5 pb-8">
         <h2 className="text-xl font-bold text-white">{runnerName}</h2>
         {accountName && <p className="mt-0.5 text-base text-neutral-400">Account: {accountName}</p>}
-        {siblingNote && <p className="mt-0.5 text-base text-neutral-300">{siblingNote}</p>}
 
         <p className="mt-5 text-center text-5xl font-bold tabular-nums text-white">
           {formatPounds(pence)}
         </p>
         <p className="mt-1 text-center text-sm text-neutral-400">
-          {currentPence > 0
-            ? `Recorded so far tonight: ${cashLabel(currentPence)}`
-            : 'Nothing recorded yet tonight'}
+          {addedToday}
         </p>
 
         {/* The usual amounts are the big buttons: nearly everything handed over

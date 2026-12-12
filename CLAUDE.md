@@ -280,12 +280,22 @@ neutrals for everything else.
 - **A sibling's row says so in words**: "Aoife added £10" on its own line
   under Brian's name, and "Aoife added £10 at Juniors" for another of the
   day's sessions, since siblings often train in different squads on the same
-  night (`siblingCashNote` in `sibling-cash.ts`). Not in Brian's cash cell,
-  which stays his, so it never looks as if he handed it over. Money from
-  another session's phone arrives on the minute poll, since nudges are per
-  session, so a missing note doesn't mean the family hasn't paid. Registrars
-  are told that. The cash sheet names the runner, the account when it isn't
-  named after them, and the note
+  night. A runner who trains twice in a day gets "£5 added at Juniors" for
+  their own money from the other session (`rowCashNote` in `cash-today.ts`).
+  Not in the cash cell, which is the runner's own money at this session, so
+  it never looks as if Brian handed Aoife's over. The row keeps its 76px:
+  with a note, its padding and line height tighten, and a long note is cut
+  off rather than wrapping (tried and turned down, 12 December 2026). Money from another
+  session's phone arrives on the minute poll, since nudges are per session,
+  so a missing note doesn't mean the family hasn't paid. Registrars are told
+  that
+- **The cash sheet says what's been added today in one line**, as it stands
+  (`sheetCashLine`): "Nothing added tonight", "£5 added tonight", "Alice
+  added £5 tonight", "£2 added tonight, Alice added £5". Only what isn't
+  implied is said: the runner whose sheet it is isn't named, and the squad
+  only for another session. No "yet" or "so far", which promise something
+  that may not happen. A note about siblings beside a line about the runner
+  alone ("Nothing recorded yet tonight") read as a contradiction
 - **Paid lists the runners who handed money over**, plus a row per guest and
   lapsed member who paid, so its rows add up to its header
   (`runnersWhoPaid` in `cash.ts`). Listing every sibling once repeated each

@@ -19,7 +19,7 @@ export function RunnerRow({
   household,
   pricePence,
   cashPence,
-  siblingNote,
+  cashNote,
   isHere,
   canTakeCash = true,
   onToggle,
@@ -30,8 +30,11 @@ export function RunnerRow({
   pricePence: number;
   /** What this runner handed over tonight, which their cash cell shows. */
   cashPence: number;
-  /** Money a brother or sister on the account added today (siblingCashNote). */
-  siblingNote?: string;
+  /**
+   * Money a brother or sister on the account added today, or this runner at
+   * another session (rowCashNote).
+   */
+  cashNote?: string;
   isHere: boolean;
   /** False for an account nobody on is a member of, which can't take credit (Phase 13). */
   canTakeCash?: boolean;
@@ -47,8 +50,8 @@ export function RunnerRow({
   const noFormWords = safeguardingWords(member);
   const noFormId = useId();
   const dueId = useId();
-  const siblingNoteId = useId();
-  const describedBy = [household && balanceId, siblingNote && siblingNoteId, noFormWords && noFormId, member.membershipDue && dueId]
+  const cashNoteId = useId();
+  const describedBy = [household && balanceId, cashNote && cashNoteId, noFormWords && noFormId, member.membershipDue && dueId]
     .filter(Boolean)
     .join(' ');
   const name = `${member.firstName} ${member.surname}`;
@@ -81,7 +84,7 @@ export function RunnerRow({
         // min-w-0 or this never shrinks: a flex item defaults to
         // min-width:auto, so a long household name holds the button at its
         // content width and pushes the cash cell out past the row's edge.
-        className="flex min-h-[76px] min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left active:bg-neutral-800"
+        className={`flex min-h-[76px] min-w-0 flex-1 items-center gap-3 px-4 text-left active:bg-neutral-800 ${cashNote ? 'py-2' : 'py-3'}`}
       >
         <span
           aria-hidden="true"
@@ -120,7 +123,7 @@ export function RunnerRow({
             )}
           </span>
           {household && (
-            <span id={balanceId} className={`block truncate text-sm ${tones[tone]}`}>
+            <span id={balanceId} className={`block truncate text-sm ${cashNote ? 'leading-tight' : ''} ${tones[tone]}`}>
               {member.trainsFree ? (
                 <>
                   <span aria-hidden="true" className="text-base font-semibold text-neutral-200">∞</span>
@@ -133,13 +136,13 @@ export function RunnerRow({
               {householdNameToShow(member, household.name) && ` · ${household.name}`}
             </span>
           )}
-          {/* A sibling's money, said in words rather than in this runner's
-              cash cell, so it never looks as if they handed it over. Its own
-              line, wrapping rather than cut off, so no sibling or squad is
-              lost on a phone. */}
-          {siblingNote && (
-            <span id={siblingNoteId} className="block text-sm text-neutral-300">
-              {siblingNote}
+          {/* A sibling's money, or this runner's at another session, said in
+              words rather than in the cash cell, which is this runner's at
+              this session. A line of its own, with the row's padding and line
+              height tightened so the row keeps its 76px. */}
+          {cashNote && (
+            <span id={cashNoteId} className="block truncate text-sm leading-tight text-neutral-300">
+              {cashNote}
             </span>
           )}
         </span>

@@ -1,5 +1,5 @@
 import type { CashRow } from './cash';
-import type { CashElsewhere } from './sibling-cash';
+import type { CashElsewhere } from './cash-today';
 import { entries, read, remove, SNAPSHOTS, write } from './idb';
 
 // What the phone last believed about a session, so it can be opened at a track

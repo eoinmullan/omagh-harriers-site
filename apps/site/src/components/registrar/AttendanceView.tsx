@@ -8,7 +8,7 @@ import {
   runnersWhoPaid,
   type CashRow,
 } from '../../lib/training/cash';
-import { siblingCashNote, type CashElsewhere } from '../../lib/training/sibling-cash';
+import { rowCashNote, sheetCashLine, type CashElsewhere } from '../../lib/training/cash-today';
 import {
   householdNameToShow,
   lapsedMatches,
@@ -958,13 +958,12 @@ export function AttendanceView({
   const paidGuests =
     session.pricePence > 0 ? guestsToShow(data!.guests, '').filter((guest) => data!.guestsHere.has(guest.id)) : [];
   const paidLapsed = data!.members.filter((member) => memberCash.has(member.id)).sort((a, b) => a.surname.localeCompare(b.surname));
-  const siblingNoteFor = (member: RosterMember) =>
-    siblingCashNote({
-      runner: member,
-      runners: data!.members,
-      tonight: data!.cash,
-      elsewhereToday: data!.cashElsewhereToday ?? [],
-    });
+  const cashToday = (member: RosterMember) => ({
+    runner: member,
+    runners: data!.members,
+    tonight: data!.cash,
+    elsewhereToday: data!.cashElsewhereToday ?? [],
+  });
   const runnerRow = (member: RosterMember) => (
     <RunnerRow
       key={member.id}
@@ -972,7 +971,7 @@ export function AttendanceView({
       household={data!.households.get(member.principalId)}
       pricePence={session.pricePence}
       cashPence={cashTonight(data!.cash, member.id)}
-      siblingNote={siblingNoteFor(member)}
+      cashNote={rowCashNote(cashToday(member))}
       isHere={present.has(member.id)}
       canTakeCash={accountsTakingCash.has(member.principalId)}
       onToggle={() => toggle(member)}
@@ -1325,7 +1324,7 @@ export function AttendanceView({
           <CashSheet
             runnerName={`${cashFor.firstName} ${cashFor.surname}`}
             accountName={householdNameToShow(cashFor, data!.households.get(cashFor.principalId)?.name ?? '') || undefined}
-            siblingNote={siblingNoteFor(cashFor)}
+            addedToday={sheetCashLine(cashToday(cashFor))}
             currentPence={cashTonight(data!.cash, cashFor.id)}
             onSave={(target) => void saveCash(cashFor, target)}
             onClose={closeSheet}

@@ -3,29 +3,40 @@ import type { CreditTransactionInsert, CreditTransactionType } from '../supabase
 
 // Money handed over at the track.
 //
-// The row shows one figure per runner: what that household has handed over
-// tonight. Getting from the figure on screen to the one the registrar wants is
-// the ledger's problem, not theirs — they say what it should be and the right
-// row is written to make it so.
+// The row shows what that runner has handed over tonight. Getting from the
+// figure on screen to the one the registrar wants is the ledger's problem, not
+// theirs — they say what it should be and the right row is written to make it
+// so.
 
 export interface CashRow {
   principalId: string;
+  /**
+   * The runner it was handed over with (migration 0051). Null for cash with
+   * no runner, and absent from a snapshot taken before 0051.
+   */
+  memberId?: string | null;
   type: CreditTransactionType;
   amountPence: number;
 }
 
 const MONEY_TYPES: readonly CreditTransactionType[] = ['top_up_cash', 'refund'];
 
+/** Money handed over or back, as opposed to credit moving within an account. */
+export function isMoney(row: Pick<CashRow, 'type'>): boolean {
+  return MONEY_TYPES.includes(row.type);
+}
+
 /**
- * What a household has handed over tonight, net of anything handed back.
+ * What a runner has handed over tonight, net of anything handed back.
  *
- * Cash is a household fact, like the balance it feeds. £10 given for one of
- * three siblings reads the same on all three rows, because it is the same £10
- * going into the same pot.
+ * The money goes into the account's pot, but it's shown on the row of the
+ * runner it came with, because that's what the registrar remembers: "Aoife
+ * gave me £10", not "the Kellys did". A brother or sister's row says so
+ * instead (`siblingCashNote`), without looking as if they handed it over.
  */
-export function cashTonight(rows: CashRow[], principalId: string): number {
+export function cashTonight(rows: readonly CashRow[], memberId: string): number {
   return rows
-    .filter((row) => row.principalId === principalId && MONEY_TYPES.includes(row.type))
+    .filter((row) => row.memberId === memberId && isMoney(row))
     .reduce((total, row) => total + row.amountPence, 0);
 }
 
@@ -37,9 +48,9 @@ export function cashTonight(rows: CashRow[], principalId: string): number {
  * handed over sits on their attendance row. `session-cash.ts` computes the same
  * figure for the admin screen and must keep agreeing with this one.
  */
-export function moneyCollected(rows: CashRow[], guestPaymentsPence: (number | null)[] = []): number {
+export function moneyCollected(rows: readonly CashRow[], guestPaymentsPence: (number | null)[] = []): number {
   const fromMembers = rows
-    .filter((row) => MONEY_TYPES.includes(row.type))
+    .filter(isMoney)
     .reduce((total, row) => total + row.amountPence, 0);
 
   const fromGuests = guestPaymentsPence.reduce<number>(
@@ -50,12 +61,10 @@ export function moneyCollected(rows: CashRow[], guestPaymentsPence: (number | nu
   return fromMembers + fromGuests;
 }
 
-export function householdsWhoPaid(rows: CashRow[]): Set<string> {
-  const paid = new Set<string>();
-  for (const row of rows) {
-    if (MONEY_TYPES.includes(row.type)) paid.add(row.principalId);
-  }
-  return new Set([...paid].filter((principalId) => cashTonight(rows, principalId) !== 0));
+/** The runners with money against them tonight, which is who Paid lists. */
+export function runnersWhoPaid(rows: readonly CashRow[]): Set<string> {
+  const runners = new Set(rows.flatMap((row) => (row.memberId && isMoney(row) ? [row.memberId] : [])));
+  return new Set([...runners].filter((memberId) => cashTonight(rows, memberId) !== 0));
 }
 
 /**
@@ -67,14 +76,15 @@ export function householdsWhoPaid(rows: CashRow[]): Set<string> {
  * already constrained negative and already means money going back out, so the
  * night's total nets itself without anything having to know about this.
  *
- * `member_id` is left null on purpose. The money belongs to the household;
- * `created_by` and `session_id` say who took it and where. Only `session`
- * debits name a member.
+ * `member_id` names the runner it was handed over with, which a CHECK
+ * requires of cash at a session (migration 0051). The money is still the
+ * account's: `principal_id` is the pot it goes into.
  */
 export function planCashChange(request: {
   currentPence: number;
   targetPence: number;
   principalId: string;
+  memberId: string;
   sessionId: string;
   recordedBy: string;
   /** Minted once per action and reused on retry, so a resend writes nothing. */
@@ -89,7 +99,7 @@ export function planCashChange(request: {
 
   return {
     principal_id: request.principalId,
-    member_id: null,
+    member_id: request.memberId,
     amount_pence: difference,
     type: takingMoney ? 'top_up_cash' : 'refund',
     idempotency_key: `${takingMoney ? 'cash' : 'refund'}:${request.principalId}:${request.clientId}`,
@@ -124,7 +134,7 @@ export function dropDigit(pence: number): number {
 /**
  * What the cash sheet's save button says.
  *
- * The sheet edits the total a household has handed over tonight, so the
+ * The sheet edits the total a runner has handed over tonight, so the
  * button describes the change to that total. It used to describe the
  * difference as something done at the gate, "Take £5" or "Give back £5", which
  * is wrong whenever the change is a correction: a £5 typed as the £10 that was

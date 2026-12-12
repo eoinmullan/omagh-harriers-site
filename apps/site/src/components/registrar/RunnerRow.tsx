@@ -19,6 +19,7 @@ export function RunnerRow({
   household,
   pricePence,
   cashPence,
+  siblingNote,
   isHere,
   canTakeCash = true,
   onToggle,
@@ -27,7 +28,10 @@ export function RunnerRow({
   member: RosterMember;
   household: Household | undefined;
   pricePence: number;
+  /** What this runner handed over tonight, which their cash cell shows. */
   cashPence: number;
+  /** Money a brother or sister on the account added today (siblingCashNote). */
+  siblingNote?: string;
   isHere: boolean;
   /** False for an account nobody on is a member of, which can't take credit (Phase 13). */
   canTakeCash?: boolean;
@@ -43,7 +47,11 @@ export function RunnerRow({
   const noFormWords = safeguardingWords(member);
   const noFormId = useId();
   const dueId = useId();
-  const describedBy = [household && balanceId, noFormWords && noFormId, member.membershipDue && dueId].filter(Boolean).join(' ');
+  const siblingNoteId = useId();
+  const describedBy = [household && balanceId, siblingNote && siblingNoteId, noFormWords && noFormId, member.membershipDue && dueId]
+    .filter(Boolean)
+    .join(' ');
+  const name = `${member.firstName} ${member.surname}`;
 
   // Colour carries the warning, not the wording. A line whose words change with
   // the number is a line the registrar has to read rather than glance at.
@@ -63,7 +71,7 @@ export function RunnerRow({
         type="button"
         role="checkbox"
         aria-checked={isHere}
-        aria-label={`${member.firstName} ${member.surname}`}
+        aria-label={name}
         // The label is the name alone, and a label replaces the button's
         // contents. So the balance line and the safeguarding icon describe it,
         // or a screen reader would never hear the balance, the account or
@@ -125,6 +133,15 @@ export function RunnerRow({
               {householdNameToShow(member, household.name) && ` · ${household.name}`}
             </span>
           )}
+          {/* A sibling's money, said in words rather than in this runner's
+              cash cell, so it never looks as if they handed it over. Its own
+              line, wrapping rather than cut off, so no sibling or squad is
+              lost on a phone. */}
+          {siblingNote && (
+            <span id={siblingNoteId} className="block text-sm text-neutral-300">
+              {siblingNote}
+            </span>
+          )}
         </span>
       </button>
 
@@ -135,9 +152,7 @@ export function RunnerRow({
           type="button"
           onClick={onCash}
           aria-label={
-            cashPence > 0
-              ? `Cash from ${household?.name ?? 'this account'}: ${cashLabel(cashPence)}`
-              : `Take cash from ${household?.name ?? 'this account'}`
+            cashPence > 0 ? `Cash from ${name}: ${cashLabel(cashPence)}` : `Take cash from ${name}`
           }
           className={`flex w-[72px] shrink-0 flex-col items-center justify-center border-l border-neutral-800 leading-none active:bg-neutral-800 ${
             cashPence > 0 ? 'bg-amber/10' : ''

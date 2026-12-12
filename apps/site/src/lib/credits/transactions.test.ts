@@ -177,6 +177,24 @@ describe('a line tied to a session names the night', () => {
     expect(description).toBe('£10.00 added — paid by cash at training on Tue 17 Nov, recorded by Eoin Mullan');
   });
 
+  it('says which runner cash at training was handed over with', () => {
+    const description = describeEntry(
+      entry({ type: 'top_up_cash', amountPence: 1000, memberName: 'Aoife Kelly', recordedBy: 'Eoin Mullan', sessionStartsAt: tuesday }),
+    );
+
+    expect(description).toBe(
+      '£10.00 added — paid by cash at training with Aoife Kelly on Tue 17 Nov, recorded by Eoin Mullan',
+    );
+  });
+
+  it('says which runner cash was handed back to', () => {
+    const description = describeEntry(
+      entry({ type: 'refund', amountPence: -500, notes: 'Cash handed back at training', memberName: 'Aoife Kelly', sessionStartsAt: tuesday }),
+    );
+
+    expect(description).toBe('£5.00 deducted — Cash handed back at training to Aoife Kelly on Tue 17 Nov');
+  });
+
   it('dates the correction of a sign-in', () => {
     const description = describeEntry(
       entry({
@@ -215,6 +233,24 @@ describe('summariseEntry', () => {
     expect(
       summariseEntry({ type: 'top_up_cash', amountPence: 1000, recordedBy: 'Eoin Mullan', sessionStartsAt: '2026-11-17T19:00:00Z' }),
     ).toEqual({ title: 'Cash paid at training', detail: 'recorded by Eoin Mullan' });
+  });
+
+  it('says which runner cash at training came with, before who took it', () => {
+    expect(
+      summariseEntry({
+        type: 'top_up_cash',
+        amountPence: 1000,
+        memberName: 'Aoife Kelly',
+        recordedBy: 'Eoin Mullan',
+        sessionStartsAt: '2026-11-17T19:00:00Z',
+      }),
+    ).toEqual({ title: 'Cash paid at training', detail: 'with Aoife Kelly · recorded by Eoin Mullan' });
+  });
+
+  it('says which runner cash was handed back to', () => {
+    expect(
+      summariseEntry({ type: 'refund', amountPence: -500, notes: 'Cash handed back at training', memberName: 'Aoife Kelly' }),
+    ).toEqual({ title: 'Cash handed back at training', detail: 'to Aoife Kelly' });
   });
 
   it('calls cash an admin recorded away from training a cash payment', () => {

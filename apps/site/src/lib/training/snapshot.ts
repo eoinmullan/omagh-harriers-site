@@ -1,4 +1,5 @@
 import type { CashRow } from './cash';
+import type { CashElsewhere } from './sibling-cash';
 import { entries, read, remove, SNAPSHOTS, write } from './idb';
 
 // What the phone last believed about a session, so it can be opened at a track
@@ -90,6 +91,8 @@ export interface SessionParts {
   guestPayments: (number | null)[];
   memberCash: Map<string, number>;
   cash: CashRow[];
+  /** Cash taken at the day's other sessions, for a sibling's row (0051). */
+  cashElsewhereToday: CashElsewhere[];
   /** The session's coaches (0041). */
   coachesTonight: string[];
   /** Who has coached this squad lately, which the coach sheet offers first. */
@@ -115,6 +118,7 @@ export function newSessionParts(
     guestPayments: [],
     memberCash: new Map(),
     cash: [],
+    cashElsewhereToday: [],
     coachesTonight: [],
     recentCoaches: sameSquad ? (last.recentCoaches ?? []) : [],
   };

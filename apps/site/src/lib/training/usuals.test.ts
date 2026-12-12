@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { balanceTone, bySurname, lapsedMatches, paysInCash, priceFor, rosterToShow, toneWords, usualsFor, type RosterMember,
   householdNameToShow,
-  householdsThatPaid,
   safeguardingWords,
 } from './usuals';
 
@@ -109,15 +108,15 @@ describe('rosterToShow', () => {
     expect(shown.map((m) => m.id)).toEqual(['jack', 'kane']);
   });
 
-  it('shows everybody in a household that paid tonight', () => {
+  it('shows only the runners who handed money over, not their brothers and sisters', () => {
     const shown = rosterToShow({
       members: everyone,
       usuals,
       view: 'paid',
-      paidHouseholds: new Set(['household-1']),
+      paid: new Set(['sophie', 'kane']),
     });
 
-    expect(shown.map((m) => m.id)).toEqual(['jack', 'sophie']);
+    expect(shown.map((m) => m.id)).toEqual(['sophie', 'kane']);
   });
 
   it('draws no member rows on the guests view', () => {
@@ -182,55 +181,6 @@ describe('safeguardingWords', () => {
   it('says nothing for anybody else, or a snapshot from before the warning existed', () => {
     expect(safeguardingWords(member({ id: 'aoife', hasNoSafeguardingForm: false }))).toBeUndefined();
     expect(safeguardingWords(jack)).toBeUndefined();
-  });
-});
-
-describe('householdsThatPaid', () => {
-  const kellys = [
-    { id: 'noah', firstName: 'Noah', surname: 'Kelly', principalId: 'kelly' },
-    { id: 'nori', firstName: 'Nori', surname: 'Kelly', principalId: 'kelly' },
-    { id: 'tanya', firstName: 'Tanya', surname: 'Kelly', principalId: 'kelly' },
-  ];
-  const conway = { id: 'james', firstName: 'James', surname: 'Conway', principalId: 'conway' };
-  const corrigan = { id: 'aodhan', firstName: 'Aodhan', surname: 'Corrigan', principalId: 'corrigan' };
-  const cash: Record<string, number> = { kelly: 1000, corrigan: 500 };
-  const names: Record<string, string> = { kelly: 'Tanya Kelly', corrigan: 'Una Corrigan', conway: 'Caroline Conway' };
-
-  function paid(present: string[]) {
-    return householdsThatPaid({
-      members: [...kellys, conway, corrigan],
-      present: new Set(present),
-      cashFor: (id) => cash[id] ?? 0,
-      nameOf: (id) => names[id] ?? '',
-    });
-  }
-
-  it('is one row per household that paid, so the rows add up to what was taken', () => {
-    const rows = paid(['noah']);
-
-    expect(rows.map((row) => [row.name, row.cashPence])).toEqual([
-      ['Tanya Kelly', 1000],
-      ['Una Corrigan', 500],
-    ]);
-    expect(rows.reduce((total, row) => total + row.cashPence, 0)).toBe(1500);
-  });
-
-  it('names only the members signed in tonight', () => {
-    const [kelly] = paid(['noah']);
-
-    expect(kelly.here.map((member) => member.firstName)).toEqual(['Noah']);
-  });
-
-  it('keeps a household that paid with nobody from it signed in', () => {
-    const corrigans = paid([]).find((row) => row.principalId === 'corrigan');
-
-    expect(corrigans?.here).toEqual([]);
-  });
-
-  it('leaves out a household whose money was all handed back', () => {
-    cash.conway = 0;
-
-    expect(paid([]).some((row) => row.principalId === 'conway')).toBe(false);
   });
 });
 

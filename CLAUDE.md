@@ -268,15 +268,28 @@ neutrals for everything else.
   checkbox, a 72px cash cell
 - **The cash cell has two lines**: the figure in amber, then a small upper-case
   *added* (member) or *paid* (guest), so it explains itself without a legend
-- **Every sibling's row shows the account's cash as "£10 added"**, on
-  purpose. Cash belongs to the account and records no member, so the app
-  can't say which sibling handed it over. "For both" was tried and read as if
-  it covered a non-running parent. Registrars are told what it means instead
-- **Except on Paid, which lists accounts, not runners**: one row per
-  account that paid, saying who from it is signed in, plus a row per guest
-  who paid. Paid is the view the tin is checked against, so its rows add up to
-  its header; listing every member repeated each account's figure, and a
-  £60 night added up to £115 (`householdsThatPaid` in `usuals.ts`)
+- **Cash shows on the row of the runner who handed it over** (12 December
+  2026, migration `0051`). It still goes into the account's one pot, but the
+  ledger row names the runner whose cash cell was tapped, and a CHECK
+  requires that of cash at a session. A registrar reconciles the tin in their
+  head as "Aoife gave me £10", not "the Kellys did", so the screen matches
+  what happened. It used to show the account's cash on every sibling's row,
+  which read as £20, and before that "For both", which read as if it covered
+  a non-running parent. The 0051 backfill gave existing cash to whoever on
+  the account was signed in to that session
+- **A sibling's row says so in words**: "Aoife added £10" on its own line
+  under Brian's name, and "Aoife added £10 at Juniors" for another of the
+  day's sessions, since siblings often train in different squads on the same
+  night (`siblingCashNote` in `sibling-cash.ts`). Not in Brian's cash cell,
+  which stays his, so it never looks as if he handed it over. Money from
+  another session's phone arrives on the minute poll, since nudges are per
+  session, so a missing note doesn't mean the family hasn't paid. Registrars
+  are told that. The cash sheet names the runner, the account when it isn't
+  named after them, and the note
+- **Paid lists the runners who handed money over**, plus a row per guest and
+  lapsed member who paid, so its rows add up to its header
+  (`runnersWhoPaid` in `cash.ts`). Listing every sibling once repeated each
+  account's figure, and a £60 night added up to £115
 - **The way back is a ‹ at the top left of the header**, always in reach. An
   iPhone home-screen app has no back button, and a Done at the foot of the
   list was under 313 names on Everyone. A Done still ends the page, for a short

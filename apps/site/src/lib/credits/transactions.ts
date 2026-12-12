@@ -37,10 +37,13 @@ function reasonFor(entry: LedgerEntry): string {
     case 'top_up_stripe':
       return 'paid by card via Stripe';
     case 'top_up_cash':
-      // Cash with a session was taken at training; without one, an admin
-      // recorded it away from training.
+      // Cash with a session was taken at training, with the runner it was
+      // handed over with (0051); without one, an admin recorded it away from
+      // training.
       return attributed(
-        entry.sessionStartsAt ? onTheNight('paid by cash at training', entry) : 'paid in cash',
+        entry.sessionStartsAt
+          ? onTheNight(withMember('paid by cash at training', entry.memberName), entry)
+          : 'paid in cash',
         entry.recordedBy,
       );
     case 'session':
@@ -50,7 +53,10 @@ function reasonFor(entry: LedgerEntry): string {
       // deducted — refunded" does not say why, and a keying slip corrected in
       // front of the member deserves a sentence they can check against the
       // evening they remember.
-      return attributed(onTheNight(noteOr(entry.notes, 'refunded'), entry), entry.recordedBy);
+      return attributed(
+        onTheNight(toMember(noteOr(entry.notes, 'refunded'), entry.memberName), entry),
+        entry.recordedBy,
+      );
     case 'manual_adjustment':
       // Only the untick sets a member on an adjustment, and its note names the
       // squad, not the runner. The runner comes from the member row.
@@ -88,6 +94,14 @@ function forMember(reason: string, memberName?: string | null): string {
   return memberName ? `${reason} for ${memberName}` : reason;
 }
 
+function withMember(reason: string, memberName?: string | null): string {
+  return memberName ? `${reason} with ${memberName}` : reason;
+}
+
+function toMember(reason: string, memberName?: string | null): string {
+  return memberName ? `${reason} to ${memberName}` : reason;
+}
+
 function onTheNight(reason: string, entry: LedgerEntry): string {
   return entry.sessionStartsAt ? `${reason} on ${formatClubNight(entry.sessionStartsAt)}` : reason;
 }
@@ -120,11 +134,14 @@ export function summariseEntry(entry: LedgerEntry): EntrySummary {
     case 'top_up_stripe':
       return summary('Card payment', []);
     case 'top_up_cash':
-      return summary(entry.sessionStartsAt ? 'Cash paid at training' : 'Cash payment', [by]);
+      return summary(entry.sessionStartsAt ? 'Cash paid at training' : 'Cash payment', [
+        entry.memberName && `with ${entry.memberName}`,
+        by,
+      ]);
     case 'session':
       return summary(capitalised(sessionName(entry.sessionSquad)), [entry.memberName]);
     case 'refund':
-      return summary(noteOr(entry.notes, 'Refund'), [by]);
+      return summary(noteOr(entry.notes, 'Refund'), [entry.memberName && `to ${entry.memberName}`, by]);
     case 'manual_adjustment':
       return summary(noteOr(entry.notes, 'Adjusted by the club'), [entry.memberName, by]);
     case 'transfer_in':

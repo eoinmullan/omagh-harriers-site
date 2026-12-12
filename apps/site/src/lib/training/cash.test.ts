@@ -4,17 +4,21 @@ import {
   appendDigit,
   cashTonight,
   dropDigit,
-  householdsWhoPaid,
   moneyCollected,
   planCashChange,
+  runnersWhoPaid,
   type CashRow,
 } from './cash';
 
 const ASHBY = 'household-ashby';
 const BURNS = 'household-burns';
+const AOIFE = 'member-aoife';
+const BRIAN = 'member-brian';
+const CARL = 'member-carl';
 
 const change = {
   principalId: ASHBY,
+  memberId: AOIFE,
   sessionId: 'session-1',
   recordedBy: 'registrar-1',
   clientId: 'client-abc',
@@ -22,36 +26,41 @@ const change = {
 
 describe('cashTonight', () => {
   const rows: CashRow[] = [
-    { principalId: ASHBY, type: 'top_up_cash', amountPence: 1000 },
-    { principalId: ASHBY, type: 'refund', amountPence: -200 },
-    { principalId: BURNS, type: 'top_up_cash', amountPence: 500 },
+    { principalId: ASHBY, memberId: AOIFE, type: 'top_up_cash', amountPence: 1000 },
+    { principalId: ASHBY, memberId: AOIFE, type: 'refund', amountPence: -200 },
+    { principalId: ASHBY, memberId: BRIAN, type: 'top_up_cash', amountPence: 300 },
+    { principalId: BURNS, memberId: CARL, type: 'top_up_cash', amountPence: 500 },
   ];
 
   it('nets what was handed over against what was handed back', () => {
-    expect(cashTonight(rows, ASHBY)).toBe(800);
+    expect(cashTonight(rows, AOIFE)).toBe(800);
   });
 
-  it('keeps one household out of another', () => {
-    expect(cashTonight(rows, BURNS)).toBe(500);
+  it('keeps a sibling’s money on the sibling’s row', () => {
+    expect(cashTonight(rows, BRIAN)).toBe(300);
   });
 
-  it('is nothing for a household that handed nothing over', () => {
-    expect(cashTonight(rows, 'household-nobody')).toBe(0);
+  it('keeps one account out of another', () => {
+    expect(cashTonight(rows, CARL)).toBe(500);
+  });
+
+  it('is nothing for a runner who handed nothing over', () => {
+    expect(cashTonight(rows, 'member-nobody')).toBe(0);
   });
 
   it('ignores the session debit, which moves credit rather than money', () => {
-    const withDebit: CashRow[] = [...rows, { principalId: ASHBY, type: 'session', amountPence: -200 }];
+    const withDebit: CashRow[] = [...rows, { principalId: ASHBY, memberId: AOIFE, type: 'session', amountPence: -200 }];
 
-    expect(cashTonight(withDebit, ASHBY)).toBe(800);
+    expect(cashTonight(withDebit, AOIFE)).toBe(800);
   });
 
   it('ignores an adjustment, which is how a mis-tapped charge is given back', () => {
     const withUntick: CashRow[] = [
       ...rows,
-      { principalId: ASHBY, type: 'manual_adjustment', amountPence: 200 },
+      { principalId: ASHBY, memberId: AOIFE, type: 'manual_adjustment', amountPence: 200 },
     ];
 
-    expect(cashTonight(withUntick, ASHBY)).toBe(800);
+    expect(cashTonight(withUntick, AOIFE)).toBe(800);
   });
 });
 
@@ -86,20 +95,26 @@ describe('moneyCollected', () => {
   });
 });
 
-describe('householdsWhoPaid', () => {
-  it('names the households with money against them tonight', () => {
-    const paid = householdsWhoPaid([
-      { principalId: ASHBY, type: 'top_up_cash', amountPence: 1000 },
-      { principalId: BURNS, type: 'session', amountPence: -200 },
+describe('runnersWhoPaid', () => {
+  it('names the runners with money against them tonight', () => {
+    const paid = runnersWhoPaid([
+      { principalId: ASHBY, memberId: AOIFE, type: 'top_up_cash', amountPence: 1000 },
+      { principalId: BURNS, memberId: CARL, type: 'session', amountPence: -200 },
     ]);
 
-    expect([...paid]).toEqual([ASHBY]);
+    expect([...paid]).toEqual([AOIFE]);
   });
 
-  it('drops a household whose money was handed straight back', () => {
-    const paid = householdsWhoPaid([
-      { principalId: ASHBY, type: 'top_up_cash', amountPence: 1000 },
-      { principalId: ASHBY, type: 'refund', amountPence: -1000 },
+  it('leaves out a sibling on the same account who handed nothing over', () => {
+    const paid = runnersWhoPaid([{ principalId: ASHBY, memberId: AOIFE, type: 'top_up_cash', amountPence: 1000 }]);
+
+    expect(paid.has(BRIAN)).toBe(false);
+  });
+
+  it('drops a runner whose money was handed straight back', () => {
+    const paid = runnersWhoPaid([
+      { principalId: ASHBY, memberId: AOIFE, type: 'top_up_cash', amountPence: 1000 },
+      { principalId: ASHBY, memberId: AOIFE, type: 'refund', amountPence: -1000 },
     ]);
 
     expect([...paid]).toEqual([]);
@@ -143,10 +158,10 @@ describe('planCashChange', () => {
     expect(planCashChange({ ...change, currentPence: 0, targetPence: -500 })).toBeUndefined();
   });
 
-  it('leaves member_id null, because the money belongs to the household', () => {
+  it('names the runner it was handed over with, and puts it in their account’s pot', () => {
     const row = planCashChange({ ...change, currentPence: 0, targetPence: 1000 });
 
-    expect(row?.member_id).toBeNull();
+    expect(row?.member_id).toBe(AOIFE);
     expect(row?.principal_id).toBe(ASHBY);
   });
 

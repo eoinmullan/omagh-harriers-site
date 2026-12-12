@@ -118,18 +118,22 @@ export function rosterToShow(options: {
   view: NightView;
   term?: string;
   present?: ReadonlySet<string>;
-  paidHouseholds?: ReadonlySet<string>;
+  /** Runners with money against them tonight, which `runnersWhoPaid` works out. */
+  paid?: ReadonlySet<string>;
 }): RosterMember[] {
   const term = options.term?.trim() ?? '';
   const present = options.present ?? new Set<string>();
-  const paidHouseholds = options.paidHouseholds ?? new Set<string>();
+  const paid = options.paid ?? new Set<string>();
 
   // A lapsed member is under Guests, whichever view is showing.
   const belongs: Record<NightView, (member: RosterMember) => boolean> = {
     usuals: (member) => (term ? matchesName(member, term) : options.usuals.has(member.id)),
     everyone: (member) => !term || matchesName(member, term),
     here: (member) => present.has(member.id),
-    paid: (member) => paidHouseholds.has(member.principalId),
+    // Only the runner who handed the money over, so the rows add up to the
+    // header: listing every sibling repeated the account's figure, and a £60
+    // night added up to £115.
+    paid: (member) => paid.has(member.id),
     guests: () => false,
   };
 
@@ -145,49 +149,6 @@ export function lapsedMatches(members: RosterMember[], term: string): RosterMemb
   const needle = term.trim();
   if (!needle) return [];
   return members.filter((member) => member.lapsed && matchesName(member, needle)).sort(bySurname);
-}
-
-export interface PaidHousehold {
-  principalId: string;
-  name: string;
-  cashPence: number;
-  /** Its members signed in tonight, by surname, which may be nobody. */
-  here: RosterMember[];
-  /** Any one of its members, for opening the household's cash sheet. */
-  anyMember: RosterMember;
-}
-
-/**
- * The Paid view: one row per household that handed money over tonight.
- *
- * It used to list every member of each such household, with the household's
- * figure repeated on every row, so on a night when seven households paid £60
- * the column added up to £115. This view is the one a registrar checks the tin
- * against, so its rows have to add up to its header.
- */
-export function householdsThatPaid(options: {
-  members: RosterMember[];
-  present: ReadonlySet<string>;
-  /** Tonight's cash by household, which `cashTonight` works out. */
-  cashFor: (principalId: string) => number;
-  nameOf: (principalId: string) => string;
-}): PaidHousehold[] {
-  const byHousehold = new Map<string, RosterMember[]>();
-  for (const member of options.members) {
-    byHousehold.set(member.principalId, [...(byHousehold.get(member.principalId) ?? []), member]);
-  }
-
-  return [...byHousehold.entries()]
-    .map(([principalId, members]) => ({ principalId, members, cashPence: options.cashFor(principalId) }))
-    .filter((household) => household.cashPence !== 0)
-    .map(({ principalId, members, cashPence }) => ({
-      principalId,
-      name: options.nameOf(principalId),
-      cashPence,
-      here: members.filter((member) => options.present.has(member.id)).sort(bySurname),
-      anyMember: members[0]!,
-    }))
-    .sort((a, b) => a.name.localeCompare(b.name, 'en-GB'));
 }
 
 /**

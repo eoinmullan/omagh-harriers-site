@@ -60,28 +60,40 @@ describe('describeLostWrite', () => {
     expect(text).toBe("An untick wasn't saved, so that runner is still signed in.");
   });
 
-  it('tells the registrar to write down cash that was taken but not recorded', () => {
+  it('tells the registrar to write down cash that was taken but not recorded, naming who it came from', () => {
     const text = describeLostWrite(
       {
         kind: 'cash',
-        row: { principal_id: 'p1', amount_pence: 1000, type: 'top_up_cash', idempotency_key: 'k' },
+        row: { principal_id: 'p1', member_id: 'm1', amount_pence: 1000, type: 'top_up_cash', idempotency_key: 'k' },
       },
       names,
     );
 
-    expect(text).toBe("£10 from the Kellys wasn't recorded. Note it on paper.");
+    expect(text).toBe("£10 from Jack Kelly wasn't recorded. Note it on paper.");
   });
 
   it('tells the registrar to write down cash handed back but not recorded', () => {
     const text = describeLostWrite(
       {
         kind: 'cash',
-        row: { principal_id: 'p1', amount_pence: -500, type: 'refund', idempotency_key: 'k' },
+        row: { principal_id: 'p1', member_id: 'm1', amount_pence: -500, type: 'refund', idempotency_key: 'k' },
       },
       names,
     );
 
-    expect(text).toBe("£5 handed back to the Kellys wasn't recorded. Note it on paper.");
+    expect(text).toBe("£5 handed back to Jack Kelly wasn't recorded. Note it on paper.");
+  });
+
+  it('names the account for cash queued before cash named a runner', () => {
+    const text = describeLostWrite(
+      {
+        kind: 'cash',
+        row: { principal_id: 'p1', member_id: null, amount_pence: 1000, type: 'top_up_cash', idempotency_key: 'k' },
+      },
+      names,
+    );
+
+    expect(text).toBe("£10 from the Kellys wasn't recorded. Note it on paper.");
   });
 
   it('reminds the registrar a guest may have paid', () => {

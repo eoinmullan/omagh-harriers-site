@@ -15,6 +15,7 @@ describe('newSessionParts', () => {
       guestPayments: [],
       memberCash: new Map(),
       cash: [],
+      cashElsewhereToday: [],
       coachesTonight: [],
       recentCoaches: ['c-mary'],
     });

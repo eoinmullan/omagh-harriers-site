@@ -6,7 +6,7 @@ import type { Write } from './queue';
 // The refusal used to be shown in Postgres's own words: fine for "That
 // session was cancelled.", meaningless for "new row violates row-level
 // security policy". Either way it never said what had been lost. The write
-// itself knows: whose tick, how much cash, from which household. That's the
+// itself knows: whose tick, how much cash, from which runner. That's the
 // fact the registrar can act on, and for money it decides whether anything
 // gets recorded at all, because cash handed over and then lost is only
 // recovered if somebody writes it down now.
@@ -70,10 +70,15 @@ export function describeLostWrite(write: Write, names: Names): string {
 
     case 'cash': {
       const amount = cashLabel(Math.abs(write.row.amount_pence));
-      const household = names.household(write.row.principal_id) ?? 'an account';
+      // The runner it came with, as the registrar will remember it (0051).
+      // A write queued before then names only the account.
+      const who =
+        (write.row.member_id ? names.member(write.row.member_id) : undefined) ??
+        names.household(write.row.principal_id) ??
+        'an account';
       return write.row.type === 'refund'
-        ? `${amount} handed back to ${household} wasn't recorded. ${NOTE_IT}`
-        : `${amount} from ${household} wasn't recorded. ${NOTE_IT}`;
+        ? `${amount} handed back to ${who} wasn't recorded. ${NOTE_IT}`
+        : `${amount} from ${who} wasn't recorded. ${NOTE_IT}`;
     }
   }
 }

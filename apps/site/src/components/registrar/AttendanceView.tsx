@@ -3,13 +3,14 @@ import { cashLabel } from '../../lib/credits/cash-label';
 import { clubDayKey, formatClubDate, formatClubTime } from '../../lib/training/club-time';
 import {
   cashTonight,
-  householdsWhoPaid,
   moneyCollected,
   planCashChange,
+  runnersWhoPaid,
   type CashRow,
 } from '../../lib/training/cash';
+import { siblingCashNote, type CashElsewhere } from '../../lib/training/sibling-cash';
 import {
-  householdsThatPaid,
+  householdNameToShow,
   lapsedMatches,
   paysInCash,
   priceFor,
@@ -38,7 +39,7 @@ import {
   type NightState,
 } from '../../lib/training/night';
 import { guestsFound, guestsTab, guestsToShow, type Guest } from '../../lib/training/guests';
-import type { SelectableSession } from '../../lib/training/tonight';
+import { clubDayWindow, type SelectableSession } from '../../lib/training/tonight';
 import {
   COACH_NAMES,
   coachesNamed,
@@ -58,7 +59,6 @@ import { CashSheet } from './CashSheet';
 import { GuestRow } from './GuestRow';
 import { LapsedMemberRow } from './LapsedMemberRow';
 import { RunnerRow } from './RunnerRow';
-import { PaidHouseholdRow } from './PaidHouseholdRow';
 import { SyncStatus } from './SyncStatus';
 import { useHistoryLayer } from './useHistoryLayer';
 import { BigButton, Note, Problem, Screen } from './ui';
@@ -75,6 +75,12 @@ interface Loaded extends NightState {
   attendedBefore: string[];
   /** Every cash row against this session, which is what each cell reads. */
   cash: CashRow[];
+  /**
+   * Cash taken at the day's other sessions, so a sibling's row can say it
+   * (0051). Optional, like the rest of what came after: a snapshot taken
+   * before has none.
+   */
+  cashElsewhereToday?: CashElsewhere[];
   actorId: string;
   guests: Guest[];
   /** guest id → the attendance row's id, which is what an untick deletes. */
@@ -154,6 +160,62 @@ function whoIsHere(
     }
   }
   return { here, guestsHere, guestPayments, memberCash };
+}
+
+type Supabase = ReturnType<typeof createSupabaseBrowserClient>;
+
+/**
+ * Cash taken at the session's other sessions that day, for the line under a
+ * sibling's name. Brothers and sisters often train in different squads on the
+ * same night, and the family shouldn't be asked twice.
+ */
+function cashElsewhereToday(supabase: Supabase, session: Pick<SelectableSession, 'id' | 'startsAt'>) {
+  const { from, until } = clubDayWindow(new Date(session.startsAt));
+  return supabase
+    .from('credit_transactions')
+    .select('principal_id, member_id, type, amount_pence, session_id, session:session_id!inner(starts_at, group:group_id(name))')
+    .in('type', ['top_up_cash', 'refund'])
+    .neq('session_id', session.id)
+    .gte('session.starts_at', from)
+    .lt('session.starts_at', until)
+    .order('created_at');
+}
+
+function cashElsewhereFrom(
+  rows: readonly {
+    principal_id: string;
+    member_id: string | null;
+    type: CashRow['type'];
+    amount_pence: number;
+    session_id: string | null;
+    session: { group: { name: string } | null } | null;
+  }[],
+): CashElsewhere[] {
+  return rows.flatMap((row) =>
+    row.session_id
+      ? [
+          {
+            principalId: row.principal_id,
+            memberId: row.member_id,
+            type: row.type,
+            amountPence: row.amount_pence,
+            sessionId: row.session_id,
+            squad: row.session?.group?.name ?? 'another session',
+          },
+        ]
+      : [],
+  );
+}
+
+function cashRowsFrom(
+  rows: readonly { principal_id: string; member_id: string | null; type: CashRow['type']; amount_pence: number }[],
+): CashRow[] {
+  return rows.map((row) => ({
+    principalId: row.principal_id,
+    memberId: row.member_id,
+    type: row.type,
+    amountPence: row.amount_pence,
+  }));
 }
 
 function isRenewingInGrace(standing: Standing | undefined): boolean {
@@ -246,6 +308,7 @@ export function AttendanceView({
         coachRows,
         tonightCoachRows,
         recentCoachRows,
+        elsewhereRows,
       ] =
         await within(
           LOAD_DEADLINE_MS,
@@ -271,7 +334,7 @@ export function AttendanceView({
               .eq('group_id', session.groupId),
             supabase
               .from('credit_transactions')
-              .select('principal_id, type, amount_pence')
+              .select('principal_id, member_id, type, amount_pence')
               .eq('session_id', session.id),
             // Not those anonymised a year after they last came (0044): a guest
             // who comes back is added again, with a contact.
@@ -309,6 +372,9 @@ export function AttendanceView({
               .select('coach_id, session:session_id!inner(starts_at, group_id)')
               .eq('session.group_id', session.groupId)
               .gte('session.starts_at', new Date(Date.now() - RECENT_COACH_DAYS * DAY_MS).toISOString()),
+            // A failure leaves siblings' rows without the note rather than
+            // failing the night.
+            cashElsewhereToday(supabase, { id: session.id, startsAt: session.startsAt }),
           ]),
         );
 
@@ -402,11 +468,8 @@ export function AttendanceView({
                   row.session ? [{ coachId: row.coach_id, startsAt: row.session.starts_at }] : [],
                 ),
               ),
-          cash: (cashRows.data ?? []).map((row): CashRow => ({
-            principalId: row.principal_id,
-            type: row.type,
-            amountPence: row.amount_pence,
-          })),
+          cash: cashRowsFrom(cashRows.data ?? []),
+          cashElsewhereToday: elsewhereRows.error ? undefined : cashElsewhereFrom(elsewhereRows.data ?? []),
           actorId: actor,
           guests: (
             (guestRows.data ?? []) as {
@@ -440,7 +503,7 @@ export function AttendanceView({
       // moment this cache exists for.
       await fromThisPhone('No signal, and nothing saved on this phone yet.');
     }
-  }, [session.id, session.groupId, authUserId, fromThisPhone]);
+  }, [session.id, session.groupId, session.startsAt, authUserId, fromThisPhone]);
 
   useEffect(() => {
     void load();
@@ -481,20 +544,23 @@ export function AttendanceView({
     const supabase = createSupabaseBrowserClient();
 
     try {
-      const [attendanceRows, cashRows, balances, tonightCoachRows, coachRows] = await Promise.all([
+      const [attendanceRows, cashRows, balances, tonightCoachRows, coachRows, elsewhereRows] = await Promise.all([
         supabase
           .from('attendance')
           .select('id, member_id, guest_id, amount_paid_pence')
           .eq('session_id', session.id),
         supabase
           .from('credit_transactions')
-          .select('principal_id, type, amount_pence')
+          .select('principal_id, member_id, type, amount_pence')
           .eq('session_id', session.id),
         supabase.from('principal_balances').select('principal_id, balance_pence'),
         supabase.from('session_coaches').select(`coach_id, coach:coach_id(${COACH_NAMES})`).eq('session_id', session.id),
         // Every coach too, so one an admin has just marked can be found. The
         // club has ten at most.
         supabase.from('coaches').select(COACH_NAMES).eq('is_active', true),
+        // Another session's phone doesn't nudge this one, so a sibling's
+        // money from there arrives on the poll, within a minute.
+        cashElsewhereToday(supabase, { id: session.id, startsAt: session.startsAt }),
       ]);
 
       if (attendanceRows.error || cashRows.error || balances.error) return;
@@ -527,11 +593,8 @@ export function AttendanceView({
               tonightsCoaches?.named ?? [],
             ),
             ...(tonightsCoaches && { coachesTonight: tonightsCoaches.ids }),
-            cash: (cashRows.data ?? []).map((row): CashRow => ({
-              principalId: row.principal_id,
-              type: row.type,
-              amountPence: row.amount_pence,
-            })),
+            cash: cashRowsFrom(cashRows.data ?? []),
+            ...(!elsewhereRows.error && { cashElsewhereToday: cashElsewhereFrom(elsewhereRows.data ?? []) }),
           },
         };
       });
@@ -539,7 +602,7 @@ export function AttendanceView({
       // A failed catch-up is not worth saying anything about: the screen is
       // still the registrar's own view, and the next nudge or poll will try again.
     }
-  }, [session.id]);
+  }, [session.id, session.startsAt]);
 
   // The other phone says something changed in this session (nudge.ts). That
   // only marks the screen as owing a catch-up; the effect below decides when,
@@ -631,24 +694,7 @@ export function AttendanceView({
     [data],
   );
 
-  // The Paid view, by household, so its rows add up to the header's figure.
-  const paidByHousehold = useMemo(
-    () =>
-      data
-        ? householdsThatPaid({
-            members: data.members,
-            present,
-            cashFor: (principalId) => cashTonight(data.cash, principalId),
-            nameOf: (principalId) => data.households.get(principalId)?.name ?? 'An account',
-          })
-        : [],
-    [data, present],
-  );
-
-  const paidHouseholds = useMemo(
-    () => (data ? householdsWhoPaid(data.cash) : new Set<string>()),
-    [data],
-  );
+  const paidRunners = useMemo(() => (data ? runnersWhoPaid(data.cash) : new Set<string>()), [data]);
 
   const rows = useMemo(() => {
     if (!data) return [];
@@ -659,9 +705,9 @@ export function AttendanceView({
       view,
       term,
       present,
-      paidHouseholds,
+      paid: paidRunners,
     });
-  }, [data, usuals, view, term, present, paidHouseholds]);
+  }, [data, usuals, view, term, present, paidRunners]);
 
   // One write per tap. The queue that coalesces a mis-tap before it reaches the
   // database belongs with the offline work; until then the RPC's idempotency is
@@ -725,21 +771,18 @@ export function AttendanceView({
     );
   }
 
-  // Cash is a household fact, so the row that is written names the principal and
-  // leaves member_id null. What changes is the difference between the figure on
-  // screen and the one the registrar asked for — a top-up going up, a refund
-  // coming down, never a negative top-up.
-  // Cash is a household fact, so the row names the principal and leaves
-  // member_id null. What is written is the difference between the figure on
-  // screen and the one the registrar asked for — a top-up going up, a refund
-  // coming down, never a negative top-up.
+  // Cash goes into the account's pot and is recorded as handed over with the
+  // runner whose cell was tapped (0051). What is written is the difference
+  // between the figure on screen and the one the registrar asked for — a
+  // top-up going up, a refund coming down, never a negative top-up.
   function saveCash(member: RosterMember, targetPence: number) {
     if (!data) return;
 
     const row = planCashChange({
-      currentPence: cashTonight(data.cash, member.principalId),
+      currentPence: cashTonight(data.cash, member.id),
       targetPence,
       principalId: member.principalId,
+      memberId: member.id,
       sessionId: session.id,
       recordedBy: data.actorId,
       clientId: crypto.randomUUID(),
@@ -770,6 +813,7 @@ export function AttendanceView({
             ...current.data.cash,
             {
               principalId: member.principalId,
+              memberId: member.id,
               type: row.type,
               amountPence: row.amount_pence,
             },
@@ -914,6 +958,27 @@ export function AttendanceView({
   const paidGuests =
     session.pricePence > 0 ? guestsToShow(data!.guests, '').filter((guest) => data!.guestsHere.has(guest.id)) : [];
   const paidLapsed = data!.members.filter((member) => memberCash.has(member.id)).sort((a, b) => a.surname.localeCompare(b.surname));
+  const siblingNoteFor = (member: RosterMember) =>
+    siblingCashNote({
+      runner: member,
+      runners: data!.members,
+      tonight: data!.cash,
+      elsewhereToday: data!.cashElsewhereToday ?? [],
+    });
+  const runnerRow = (member: RosterMember) => (
+    <RunnerRow
+      key={member.id}
+      member={member}
+      household={data!.households.get(member.principalId)}
+      pricePence={session.pricePence}
+      cashPence={cashTonight(data!.cash, member.id)}
+      siblingNote={siblingNoteFor(member)}
+      isHere={present.has(member.id)}
+      canTakeCash={accountsTakingCash.has(member.principalId)}
+      onToggle={() => toggle(member)}
+      onCash={() => setCashFor(member)}
+    />
+  );
   const caveat = moneyCaveat({
     pending: outbox.pending,
     online: outbox.online,
@@ -957,7 +1022,7 @@ export function AttendanceView({
 
         {/* One choice of five. The night's two figures are views like the
             rest: tapping the headcount lists who is signed in, tapping the money
-            lists the households that paid. Nothing combines, so what is on
+            lists the runners who paid. Nothing combines, so what is on
             screen is always exactly what the highlighted button says. */}
         <div role="radiogroup" aria-label="Show" className="grid grid-cols-6 gap-1 p-2">
           {(
@@ -1135,15 +1200,11 @@ export function AttendanceView({
               </BigButton>
             </div>
           </div>
-        ) : view === 'paid' && (paidByHousehold.length > 0 || paidGuests.length > 0 || paidLapsed.length > 0) ? (
+        ) : view === 'paid' && (rows.length > 0 || paidGuests.length > 0 || paidLapsed.length > 0) ? (
           <ul className="-mx-4 pb-6">
-            {paidByHousehold.map((household) => (
-              <PaidHouseholdRow
-                key={household.principalId}
-                household={household}
-                onCash={() => setCashFor(household.anyMember)}
-              />
-            ))}
+            {/* The runners who handed money over, each with what they
+                handed over, so the rows add up to the header. */}
+            {rows.map(runnerRow)}
             {/* A guest's money is on their own sign-in, so each is a row of
                 their own, and the rows still add up to the header. */}
             {paidGuests.map((guest) => (
@@ -1177,19 +1238,7 @@ export function AttendanceView({
           </ul>
         ) : view !== 'paid' && (rows.length > 0 || foundLapsed.length > 0 || foundGuests.length > 0 || guestsHere.length > 0) ? (
           <ul className="-mx-4 pb-6">
-            {rows.map((member) => (
-              <RunnerRow
-                key={member.id}
-                member={member}
-                household={data!.households.get(member.principalId)}
-                pricePence={session.pricePence}
-                cashPence={cashTonight(data!.cash, member.principalId)}
-                isHere={present.has(member.id)}
-                canTakeCash={accountsTakingCash.has(member.principalId)}
-                onToggle={() => toggle(member)}
-                onCash={() => setCashFor(member)}
-              />
-            ))}
+            {rows.map(runnerRow)}
             {/* Lapsed members and guests the search found, tickable here as on Guests. */}
             {foundLapsed.map((member) => (
               <LapsedMemberRow
@@ -1274,11 +1323,10 @@ export function AttendanceView({
 
         {cashFor && (
           <CashSheet
-            householdName={data!.households.get(cashFor.principalId)?.name ?? 'This account'}
-            memberNames={data!.members
-              .filter((candidate) => candidate.principalId === cashFor.principalId)
-              .map((candidate) => `${candidate.firstName} ${candidate.surname}`)}
-            currentPence={cashTonight(data!.cash, cashFor.principalId)}
+            runnerName={`${cashFor.firstName} ${cashFor.surname}`}
+            accountName={householdNameToShow(cashFor, data!.households.get(cashFor.principalId)?.name ?? '') || undefined}
+            siblingNote={siblingNoteFor(cashFor)}
+            currentPence={cashTonight(data!.cash, cashFor.id)}
             onSave={(target) => void saveCash(cashFor, target)}
             onClose={closeSheet}
           />

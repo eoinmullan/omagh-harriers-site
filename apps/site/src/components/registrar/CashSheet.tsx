@@ -5,23 +5,29 @@ import { appendDigit, describeCashChange, dropDigit, QUICK_AMOUNTS_PENCE } from 
 
 // What happens when a cash cell is tapped.
 //
-// The sheet names the household and who is in it, not the row that was tapped:
-// £10 handed over for one of three siblings is one £10 going into one pot, and
-// the registrar needs to see that rather than infer it.
+// The sheet names the runner whose cash cell was tapped, because the money is
+// recorded as handed over with them (migration 0051): "Aoife gave me £10" is
+// what the registrar remembers. It still goes into the account's pot, so the
+// account is named underneath when it isn't the runner's own, and anything a
+// sibling added today is said too, so a second payment is made knowingly.
 //
 // There is no confirm step beyond the one button. The figure on screen is what
 // will be recorded, and getting it wrong is fixed by opening this again — the
 // same principle as the tick.
 
 export function CashSheet({
-  householdName,
-  memberNames,
+  runnerName,
+  accountName,
+  siblingNote,
   currentPence,
   onSave,
   onClose,
 }: {
-  householdName: string;
-  memberNames: string[];
+  runnerName: string;
+  /** The account the money goes into, when it isn't named after the runner. */
+  accountName?: string;
+  siblingNote?: string;
+  /** What this runner has handed over tonight. */
   currentPence: number;
   onSave: (targetPence: number) => void;
   onClose: () => void;
@@ -76,7 +82,7 @@ export function CashSheet({
       ref={dialog}
       role="dialog"
       aria-modal="true"
-      aria-label={`Cash from ${householdName}`}
+      aria-label={`Cash from ${runnerName}`}
       className="fixed inset-0 z-50 flex flex-col justify-end bg-black/70"
     >
       {/* Tapping away closes without writing anything. */}
@@ -88,8 +94,9 @@ export function CashSheet({
       />
 
       <div className="rounded-t-2xl border-t border-neutral-800 bg-black px-5 pt-5 pb-8">
-        <h2 className="text-xl font-bold text-white">{householdName}</h2>
-        <p className="mt-0.5 text-base text-neutral-400">{memberNames.join(' · ')}</p>
+        <h2 className="text-xl font-bold text-white">{runnerName}</h2>
+        {accountName && <p className="mt-0.5 text-base text-neutral-400">Account: {accountName}</p>}
+        {siblingNote && <p className="mt-0.5 text-base text-neutral-300">{siblingNote}</p>}
 
         <p className="mt-5 text-center text-5xl font-bold tabular-nums text-white">
           {formatPounds(pence)}

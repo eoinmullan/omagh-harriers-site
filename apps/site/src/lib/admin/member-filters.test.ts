@@ -16,8 +16,8 @@ const member = {
 };
 
 describe('memberTags', () => {
-  it('says what a plain adult member is, and nothing more', () => {
-    expect(memberTags(member)).toEqual(['member', 'adult']);
+  it('says what a plain paid-up adult member is, and nothing more', () => {
+    expect(memberTags(member)).toEqual(['member', 'adult', 'paid-up']);
   });
 
   it('tags each status worth finding', () => {
@@ -39,8 +39,12 @@ describe('memberTags', () => {
     expect(memberTags({ ...member, standing: { kind: 'lapsed', lastSeason: 2025 } })).toContain('lapsed');
   });
 
+  it('tags a member whose renewal is due as not paid up', () => {
+    expect(memberTags({ ...member, standing: { kind: 'due', season: 2027, graceEndsOn: undefined, inGrace: true } })).not.toContain('paid-up');
+  });
+
   it('tags a coach who trains free with their roles', () => {
-    expect(memberTags({ ...member, coaches: true, trainsFree: true })).toEqual(['member', 'adult', 'coach', 'any-role', 'trains-free']);
+    expect(memberTags({ ...member, coaches: true, trainsFree: true })).toEqual(['member', 'adult', 'coach', 'any-role', 'trains-free', 'paid-up']);
   });
 
   it('tags somebody who has left with that alone', () => {

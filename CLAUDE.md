@@ -1909,7 +1909,7 @@ Every admin tab is a **list page** and a **detail page**, built from
   **Who** (Members, Juniors, Adults, Associates, Guests, Left the club),
   **Role** (Any role, Coach, Registration, Emergency contacts, Admin, which
   includes superusers, Superuser for a superuser, Trains free) and
-  **Status** (Renewal due, Lapsed, No safeguarding form, No emergency
+  **Status** (Paid up, Renewal due, Lapsed, No safeguarding form, No emergency
   contact, In a squad, Trained lately, New this season). Each tile opens a
   sheet on a phone, a menu dropping from the tile wider
   (`components/admin/open-menu.ts`), listing every choice with how many rows

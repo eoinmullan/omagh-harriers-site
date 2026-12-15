@@ -5,8 +5,9 @@ import type { Standing } from '../membership/standing';
 // what Role they've been given, and their Status right now. Each menu is one
 // choice at a time, and the three narrow the list together. A row carries a
 // tag for everything it is, and a menu's choice is one of those tags
-// (list-filter.ts). Status lists only the half of each fact worth finding:
-// who hasn't renewed, not who has.
+// (list-filter.ts). Status lists only the half of each fact worth finding,
+// except membership, where who has paid for the season on sale is asked as
+// often as who hasn't.
 
 export interface MenuOption {
   tag: string;
@@ -62,6 +63,7 @@ export const STATUS: FilterMenu = {
   label: 'Status',
   anyLabel: 'Any',
   options: [
+    { tag: 'paid-up', label: 'Paid up' },
     { tag: 'renewal-due', label: 'Renewal due' },
     { tag: 'lapsed', label: 'Lapsed' },
     { tag: 'no-safeguarding-form', label: 'No safeguarding form', short: 'No form' },
@@ -112,6 +114,7 @@ export function memberTags(member: {
     member.isJunior ? 'junior' : 'adult',
     ...roleTagsOf(member.holds, member.coaches),
     member.trainsFree && 'trains-free',
+    member.standing.kind === 'member' && 'paid-up',
     member.standing.kind === 'due' && 'renewal-due',
     member.standing.kind === 'lapsed' && 'lapsed',
     member.needsAForm && 'no-safeguarding-form',

@@ -27,7 +27,9 @@ const NOTE_IT = 'Note it on paper.';
 export function describeLostWrite(write: Write, names: Names): string {
   switch (write.kind) {
     case 'create_session':
-      return "Tonight's session couldn't be started, so nothing on it was saved. Note the night on paper.";
+      return write.newSquad
+        ? `Tonight's session for the new squad ${write.newSquad.name} couldn't be started, so nothing on it was saved. Note the night on paper.`
+        : "Tonight's session couldn't be started, so nothing on it was saved. Note the night on paper.";
 
     case 'sign_in': {
       const who = names.member(write.memberId);

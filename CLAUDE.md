@@ -435,6 +435,22 @@ session in advance; this does not copy that.
   "Start another Middle Distance" is a smaller link underneath. The schema
   deliberately lets a group train twice in a day, and the person holding the
   phone is the one who can see the track
+- **A registrar can name a new squad there, for its first night**
+  (15 December 2026, migration `0052`). **A new squad…** at the foot of the
+  squad list asks for a name and starts the session, offering a squad the
+  phone already knows by that name instead (`planTrackSquad`, matched with
+  `normaliseForSearch`). The squad's id is minted on the phone too, and the
+  squad and its session are **one write**, `start_session_with_new_squad`
+  (`newSquad` on `create_session`): two phones offline can each name
+  "Sprints", and a second squad insert refused by the unique name would
+  have left its session with nothing to point at, stopping the queue with
+  the night behind it. The function matches on `lower(name)` and uses the
+  squad already there, bringing a retired one back, so it's SECURITY
+  DEFINER: registrars still can't rename or retire a squad. A closer
+  near-miss ("Sprint", "Sprints") is the admin's to tidy, with **Change
+  squad** on the session's page and then retiring the spare. A squad named
+  this way has no special status. Until it lands it stays on the phone's
+  list from the outbox (`squadsIncludingQueued`)
 
 **Guests are a third list, not a third filter.** `lib/training/guests.ts` holds
 the rules; `components/registrar/{GuestRow,AddGuest}.tsx` draw them.
@@ -1621,6 +1637,11 @@ back either a row to write or one sentence to show the admin.
   itself: each sign-in put a debit in the append-only ledger at that figure, and a new
   one here would contradict it. Name and location stay editable. Cancelling is
   `is_cancelled = true`
+- **A session can move to another squad** (**Change squad**, `planSquadChange`),
+  for a squad a registrar named at the track that was really another one. Its
+  attendance and money go with it, and the squads' regulars follow, since
+  `squad_regulars` is a view over the sessions. An untick's ledger note keeps
+  the old squad's name, being append-only
 - **Retiring a group and cancelling a session are both soft.** The sessions and the
   attendance behind them have to keep meaning something years later
 - **Money collected is `top_up_cash` plus `refund` rows carrying the `session_id`,
@@ -1769,8 +1790,9 @@ A registrar is a volunteer with a
 borrowed phone: they read the whole club — every principal, member and ledger
 row, because an account balance beside a name is the sum of that ledger and the
 sign-in app holds no service-role key — and they write only the night's
-sessions, attendance, guests and cash. They cannot edit a member, change a role,
-rename a group or re-price a session.
+sessions, attendance, guests and cash, and name a new squad at the track
+(`0052`). They cannot edit a member, change a role, rename or retire a group,
+or re-price a session.
 
 **A login reads columns, not rows.** RLS decides which rows; column privileges
 decide which columns, for every login alike. Through anything but the service

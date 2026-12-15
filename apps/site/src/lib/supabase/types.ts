@@ -1030,6 +1030,18 @@ export type Database = {
         Args: { p_attendance_id: string };
         Returns: undefined;
       };
+      // Migration 0052. A session for a squad named at the track; returns
+      // the squad id used, which is another phone's if the name was taken.
+      start_session_with_new_squad: {
+        Args: {
+          p_group_id: string;
+          p_group_name: string;
+          p_session_id: string;
+          p_starts_at: string;
+          p_price_pence: number;
+        };
+        Returns: string;
+      };
       // Migration 0040. A guest and their contact in one transaction; a
       // guest under 18 must have one.
       add_guest: {

@@ -15,6 +15,7 @@ import {
   type SessionCreation,
   type SessionGroup,
   byClubDay,
+  planSquadChange,
 } from './sessions';
 
 const ADMIN = 'admin-principal-id';
@@ -376,5 +377,29 @@ describe('byClubDay', () => {
     const [day] = byClubDay([{ id: 'small-hours', startsAt: '2026-07-06T23:30:00Z' }]);
 
     expect(day.day).toBe('2026-07-07');
+  });
+});
+
+describe('planSquadChange', () => {
+  const endurance = { id: 'g-end', name: 'Endurance', isActive: true };
+  const sprints = { id: 'g-spr', name: 'Sprints', isActive: true };
+  const walkers = { id: 'g-walk', name: 'Walkers', isActive: false };
+  const groups = [endurance, sprints, walkers];
+  const plan = (groupId: string) => planSquadChange({ currentGroupId: 'g-end', groupId, groups });
+
+  it('moves the session to the squad chosen', () => {
+    expect(plan('g-spr')).toEqual({ update: { group_id: 'g-spr' }, confirmation: 'Moved to Sprints.' });
+  });
+
+  it('says so when it is already that squad', () => {
+    expect(plan('g-end')).toEqual({ problem: "It's already down as Endurance." });
+  });
+
+  it('refuses a retired squad, which the registrar app would not offer', () => {
+    expect(plan('g-walk')).toEqual({ problem: 'Walkers is retired. Bring it back on Squads first.' });
+  });
+
+  it('asks for a squad when none was chosen', () => {
+    expect(plan('')).toEqual({ problem: 'Choose a squad.' });
   });
 });

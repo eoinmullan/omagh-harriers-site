@@ -16,7 +16,7 @@ import { listenForNudges } from './nudges';
 import { actorKey, loadSnapshot, saveSnapshot, SQUADS_KEY, tonightKey } from '../../lib/training/snapshot';
 import { syncStatus } from '../../lib/training/queue';
 import { SyncStatus } from './SyncStatus';
-import { planTrackSession, type SessionGroup } from '../../lib/training/track-session';
+import { planTrackSession, squadsIncludingQueued, type SessionGroup } from '../../lib/training/track-session';
 import { AttendanceView } from './AttendanceView';
 import { StartSession } from './StartSession';
 import type { Outbox } from './useWriteQueue';
@@ -222,7 +222,7 @@ export function SessionPicker({ authUserId, outbox }: { authUserId: string; outb
     };
   }, [onTheList, refresh]);
 
-  function startSession(group: SessionGroup) {
+  function startSession(group: SessionGroup, isNewSquad = false) {
     const row = planTrackSession({ group, createdBy: actorId, id: crypto.randomUUID() });
 
     // Shown as tonight's straight away. The write goes first in the queue, so
@@ -238,7 +238,7 @@ export function SessionPicker({ authUserId, outbox }: { authUserId: string; outb
       groupName: group.name,
     };
 
-    outbox.add({ kind: 'create_session', row });
+    outbox.add({ kind: 'create_session', row, ...(isNewSquad ? { newSquad: group } : {}) });
     setStartedHere((current) => [...current, session]);
     setChosen(session);
   }
@@ -334,10 +334,11 @@ Nothing is on today. Start a session below and sign runners in.
 
       {(groups !== undefined || !outbox.online) && (
         <StartSession
-          groups={groups ?? []}
+          groups={squadsIncludingQueued(groups ?? [], outbox.queued)}
           groupsUnseen={groups === undefined}
           tonight={tonightIncludingOurs}
-          onStart={startSession}
+          onStart={(group) => startSession(group)}
+          onStartNewSquad={(squad) => startSession(squad, true)}
           onOpenExisting={setChosen}
         />
       )}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { alreadyOnTonight, planTrackSession } from './track-session';
+import { alreadyOnTonight, planTrackSession, planTrackSquad, squadCalled, squadsIncludingQueued } from './track-session';
+import type { Queued } from './queue';
 import type { SelectableSession } from './tonight';
 
 const endurance = { id: 'group-endurance', name: 'Endurance' };
@@ -93,5 +94,88 @@ describe('alreadyOnTonight', () => {
 
   it('has nothing to warn about on a night with no sessions', () => {
     expect(alreadyOnTonight([], 'group-endurance', mondayEvening)).toEqual([]);
+  });
+});
+
+describe('planTrackSquad', () => {
+  const squads = [endurance, { id: 'group-md', name: 'Middle Distance' }];
+  const plan = (name: string) => planTrackSquad({ name, squads, id: 'phone-made-id' });
+
+  it('names a new squad with the id the phone minted', () => {
+    expect(plan('Sprints')).toEqual({ newSquad: { id: 'phone-made-id', name: 'Sprints' } });
+  });
+
+  it('tidies the spaces a thumb leaves behind', () => {
+    expect(plan('  Hill   Runners ')).toEqual({ newSquad: { id: 'phone-made-id', name: 'Hill Runners' } });
+  });
+
+  it('asks for a name rather than starting a squad called nothing', () => {
+    expect(plan('   ')).toEqual({ problem: 'Give the squad a name.' });
+  });
+
+  it('is the squad already on file when the name only differs by case or a hyphen', () => {
+    expect(plan('middle-distance')).toEqual({ existing: squads[1] });
+  });
+});
+
+describe('squadCalled', () => {
+  it('finds nothing for an empty box, so nothing is offered before typing', () => {
+    expect(squadCalled('', [endurance])).toBeUndefined();
+  });
+
+  it('matches without accents or apostrophes', () => {
+    const squad = { id: 'g', name: "Páidí's Juniors" };
+
+    expect(squadCalled('paidis juniors', [squad])).toBe(squad);
+  });
+
+  it('does not match a name that is only the start of one', () => {
+    expect(squadCalled('Endur', [endurance])).toBeUndefined();
+  });
+});
+
+describe('squadsIncludingQueued', () => {
+  const sprints = { id: 'group-sprints', name: 'Sprints' };
+
+  function queued(newSquad?: { id: string; name: string }, id = 'q1'): Queued {
+    return {
+      id,
+      queuedAt: 0,
+      write: {
+        kind: 'create_session',
+        row: { id: `s-${id}`, group_id: newSquad?.id ?? 'group-endurance', starts_at: '', price_pence: 200, created_by: 'r' },
+        newSquad,
+      },
+    };
+  }
+
+  it('keeps a squad named here on the list while it waits in the outbox', () => {
+    const squads = squadsIncludingQueued([endurance], [queued(sprints)]);
+
+    expect(squads).toEqual([endurance, sprints]);
+  });
+
+  it('puts it in alphabetical order with the rest', () => {
+    const squads = squadsIncludingQueued([{ id: 'w', name: 'Walkers' }], [queued(sprints)]);
+
+    expect(squads.map((s) => s.name)).toEqual(['Sprints', 'Walkers']);
+  });
+
+  it('lists it once when two sessions for it are queued', () => {
+    const squads = squadsIncludingQueued([], [queued(sprints, 'q1'), queued(sprints, 'q2')]);
+
+    expect(squads).toEqual([sprints]);
+  });
+
+  it('drops it once the database has a squad by that name, whoever named it', () => {
+    const theirs = { id: 'other-phone', name: 'sprints' };
+
+    expect(squadsIncludingQueued([theirs], [queued(sprints)])).toEqual([theirs]);
+  });
+
+  it('adds nothing for a session started for a squad already on file', () => {
+    const squads = [endurance];
+
+    expect(squadsIncludingQueued(squads, [queued()])).toBe(squads);
   });
 });

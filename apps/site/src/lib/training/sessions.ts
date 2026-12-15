@@ -118,6 +118,28 @@ export function planReinstatement(session: PricedSession): SessionChange {
   return { update: { is_cancelled: false } };
 }
 
+/**
+ * Moving a session to another squad, usually one a registrar named at the
+ * track (migration 0052) that turned out to be a squad already, or misspelt.
+ *
+ * Nothing about the money changes: the charges are the accounts', and the
+ * ledger only names the squad in an untick's note, which stays as it was.
+ * Regulars follow on their own, since `squad_regulars` is a view over the
+ * sessions.
+ */
+export function planSquadChange(request: {
+  currentGroupId: string | undefined;
+  groupId: string;
+  groups: SessionGroup[];
+}): { update: TrainingSessionUpdate; confirmation: string } | { problem: string } {
+  const group = request.groups.find((candidate) => candidate.id === request.groupId);
+  if (!group) return { problem: 'Choose a squad.' };
+  if (group.id === request.currentGroupId) return { problem: `It's already down as ${group.name}.` };
+  if (!group.isActive) return { problem: `${group.name} is retired. Bring it back on Squads first.` };
+
+  return { update: { group_id: group.id }, confirmation: `Moved to ${group.name}.` };
+}
+
 export interface TimedSession {
   startsAt: string;
 }

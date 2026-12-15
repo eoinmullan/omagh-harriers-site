@@ -125,6 +125,21 @@ describe('describeLostWrite', () => {
     );
   });
 
+  it('names the new squad a lost session was for, since nobody else has heard of it', () => {
+    const text = describeLostWrite(
+      {
+        kind: 'create_session',
+        row: { id: 's', group_id: 'g', starts_at: '2026-11-20T19:00:00Z', price_pence: 200, created_by: 'r' },
+        newSquad: { id: 'g', name: 'Sprints' },
+      },
+      names,
+    );
+
+    expect(text).toBe(
+      "Tonight's session for the new squad Sprints couldn't be started, so nothing on it was saved. Note the night on paper.",
+    );
+  });
+
   it('falls back to a plain description when a name is not on this phone', () => {
     const text = describeLostWrite(
       { kind: 'sign_in', memberId: 'unknown', sessionId: 's', attendanceId: 'a' },

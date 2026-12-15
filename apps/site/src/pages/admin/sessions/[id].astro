@@ -25,6 +25,7 @@ import {
   planCancellation,
   planReinstatement,
   planSessionEdit,
+  planSquadChange,
   type SessionChange,
 } from '../../../lib/training/sessions';
 import {
@@ -66,6 +67,11 @@ async function loadSession(sessionId: string) {
     pricePence: row.price_pence,
     isCancelled: row.is_cancelled,
   };
+}
+
+async function loadSquads() {
+  const rows = orThrow(await adminClient.from('groups').select('id, name, is_active').order('name'));
+  return (rows ?? []).map((group) => ({ id: group.id, name: group.name, isActive: group.is_active }));
 }
 
 async function countAttendance(sessionId: string): Promise<number> {
@@ -114,6 +120,22 @@ if (Astro.request.method === 'POST') {
     }
 
     switch (field('action')) {
+      // Usually a squad a registrar named at the track (0052) that was one
+      // already, or misspelt. Regulars follow, squad_regulars being a view.
+      case 'squad': {
+        const change = planSquadChange({
+          currentGroupId: session.group?.id,
+          groupId: field('group_id'),
+          groups: await loadSquads(),
+        });
+        if ('problem' in change) {
+          plan = change;
+        } else {
+          plan = { update: change.update };
+          confirmation = change.confirmation;
+        }
+        break;
+      }
       case 'edit': {
         plan = planSessionEdit({
           session,
@@ -171,10 +193,13 @@ success = takeFlash(Astro.cookies);
 const session = await loadSession(id);
 if (!session) return Astro.redirect('/admin/sessions');
 
-const [sessionCoaches, coachChoices] = await Promise.all([
+const [sessionCoaches, coachChoices, squads] = await Promise.all([
   loadSessionCoaches(adminClient, [id]).then((bySession) => bySession.get(id) ?? []),
   loadCoachChoices(adminClient),
+  loadSquads(),
 ]);
+// Running squads, and this session's own even if it has since been retired.
+const squadOptions = squads.filter((squad) => squad.isActive || squad.id === session.group?.id);
 const coachingIds = new Set(sessionCoaches.map((coach) => coach.id));
 // Whoever coached it stays choosable, even if they've since stopped.
 const coachOptions = [...sessionCoaches, ...coachChoices.filter((coach) => !coachingIds.has(coach.id))];
@@ -328,6 +353,7 @@ const hasStarted = session.starts_at <= new Date().toISOString();
     <SummaryList>
       <SummaryRow label="Squad">
         <span class="font-medium">{session.group?.name}</span>
+        <button slot="action" type="button" data-open-dialog="change-squad" class="btn-link text-sm">Change</button>
       </SummaryRow>
       <SummaryRow label="Starts">{formatClubDateTime(session.starts_at)}</SummaryRow>
       <SummaryRow label="Price">
@@ -513,6 +539,24 @@ const hasStarted = session.starts_at <= new Date().toISOString();
       <p class="text-sm text-gray-600">Nobody is marked as a coach yet. Mark them on their page under Members.</p>
     )}
     <p class="text-xs text-gray-500">The registrar usually records these at the session.</p>
+  </FormDialog>
+
+  <FormDialog id="change-squad" title="Change squad" submitLabel="Move session" error={error} reopen={failedAction === 'squad'}>
+    <input type="hidden" name="action" value="squad" />
+    <div>
+      <label class="field-label" for="change-squad-group">Squad</label>
+      <select id="change-squad-group" name="group_id" required class="field">
+        {squadOptions.map((squad) => (
+          <option value={squad.id} selected={squad.id === session.group?.id}>
+            {squad.isActive ? squad.name : `${squad.name} (retired)`}
+          </option>
+        ))}
+      </select>
+    </div>
+    <p class="text-xs text-gray-500">
+      Its runners and money move with it. If a squad started at the track
+      was really another one, move its sessions there, then retire it on Squads.
+    </p>
   </FormDialog>
 
   <FormDialog id="edit-session" title="Edit session" submitLabel="Save" error={error} reopen={failedAction === 'edit'}>

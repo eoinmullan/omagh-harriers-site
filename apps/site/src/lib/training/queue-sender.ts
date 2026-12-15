@@ -15,6 +15,19 @@ export async function send(
 ): Promise<Failure | undefined> {
   switch (write.kind) {
     case 'create_session': {
+      // A new squad and its first session are one call, so a squad another
+      // phone has just named can't leave this session with nothing to point at.
+      if (write.newSquad) {
+        const response = await supabase.rpc('start_session_with_new_squad', {
+          p_group_id: write.newSquad.id,
+          p_group_name: write.newSquad.name,
+          p_session_id: write.row.id!,
+          p_starts_at: write.row.starts_at,
+          p_price_pence: write.row.price_pence,
+        });
+        return failureFrom(response);
+      }
+
       // Keyed on the id the phone minted, so a retry presents the same session
       // rather than starting a second one.
       const response = await supabase

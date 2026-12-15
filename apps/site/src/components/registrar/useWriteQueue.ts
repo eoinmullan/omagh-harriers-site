@@ -48,6 +48,8 @@ export interface Refusal {
 export interface Outbox {
   add: (write: Write) => void;
   pending: number;
+  /** What's still waiting, for a screen that has to show what it promises. */
+  queued: Queued[];
   online: boolean;
   /**
    * Every write refused since the registrar last dismissed them. A list,
@@ -68,6 +70,7 @@ export interface Outbox {
 
 export function useWriteQueue(): Outbox {
   const [pending, setPending] = useState(0);
+  const [queued, setQueued] = useState<Queued[]>([]);
   const [online, setOnline] = useState(() =>
     typeof navigator === 'undefined' ? true : navigator.onLine,
   );
@@ -81,6 +84,7 @@ export function useWriteQueue(): Outbox {
 
   const persist = useCallback(() => {
     setPending(queue.current.length);
+    setQueued(queue.current);
     void saveQueue(queue.current);
   }, []);
 
@@ -157,6 +161,7 @@ export function useWriteQueue(): Outbox {
       queue.current = [...stored, ...queue.current];
       holdingRestoredWork.current = true;
       setPending(queue.current.length);
+      setQueued(queue.current);
       void flush();
     });
     return () => {
@@ -181,5 +186,5 @@ export function useWriteQueue(): Outbox {
 
   const dismissRefusals = useCallback(() => setRefused([]), []);
 
-  return { add, pending, online, refused, dismissRefusals, caughtUp };
+  return { add, pending, queued, online, refused, dismissRefusals, caughtUp };
 }

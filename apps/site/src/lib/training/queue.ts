@@ -29,6 +29,12 @@ import type { CreditTransactionInsert, TrainingSessionInsert } from '../supabase
 export interface CreateSession {
   kind: 'create_session';
   row: TrainingSessionInsert;
+  /**
+   * A squad named at the track, sent with the session in one call
+   * (`start_session_with_new_squad`, migration 0052). `row.group_id` is its
+   * id, unless another phone named it first, when the server uses theirs.
+   */
+  newSquad?: { id: string; name: string };
 }
 
 export interface SignIn {

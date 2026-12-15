@@ -1106,6 +1106,16 @@ export type Database = {
         }
         Returns: string
       }
+      start_session_with_new_squad: {
+        Args: {
+          p_group_id: string
+          p_group_name: string
+          p_price_pence: number
+          p_session_id: string
+          p_starts_at: string
+        }
+        Returns: string
+      }
       undo_guest_sign_in: {
         Args: { p_attendance_id: string }
         Returns: undefined

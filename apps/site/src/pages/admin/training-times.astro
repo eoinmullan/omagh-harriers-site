@@ -43,6 +43,7 @@ const { currentAndUpcoming, past } = splitAroundToday(
   [...periodPreviews, ...(stalePreview ? [stalePreview] : [])],
   today,
 );
+const showingNow = currentAndUpcoming[0] && currentAndUpcoming[0].start <= today ? currentAndUpcoming[0] : undefined;
 ---
 
 <AdminLayout section="times" title="Training times" wide>
@@ -58,13 +59,21 @@ const { currentAndUpcoming, past } = splitAroundToday(
   </section>
 
   {
-    currentAndUpcoming.map((preview, index) => (
-      <section class="py-8 border-t-4 border-gray-200 bg-white">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-6 flex items-center gap-3">
+    currentAndUpcoming.map((preview) => (
+      <section class:list={['py-8 border-t-4 bg-white', preview === showingNow ? 'border-amber' : 'border-gray-200']}>
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-6 flex flex-wrap items-center gap-3">
           <p class="font-mono text-sm text-amber bg-black inline-block px-3 py-1 rounded">
             {preview.caption}
           </p>
-          {index === 0 && preview.start <= today && <p class="text-sm font-semibold">Showing now</p>}
+          {preview === showingNow && (
+            <p class="inline-flex items-center gap-2 rounded-full bg-amber px-3 py-1 text-sm font-bold uppercase tracking-wide text-black shadow-sm">
+              <span class="relative flex h-2.5 w-2.5" aria-hidden="true">
+                <span class="absolute inline-flex h-full w-full rounded-full bg-black opacity-50 motion-safe:animate-ping" />
+                <span class="relative inline-flex h-2.5 w-2.5 rounded-full bg-black" />
+              </span>
+              Showing now
+            </p>
+          )}
         </div>
         <TrainingTimesSection label={preview.label} active={preview.active} />
       </section>

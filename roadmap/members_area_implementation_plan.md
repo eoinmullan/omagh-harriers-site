@@ -1005,7 +1005,7 @@ with test data at phone sizes, against the live database.
 - [x] Update the terms: guardians' responsibility to keep it current; coaches' and officers' obligations (as decision 8 does for registrars). Drafted 4 Dec 2026, approved 16 Dec 2026, published 17 Dec 2026
 - [x] Card payments (Phase 4, Stripe) in the same revision. Approved 16 Dec 2026: the terms name no amounts, prices, fee or provider, and bonus credit isn't paid back, so rewards and monthly plans need no new revision (decisions 7, 16, 19 and 20)
 - [x] Guests' emergency contacts (Phase 14): taken at the gate for a child, optional for an adult, read only by holders of the Emergency contacts flag, and how long they're kept. Approved 16 Dec 2026
-- [ ] Re-acceptance: existing members accepted the old terms. Does `terms_accepted_at` need a version, so everyone is asked again? Proposed: not yet, since only a few committee members have accepted; clear `terms_accepted_at` at go-live, and add a version before the next revision
+- [x] Re-acceptance: existing members accepted the old terms. Does `terms_accepted_at` need a version, so everyone is asked again? Not yet: `terms_accepted_at` was cleared on all 10 logins that had accepted (17 Dec 2026), so everyone accepts the approved terms. Add a version before the next revision
 - [x] Committee approval, as with `committee/privacy-and-terms.md`, including the Emergency contacts proposal: the flag and who holds it, the whole club on every holder's phone for up to a year, and the append-only log of every opening. Approved unanimously, with the DPIA, on 16 Dec 2026. Every flag given before then was taken away on 17 Dec 2026, so the chair approves each holder afresh
 
 ### Open questions

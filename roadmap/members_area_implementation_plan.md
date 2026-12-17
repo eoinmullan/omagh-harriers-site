@@ -1001,12 +1001,12 @@ with test data at phone sizes, against the live database.
 ### Ts&Cs and privacy notice
 
 - [x] Say **account** where the drafts say household, as the screens have since 28 Nov 2026 (`committee/privacy-and-terms.md`). Drafted 4 Dec 2026
-- [~] Update the privacy notice: what's collected, why, who sees it, how long it's kept, the Article 9 condition. Say that a small group named by the committee can open emergency contacts, and that every opening is recorded. Drafted 4 Dec 2026, for the committee
-- [~] Update the terms: guardians' responsibility to keep it current; coaches' and officers' obligations (as decision 8 does for registrars). Drafted 4 Dec 2026, for the committee
-- [~] Card payments (Phase 4, Stripe) in the same revision. Drafted 4 Dec 2026: the terms name no amounts, prices, fee or provider, and bonus credit isn't paid back, so rewards and monthly plans need no new revision (decisions 7, 16, 19 and 20)
-- [~] Guests' emergency contacts (Phase 14): taken at the gate for a child, optional for an adult, read only by holders of the Emergency contacts flag, and how long they're kept. Drafted 4 Dec 2026
+- [x] Update the privacy notice: what's collected, why, who sees it, how long it's kept, the Article 9 condition. Say that a small group named by the committee can open emergency contacts, and that every opening is recorded. Drafted 4 Dec 2026, approved 16 Dec 2026, published 17 Dec 2026
+- [x] Update the terms: guardians' responsibility to keep it current; coaches' and officers' obligations (as decision 8 does for registrars). Drafted 4 Dec 2026, approved 16 Dec 2026, published 17 Dec 2026
+- [x] Card payments (Phase 4, Stripe) in the same revision. Approved 16 Dec 2026: the terms name no amounts, prices, fee or provider, and bonus credit isn't paid back, so rewards and monthly plans need no new revision (decisions 7, 16, 19 and 20)
+- [x] Guests' emergency contacts (Phase 14): taken at the gate for a child, optional for an adult, read only by holders of the Emergency contacts flag, and how long they're kept. Approved 16 Dec 2026
 - [ ] Re-acceptance: existing members accepted the old terms. Does `terms_accepted_at` need a version, so everyone is asked again? Proposed: not yet, since only a few committee members have accepted; clear `terms_accepted_at` at go-live, and add a version before the next revision
-- [ ] Committee approval, as with `committee/privacy-and-terms.md`, including the Emergency contacts proposal: the flag and who holds it, the whole club on every holder's phone for up to a year, and the append-only log of every opening
+- [x] Committee approval, as with `committee/privacy-and-terms.md`, including the Emergency contacts proposal: the flag and who holds it, the whole club on every holder's phone for up to a year, and the append-only log of every opening. Approved unanimously, with the DPIA, on 16 Dec 2026. Every flag given before then was taken away on 17 Dec 2026, so the chair approves each holder afresh
 
 ### Open questions
 
@@ -1263,7 +1263,7 @@ built: the word made it unnecessary, and the money question broke without it.
 - [x] Every screen that said household: the account pages, a member's **Account** row, Members, sessions, the printed sheet, the money report, Access, the members' area ("On your account"), the terms screen at sign-in, and the registrar app (the cash sheet's title is the name alone)
 - [x] The sentences the rules write, and their tests
 - [x] `CLAUDE.md`, `OPERATIONS.md` and the roadmap say account; the reviews in `reviews/` keep the word they were written with
-- [ ] The privacy notice and terms, in the committee's next revision (see Phase 8's *Ts&Cs and privacy notice*)
+- [x] The privacy notice and terms, in the committee's next revision (see Phase 8's *Ts&Cs and privacy notice*). Approved 16 Dec 2026
 
 ## Phase 13 — Membership by season
 
@@ -1404,7 +1404,7 @@ and when one joins the club, their history follows them.
 - [x] Clear the guests on file before `0040` (SQL in the Supabase console, 1 Dec 2026)
 - [x] Members reads when each guest was last seen from `guests_seen` (`0043`), not every guest sign-in
 - [x] The Klubfunder sync's housekeeping anonymises guests a year after they last came (`0044`, `0045`), removes a contact given at the gate once a form or Klubfunder gives one, deletes lapsed safeguarding forms, and reminds when the training times or the Microsoft secret are about to run out
-- [ ] The privacy notice: guests' contacts, who sees them and how long they're kept (with Phase 8's revision). Retention is built: the Klubfunder sync anonymises a guest a year after they last came, deleting their contact and name (2 December 2026). The notice should say so
+- [x] The privacy notice: guests' contacts, who sees them and how long they're kept (with Phase 8's revision). Approved 16 Dec 2026. Retention is built: the Klubfunder sync anonymises a guest a year after they last came, deleting their contact and name (2 December 2026). The notice should say so
 
 ## Phase 15 — Coaches
 

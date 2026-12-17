@@ -1,15 +1,16 @@
 # Data protection impact assessment: the junior safeguarding form
 
-**Draft for the committee, 30 November 2026, revised 4 December 2026.**
-The committee's copy, without the review references, is the Claude doc
-"DPIA: the junior safeguarding form". Follows the ICO's DPIA template. Not legal advice. Items marked **TBD** need the committee, and the
-sign-off at the end is the committee's.
+**Approved by the committee, unanimously, on 16 December 2026.** Drafted
+30 November 2026, revised 4 December 2026. The committee's copy, without
+the review references, is the Claude doc "DPIA: the junior safeguarding
+form". Follows the ICO's DPIA template. Not legal advice. The decisions
+that settled the items once marked TBD are recorded where each was.
 
 | | |
 |---|---|
 | Controller | Omagh Harriers AC |
 | Contact | info@omaghharriers.com |
-| Data protection officer | None appointed. **TBD:** confirm the club isn't required to have one |
+| Data protection officer | None appointed. The committee confirmed on 16 December 2026 that the club isn't required to have one |
 | Prepared by | The club's website developer, from the Phase 8 reviews (`roadmap/reviews/phase-8-*.md`) |
 | Processing starts | When the committee signs this off and the members' area opens to parents |
 
@@ -115,9 +116,9 @@ these.
   - who sees medical answers
   - the medical consent wording
 - **Safeguarding officers** (the club's two, named on the safeguarding
-  policy page): **TBD**, at the committee meeting. Their view of who should
-  hold Emergency contacts access, and whether they need to read the two
-  access records themselves.
+  policy page): consulted at the committee meeting on 16 December 2026,
+  and in agreement with the measures, including the chair approving who
+  holds Emergency contacts access.
 - **Athletics NI guidance:** checked on 4 December 2026 against Athletics
   NI's template parent consent form (`Welfare-ParentGuardianConsentForm.doc`)
   and the UKA and Athletics NI codes of conduct. The form covers the
@@ -227,34 +228,34 @@ Likelihood and severity are before the measures in section 6.
 
 | Risk | Measures | Effect | Residual risk |
 |---|---|---|---|
-| R1 | Phones need their own lock and encryption (the volunteers' terms ask for this). A lost phone is reported to the committee straight away, and its login's access is removed, which deletes the copy the next time the app opens online. The copy expires after a year unrefreshed. **TBD:** confirm the phone's own encryption is enough for health data, not only contacts (P8-3) | Reduced | Medium → Low |
+| R1 | Phones need their own lock and encryption (the volunteers' terms ask for this). A lost phone is reported to the committee straight away, and its login's access is removed, which deletes the copy the next time the app opens online. The copy expires after a year unrefreshed. The committee agreed on 16 December 2026 that the phone's own encryption is enough for health data, if a lost phone is reported at once (P8-3) | Reduced | Medium → Low |
 | R2 | Sign-in is by email link or code, or Google or Microsoft. Access goes only on a login that's one person's own, never a shared family one. Every opening and view is recorded. Access is removed on one admin's page | Reduced | Low |
-| R3 | Emergency contacts access is a named list, each with a reason, given and removed one person at a time; nobody gets it by role. Every opening and every admin view is recorded. The chair approves each addition and removal, so the list can change between meetings, and administrators make the change once the chair agrees. **TBD:** the committee agrees this, and reviews the list each season | Reduced | Low |
+| R3 | Emergency contacts access is a named list, each with a reason, given and removed one person at a time; nobody gets it by role. Every opening and every admin view is recorded. The chair approves each addition and removal, so the list can change between meetings, and administrators make the change once the chair agrees. Agreed by the committee on 16 December 2026, with the list reviewed each season. Every flag given before then was taken away, so the chair adds each holder afresh | Reduced | Low |
 | R4 | A form is renewed every season. Parents agree to report changes and can edit at any time. Saving the form replaces its contacts and details together, so an old number is never left behind. Old answers are hidden once the questions change. Klubfunder's number is shown as a second number to try | Reduced | Medium |
 | R5 | Works offline from a copy refreshed every minute while open. The registrar app marks each child with no form, and Home asks parents for missing forms. Klubfunder's contact remains as a fallback | Reduced | Medium |
 | R6 | A step in the Klubfunder sync, with a count on the admin page showing forms waiting to be deleted, so a missed step shows itself. The database refuses to delete a current form (D8-2) | Reduced | Low |
 | R7 | Separate consents, none ticked in advance, asked afresh each season, worded as the committee approved | Eliminated in practice | Low |
-| R8 | **TBD (P8-1):** approve and publish the revised privacy notice before go-live (drafted at `/privacy`, 4 December 2026) | Eliminated once done | Low |
+| R8 | The revised privacy notice was approved on 16 December 2026 and published at `/privacy` on 17 December 2026 (P8-1) | Eliminated | Low |
 | R9 | Processors named in the privacy notice, with form data held only by the database in Ireland; row-level security in the database; the service key never leaves the server | Accepted | Low |
 | R10 | Pages with answers aren't kept by the browser (S8-1). The volunteers' terms ask for signing out of shared devices | Reduced | Low |
-| R11 | **TBD (P8-4):** the committee agrees six years, as the revised privacy notice proposes | Reduced once done | Low |
+| R11 | Six years, agreed by the committee on 16 December 2026 (P8-4) | Reduced | Low |
 
 **Residual risks R4 and R5 stay Medium.** They're inherent to relying on
 what parents tell the club and on phones at a track. They're risks of
 *not* holding the information as much as of holding it, and the measures
 are the ones available. The committee should accept them knowingly. If any
 residual risk were High, the club would need to consult the ICO before
-starting. None is, once the TBD items are done.
+starting. None is.
 
 ## 7. Sign-off
 
 | Item | Name and date | Notes |
 |---|---|---|
-| Measures approved by | **TBD** | Integrate the actions into the go-live checklist (`roadmap/safeguarding-form.md`) |
-| Residual risks approved by | **TBD** | R4 and R5 accepted at Medium |
-| Safeguarding officers' view | **TBD** | |
-| Summary of advice | **TBD** | If the committee takes outside advice |
-| Kept under review by | **TBD** | Suggested: every season, when the questions or the access list change, and after any incident involving the data |
+| Measures approved by | The committee, unanimously, 16 December 2026 | Integrate the actions into the go-live checklist (`roadmap/safeguarding-form.md`) |
+| Residual risks approved by | The committee, unanimously, 16 December 2026 | R4 and R5 accepted at Medium |
+| Safeguarding officers' view | In agreement, 16 December 2026 | |
+| Summary of advice | None taken | |
+| Kept under review by | The chair | Suggested: every season, when the questions or the access list change, and after any incident involving the data |
 
 ### Actions before go-live
 

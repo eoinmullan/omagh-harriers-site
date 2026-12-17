@@ -1,4 +1,11 @@
-# Privacy notice and terms: what the committee is approving
+# Privacy notice and terms: what the committee approved
+
+**Approved by the committee, unanimously, on 16 December 2026**, with the
+safeguarding form's DPIA and the timeline as proposed: registrars use the
+app from 7 January 2027, and members are invited to sign in over the weeks
+after that, by the superuser. Published on 17 December 2026, without the
+draft line. Every Emergency contacts flag given before the meeting was taken
+away the same day, so the chair approves each holder afresh (decision 12).
 
 Drafts at `/privacy` and `/terms`, first written on 21 November 2026 against
 the system as built and the round 1 and Phase 6 privacy reviews
@@ -38,7 +45,7 @@ alongside these, since decisions 10 to 13 are what it assesses.
 | 9 | Contact | `info@omaghharriers.com` for every request. | Already the club's address. Whoever reads it needs to know these requests have a deadline. |
 | 10 | Safeguarding forms | The section proposed in Phase 8's privacy review (P8-1): what the form asks, medical and support information only with explicit consent, withdrawn by changing the form or emailing. Replaced each season, deleted once its season's grace period ends if the child isn't re-registered. | Phase 8, P8-1. The old notice said the club holds no medical information. Medical consent wording approved 30 Nov 2026. |
 | 11 | The adults' email addresses on the form | Used for contact about a safeguarding matter, where others in the club, such as the safeguarding officers, may be copied in. | P8-2, settled by the vice chair on 1 Dec 2026. |
-| 12 | Who can open emergency contacts | A small number of coaches and helpers approved by the chair, each with a reason recorded. The chair approves each addition and removal, so the list can change between meetings; administrators make the change once the chair agrees, and remove access at once for a lost phone, telling the chair. The committee reviews the list each season. They see the whole club's contacts, junior members' medical and support information and first-aid answer, and that day's guests' contacts, on their phone, for up to a year without a refresh. Every opening is recorded. **The committee agrees the chair approves**: 3 logins hold the flag today. | P8-3. Given before the committee signed off, and from go-live it's who can read children's medical details. |
+| 12 | Who can open emergency contacts | A small number of coaches and helpers approved by the chair, each with a reason recorded. The chair approves each addition and removal, so the list can change between meetings; administrators make the change once the chair agrees, and remove access at once for a lost phone, telling the chair. The committee reviews the list each season. They see the whole club's contacts, junior members' medical and support information and first-aid answer, and that day's guests' contacts, on their phone, for up to a year without a refresh. Every opening is recorded. **Agreed 16 Dec 2026.** The 4 logins that held the flag before the meeting lost it on 17 Dec 2026, so the chair approves each holder afresh. | P8-3. Given before the committee signed off, and from go-live it's who can read children's medical details. |
 | 13 | Emergency contacts holders' obligations | Folded into decision 8: look at somebody's emergency contacts, medical information or safeguarding form only when needed; pass medical information only to the emergency services or whoever is looking after the child; don't keep it anywhere else; what's opened may be recorded and checked. | Phase 8's terms item: coaches' and officers' obligations, as decision 8 does for registrars. |
 | 14 | Retention, the two logs | Records of who opened emergency contacts and who viewed a safeguarding form: six years. | P8-4. Long enough to answer a complaint or a subject access request. They hold no health data but do say whose details somebody looked at. |
 | 15 | A "no" to photos | Passed privately to whoever takes photos for the club. Not shown in Emergency contacts. | Settled 1 Dec 2026 (administrators tell the PRO). |

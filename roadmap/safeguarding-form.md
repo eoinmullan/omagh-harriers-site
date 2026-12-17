@@ -211,11 +211,13 @@ Each step lands on its own, tested, behind the WIP flag until step 6.
    - [x] Apply migration `0039` (D8-2), then push (30 Nov 2026)
    - [x] Take the WIP flag off the Home banner and link, the admin row, the
      Members tile, the Settings group and the registrar shield (1 Dec 2026)
-   - [ ] Committee: approve the privacy notice's new section (P8-1, draft in
+   - [x] Committee: approve the privacy notice's new section (P8-1, draft in
      `phase-8-privacy.md`), the log retention (P8-4) and who holds the
-     Emergency contacts flag (P8-3); 3 logins hold it today
-   - [ ] The DPIA: drafted 30 Nov 2026 in `roadmap/committee/dpia-safeguarding-form.md`, for the committee to complete and sign off
-   - [ ] Publish the privacy notice change
+     Emergency contacts flag (P8-3). Approved 16 Dec 2026; the four flags
+     given before then were taken away on 17 Dec 2026, for the chair to
+     approve each holder afresh
+   - [x] The DPIA: drafted 30 Nov 2026 in `roadmap/committee/dpia-safeguarding-form.md`, signed off unanimously on 16 Dec 2026, with the safeguarding officers in agreement. The chair keeps it under review
+   - [x] Publish the privacy notice change (17 Dec 2026)
    - [ ] Run `clear-safeguarding-test-data.sql` (D8-3), dry run first. Any
      form the chair or vice chair fills in before then is test data and goes
      with it

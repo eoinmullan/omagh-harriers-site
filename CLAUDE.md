@@ -1278,11 +1278,14 @@ Dashboard steps are under *Card top-ups* in `OPERATIONS.md`.
 - **A recorded top-up nudges the registrar app** (`nudgeTheRegistrarApp`),
   so a parent paying at the gate shows on the phones within a second. There's
   no "pending" state: an account may sit in the red until the parent tops up
-- **Production holds a Stripe sandbox's test keys during the beta** (3
-  December 2026), so the committee can try it with card 4242 4242 4242 4242
-  and no money moves. Home's button is out of WIP for that. Before go-live,
-  Pages gets a live restricted key and a live webhook endpoint's secret.
-  Without `STRIPE_SECRET_KEY` the page says card payments aren't switched on
+- **The key is the switch** (17 December 2026). The club starts cash
+  only, so Pages holds no `STRIPE_SECRET_KEY`, and without one Home shows
+  no Top up by card button (`offersCardTopUp`) and `/members/topup` says
+  card payments aren't switched on. To roll card top-ups out, Pages gets a
+  live restricted key and a live webhook endpoint's secret, and a redeploy.
+  The sandbox's test keys were in production for the committee's beta (3
+  to 17 December 2026), when card 4242 4242 4242 4242 added real credit,
+  so test keys never go back in once members can sign in
 
 ## Training sessions and attendance
 

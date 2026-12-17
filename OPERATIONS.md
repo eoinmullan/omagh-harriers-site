@@ -126,8 +126,12 @@ webhook; the card details never reach it.
 - **Keys.** `STRIPE_SECRET_KEY` (a restricted key with write access to
   Checkout Sessions, not the full secret key, since the account holds
   membership money too) and `STRIPE_WEBHOOK_SECRET`, both as
-  encrypted Production variables in Pages. Without the first the page says card
-  payments aren't switched on. Without the second the webhook answers 500 and
+  encrypted Production variables in Pages. **The first is the switch**:
+  without it Home offers no Top up by card button and the page says card
+  payments aren't switched on. The club runs cash only until it's added
+  (removed 17 December 2026), and a change to either only takes effect on
+  the next deployment. Never put test keys in production once members can
+  sign in: Stripe's test card would add real credit. Without the second the webhook answers 500 and
   Stripe keeps retrying for three days, so setting it late loses nothing
 - **Webhook.** Stripe dashboard → Developers → Webhooks: endpoint
   `https://<site>/api/stripe/webhook`, events `checkout.session.completed` and

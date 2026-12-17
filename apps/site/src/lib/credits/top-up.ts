@@ -13,6 +13,12 @@ export const CHECKOUT_EVENTS_THAT_PAY = ['checkout.session.completed', 'checkout
 
 export type TopUpPlan = { amountPence: number } | { problem: string };
 
+// Card top-ups are switched on by giving Pages a Stripe key, and off by
+// taking it away: with no key, Home offers no button.
+export function offersCardTopUp(account: { canAddCredit: boolean; stripeSecretKey: string | undefined }): boolean {
+  return account.canAddCredit && Boolean(account.stripeSecretKey);
+}
+
 export function planTopUp(request: { amount: string; canAddCredit: boolean }): TopUpPlan {
   if (!request.canAddCredit) {
     return { problem: "Nobody on your account is a member at the moment, so it can't take more credit." };

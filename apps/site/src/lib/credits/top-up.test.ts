@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkoutForm, idempotencyKeyFor, planTopUp, topUpFromCheckout, type CheckoutSession } from './top-up';
+import { checkoutForm, idempotencyKeyFor, offersCardTopUp, planTopUp, topUpFromCheckout, type CheckoutSession } from './top-up';
 
 const paidSession: CheckoutSession = {
   id: 'cs_test_1',
@@ -8,6 +8,32 @@ const paidSession: CheckoutSession = {
   amount_total: 2000,
   metadata: { principal_id: 'account-1', login_id: 'login-1' },
 };
+
+describe('offersCardTopUp', () => {
+  it('offers a top-up to an account that can take credit when Stripe is set up', () => {
+    const offered = offersCardTopUp({ canAddCredit: true, stripeSecretKey: 'rk_live_x' });
+
+    expect(offered).toBe(true);
+  });
+
+  it('offers nothing while Stripe has no key', () => {
+    const offered = offersCardTopUp({ canAddCredit: true, stripeSecretKey: undefined });
+
+    expect(offered).toBe(false);
+  });
+
+  it('offers nothing while the key is empty', () => {
+    const offered = offersCardTopUp({ canAddCredit: true, stripeSecretKey: '' });
+
+    expect(offered).toBe(false);
+  });
+
+  it('offers nothing to an account that cannot take credit', () => {
+    const offered = offersCardTopUp({ canAddCredit: false, stripeSecretKey: 'rk_live_x' });
+
+    expect(offered).toBe(false);
+  });
+});
 
 describe('planTopUp', () => {
   it('accepts an amount on offer', () => {

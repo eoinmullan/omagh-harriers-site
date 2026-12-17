@@ -161,9 +161,9 @@ was parked: the `top_up_stripe` transaction type, its CHECK constraint, and the
 **Built on 29 Nov 2026, tested on the live site in a Stripe sandbox on 3 Dec
 2026.** The page, the success page and the webhook are in place, with the
 rules in `lib/credits/top-up.ts` and the signature check in
-`lib/stripe/signature.ts`. Production holds the sandbox's test keys for the
-beta, and Home's button is out of WIP so the committee can try it with card
-4242 4242 4242 4242. No money moves until the live keys go in.
+`lib/stripe/signature.ts`. Production held the sandbox's test keys for the
+committee's beta, until 17 Dec 2026. The club goes live cash only, so Pages
+holds no key and Home offers no button until the live keys go in.
 
 **Open questions, to settle before building:**
 
@@ -187,7 +187,8 @@ beta, and Home's button is out of WIP so the committee can try it with card
 - [x] Test: £10 top-up via Stripe Checkout → balance updates (on the live site with the sandbox's keys, 3 Dec 2026)
 - [x] Test: replay the same webhook event → no duplicate transaction (resent from the sandbox's dashboard, answered `Already recorded`, 3 Dec 2026)
 - [x] Remove `data-wip` from Home's Top up by card button, so the committee can try it in the beta (3 Dec 2026)
-- [~] Go-live: a live restricted key and a live webhook endpoint in the club's account (both created, 4 Dec 2026), their values in Pages, and a redeploy. The Pages step waits for the terms to cover card payments
+- [x] Switched off for go-live (17 Dec 2026): the club starts cash only. The sandbox's test key comes out of Pages, and Home offers no Top up by card button without a key (`offersCardTopUp`), so a member can't add credit with Stripe's test card
+- [ ] Roll out: a live restricted key and a live webhook endpoint in the club's account (both created, 4 Dec 2026), their values in Pages, and a redeploy. The terms cover card payments (approved 16 Dec 2026); when is the club's call, after a period of cash only
 
 ### Admin tools
 - [x] Create `src/pages/admin/credits.astro` — club float plus every household's balance, filterable, each linking to `/admin/credits/[id]` where the cash payment or adjustment is recorded. Two pages rather than one, mirroring `/admin/households`: the household you are recording against is the household you are looking at

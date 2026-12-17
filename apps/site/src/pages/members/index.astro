@@ -16,6 +16,8 @@ import { standingsOf, NEVER_A_MEMBER } from '../../lib/membership/read';
 import { accountCanAddCredit } from '../../lib/membership/standing';
 import { creditLine, memberPill, renewalPrompts } from '../../lib/membership/prompts';
 import { MEMBERSHIP_URL } from '../../lib/membership/seasons';
+import { offersCardTopUp } from '../../lib/credits/top-up';
+import { stripeKeys } from '../../lib/stripe/api';
 import { formatDateOfBirth } from '../../lib/people';
 
 // Middleware guarantees auth + an active login + terms accepted before we get here.
@@ -69,6 +71,7 @@ const standingOfMember = (id: string) => standings.get(id) ?? NEVER_A_MEMBER;
 const prompts = renewalPrompts((members ?? []).map((member) => ({ firstName: member.first_name, standing: standingOfMember(member.id) })));
 const canAddCredit = accountCanAddCredit((members ?? []).map((member) => standingOfMember(member.id)));
 const lapsedCredit = creditLine(balancePence, canAddCredit);
+const showsCardTopUp = offersCardTopUp({ canAddCredit, stripeSecretKey: stripeKeys(Astro.locals).secretKey });
 
 // Each tool's card carries a line worth reading. Registrars read sessions
 // through RLS; the overdrawn count is the admin pages' own read.
@@ -170,7 +173,7 @@ if (holdsAdmin) {
 
     {/* The balance is what most people come here for, so it leads, and the
         whole card is the way to the statement. Top up by card sits under it
-        (Phase 4). */}
+        (Phase 4), once Stripe has a key. */}
     <div class="mb-8 sm:mb-10">
     <a
       href="/members/credits"
@@ -190,7 +193,7 @@ if (holdsAdmin) {
       )}
       {lapsedCredit && <p class="text-sm text-gray-700 bg-gray-50 rounded-md px-3 py-2 mt-2">{lapsedCredit}</p>}
     </a>
-    {canAddCredit && (
+    {showsCardTopUp && (
       <a href="/members/topup" class="btn btn-primary mt-3 w-full sm:w-auto">Top up by card</a>
     )}
     </div>

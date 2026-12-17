@@ -990,7 +990,7 @@ with test data at phone sizes, against the live database.
 - [x] Log every opening (who, which member, when) in an append-only table, offline ones through the write queue. No screen for now
 - [x] **Offline**: the copy is kept on the phone, so search and the session list work with no coverage. Refreshed on every online open and every minute while open, deleted after a year without a refresh, and deleted when an online open finds the flag gone. Signing out leaves it
 - [x] The header switcher's "Emergency ▾" below 360px, and the **Emergency** badge in admin
-- [ ] Run the Klubfunder sync with `--apply` so real contacts are stored. Only after the committee has signed off, and before giving anybody the flag
+- [x] Run the Klubfunder sync with `--apply` so real contacts are stored. Only after the committee has signed off, and before giving anybody the flag. Run 17 Dec 2026
 - [ ] Check on real phones: an iPhone home-screen app and Android, online and with no signal, including the launch page's offline choice, which the dev server couldn't show
 
 ### Registrar app: missing form warning

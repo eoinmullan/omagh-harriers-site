@@ -171,7 +171,7 @@ way and repaired; the history matches the folder through `0024`.
 
 ## Test data, and clearing it before go-live
 
-Three SQL scripts in `supabase/scripts/`, run in the Supabase **SQL Editor**.
+Two SQL scripts in `supabase/scripts/`, run in the Supabase **SQL Editor**.
 They aren't migrations, because they must never run against a fresh database.
 Nothing else can run them: the ledger's append-only trigger refuses every
 DELETE, the service-role key included.
@@ -180,7 +180,6 @@ DELETE, the service-role key included.
 |---|---|
 | `remove-zz-test-data.sql` | Removes the ZZ test records (squads, sessions, an account and its member and login, guests whose surname starts `ZZ-` with their contacts, associates named "ZZ …" or with a `ZZ-` surname with their coaching) and every sign-in, ledger row, Emergency contacts opening and session coach that hangs off them. Switches the two guarding triggers off inside its own transaction and back on before it ends. |
 | `clear-training-data.sql` | **Once, at go-live.** Clears every session, sign-in, guest and ledger row, so every balance starts at £0.00. With the guests go their contacts, any contact a linked guest brought to a member, and the *Was a guest* date on members; with the sessions, who coached them. Also removes whoever Klubfunder no longer lists: accounts the sync has stopped, members it has deactivated, and their stopped logins and sign-ins, with each member's form, contacts and seasons. Keeps everything else: accounts, members, associates, coaches, logins, roles, squads and squad places. Irreversible once committed, short of restoring a backup. |
-| `clear-safeguarding-test-data.sql` | **Once, just before the safeguarding form goes live.** Clears every safeguarding form with the contacts and details it gave, every Emergency contacts opening and every admin view of a form, all of which are test data until then. Keeps Klubfunder's contacts. Never run it after go-live: the forms are then real and the logs are what makes looking at them accountable. |
 
 All are dry runs as written: they make every change, then stop with an error
 listing what they changed, and the error undoes it all. The SQL Editor shows

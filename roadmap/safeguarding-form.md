@@ -218,9 +218,11 @@ Each step lands on its own, tested, behind the WIP flag until step 6.
      approve each holder afresh
    - [x] The DPIA: drafted 30 Nov 2026 in `roadmap/committee/dpia-safeguarding-form.md`, signed off unanimously on 16 Dec 2026, with the safeguarding officers in agreement. The chair keeps it under review
    - [x] Publish the privacy notice change (17 Dec 2026)
-   - [ ] Run `clear-safeguarding-test-data.sql` (D8-3), dry run first. Any
-     form the chair or vice chair fills in before then is test data and goes
-     with it
+   - [x] ~~Run `clear-safeguarding-test-data.sql` (D8-3)~~ Retired 17 Dec
+     2026, never run: every form on file was filled in by a real parent
+     (three families, six forms), and the Emergency contacts openings and
+     form views are genuine records of real details being looked at. ZZ
+     test records go with `remove-zz-test-data.sql`
 
 Added by the decisions above, **built 30 Nov 2026** (migration `0038`):
 medical answers and a No to first aid in Emergency contacts (photos left

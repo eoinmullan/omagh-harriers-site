@@ -265,4 +265,4 @@ starting. None is.
 3. Set the retention period for the access records (R11, P8-4).
 4. Get the safeguarding officers' view, and check against Athletics NI
    guidance.
-5. Run `clear-safeguarding-test-data.sql`, then remove the WIP flag.
+5. ~~Run `clear-safeguarding-test-data.sql`, then remove the WIP flag.~~ The WIP flag came off on 1 December 2026. The script was retired on 17 December 2026 without being run: every form on file is a real parent's, and the access records are genuine.

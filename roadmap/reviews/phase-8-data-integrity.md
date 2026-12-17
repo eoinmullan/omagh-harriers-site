@@ -89,6 +89,11 @@ the go-live step before the WIP flag comes off (`OPERATIONS.md`, the plan).
 Tested on scratch: the dry run changes nothing, the confirmed run clears all
 five, and both logs are append-only again afterwards.
 
+**Retired 17 Dec 2026, never run.** By then every form on file had been
+filled in by a real parent (three families, six forms), so the forms and the
+logs of who looked at them were real records, not test data. ZZ test
+records are removed by `remove-zz-test-data.sql`.
+
 ---
 
 ## Noted, not findings

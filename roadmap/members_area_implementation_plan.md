@@ -991,7 +991,7 @@ with test data at phone sizes, against the live database.
 - [x] **Offline**: the copy is kept on the phone, so search and the session list work with no coverage. Refreshed on every online open and every minute while open, deleted after a year without a refresh, and deleted when an online open finds the flag gone. Signing out leaves it
 - [x] The header switcher's "Emergency ▾" below 360px, and the **Emergency** badge in admin
 - [x] Run the Klubfunder sync with `--apply` so real contacts are stored. Only after the committee has signed off, and before giving anybody the flag. Run 17 Dec 2026
-- [ ] Check on real phones: an iPhone home-screen app and Android, online and with no signal, including the launch page's offline choice, which the dev server couldn't show
+- [x] Check on real phones: an iPhone home-screen app and Android, online and with no signal, including the launch page's offline choice, which the dev server couldn't show. **Closed 17 Dec 2026**: tested extensively on an iPhone by a club user
 
 ### Registrar app: missing form warning
 
@@ -1072,7 +1072,7 @@ and the dashboard changed to match. `SIGN_IN_CODE_LENGTH` in
 - [x] The app's code screen says only *"Type the 6-digit code from the email here."* The email itself is not changed to explain this: tapping the link from a home-screen app is an iPhone problem, and the email is for everybody
 - [x] **Tapping the link spends the code.** Supabase issues one token per email, and the link and the code are two ways of presenting it, so whichever is used first wins. **Supabase answers a spent code, a wrong one and an expired one with the same error** (`otp_expired`), so they can't have a sentence each. One sentence covers all three: *"That code didn't work, please check it again. If you tapped the link in the email, that invalidates the code, so press Send another below to send another."* The **Send another** button sits under it, on `/signin` as well as in the app, so nobody has to leave the app
 - [x] Guessing: showing the code adds no exposure. Every magic link email already has a code behind it, and Supabase's `/verify` takes it from anyone with the public key, so a limit of our own would stop nothing: a guesser would go round it. The protection is Supabase's: 6 digits, the code's lifetime, and the per-IP token verification rate limit. All three are recorded in `OPERATIONS.md`, and confirmed in the dashboard on 4 Dec 2026
-- [ ] Check on an iPhone home-screen app, Android, and desktop: signing in by link and by code, and a code used after it has expired. **Done in the dev server at phone and desktop sizes** with a test login and codes from `generateLink`: a code on `/signin`, a code in the app, a spent code, a malformed one, and a non-member. The template has been set since 27 Nov 2026. Not yet on real devices: the committee will help, since the checks need an iPhone
+- [x] Check on an iPhone home-screen app, Android, and desktop: signing in by link and by code, and a code used after it has expired. **Done in the dev server at phone and desktop sizes** with a test login and codes from `generateLink`: a code on `/signin`, a code in the app, a spent code, a malformed one, and a non-member. The template has been set since 27 Nov 2026. Not yet on real devices: the committee will help, since the checks need an iPhone. **Closed 17 Dec 2026**: tested extensively on an iPhone by a club user
 - [x] Security review of the new path ([findings](reviews/phase-9-security.md)), 27 Nov 2026. The sign-in notes in `CLAUDE.md` are updated
   - [x] S9-1 (high): the live site doesn't check Turnstile; read the secret from the runtime env and fail closed. Fixed 27 Nov 2026
   - [x] S9-2 (medium): verify the code in the browser on `/signin`, so Supabase's per-IP limit counts the guesser. Fixed 27 Nov 2026
@@ -1154,7 +1154,7 @@ below).
 - [x] Fold the registrar in: the switcher in its header, and the move from its own manifest to the club app's. Icons already installed keep working until they're replaced
 - [x] Admin as a section: the switcher on its main screens, in place of "Your own account" in More
 - [x] Decide alongside the move from roles to privileges, since the switcher lists privileges: decided in Phase 12, where registrar became a flag, and `sectionsFor` reads a login's role and flags
-- [ ] Check on an iPhone and an Android phone: install from Home, open from the icon, offline launch, switching sections. Built and checked in the dev server at phone and desktop sizes, with the app simulated. Not yet on real devices. Worth checking that iOS opens `/app/` (the manifest's `start_url`) rather than the page the icon was added from; if it doesn't, the icon opens Home, which still works. Also, since 1 Dec 2026: the runner icon on both, and on an iPhone that the header's black runs up under the status bar on Home and Admin as on Registration, with the logo clear of the clock
+- [x] Check on an iPhone and an Android phone: install from Home, open from the icon, offline launch, switching sections. Built and checked in the dev server at phone and desktop sizes, with the app simulated. Not yet on real devices. Worth checking that iOS opens `/app/` (the manifest's `start_url`) rather than the page the icon was added from; if it doesn't, the icon opens Home, which still works. Also, since 1 Dec 2026: the runner icon on both, and on an iPhone that the header's black runs up under the status bar on Home and Admin as on Registration, with the logo clear of the clock. **Closed 17 Dec 2026**: tested extensively on an iPhone by a club user
 
 ### Tidied (1 Dec 2026)
 
@@ -1463,8 +1463,8 @@ contacts, which a coach is given as a flag when they need it.
 | 6 | Admin reporting area | Phase 5 schema |
 | 7 | Review — data integrity, security, privacy, then the code, then behaviour | Phase 6, and before go-live |
 | 8 | Child safeguarding form, the club app's Emergency contacts section (held through a flag of its own), registrar warning, Ts&Cs update | Form contents (TBC), DPIA, committee approval of terms |
-| 9 | Sign in with a 6-digit code as well as the link, inside a home-screen app too (shipped; device checks to come) | Supabase email template |
-| 10 | One club app, "Harriers", for everyone: Home, Registration, Emergency contacts and Admin sections, a switcher, a launch page that works offline, install guide; one frame and one header across the sections, and the site's runner icon (built; device checks to come) | Phase 9 |
+| 9 | Sign in with a 6-digit code as well as the link, inside a home-screen app too (shipped; checked on an iPhone 17 Dec 2026) | Supabase email template |
+| 10 | One club app, "Harriers", for everyone: Home, Registration, Emergency contacts and Admin sections, a switcher, a launch page that works offline, install guide; one frame and one header across the sections, and the site's runner icon (built; checked on an iPhone 17 Dec 2026) | Phase 9 |
 | 11 | Members who train free: a member setting with a reason; sign-ins recorded, nothing charged, ∞ in the registrar app (built) | — |
 | 12 | Logins of their own: an account (a household until 28 Nov 2026) can have several, access only on one person's, club admin and site admin split; who pays is called an account (built) | Before go-live and before Phase 8's flag is given |
 | 13 | Membership by season: memberships recorded per season and never removed, the season on sale stated in code, a grace period set by the superuser, renewal prompts, and lapsed members kept from training as members (built) | Before the next Klubfunder sync |

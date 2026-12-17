@@ -91,7 +91,7 @@ export const trainingSchedule: TrainingSchedule = [
   },
   {
     start: '2027-01-07',
-    end: '2027-03-31',
+    end: '2027-02-28',
     senior: { sessions: winterSeniorSessions },
     junior: { sessions: winterJuniorSessions },
   },
